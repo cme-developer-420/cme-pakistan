@@ -55,3 +55,29 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
 - Notes: device = httpOnly cookie hash; tablets/iPad count as the mobile slot. Email confirmation is
   OFF (works without email service). Test account `TEST Free Student` still in live DB — delete at end.
 - Not yet: rate limits on auth (Step 10), password reset (needs email service, deferred).
+
+## Step 4 — Admin panel + R2: BUILT; non-R2 proof PASSED live; R2 proof PENDING (needs R2 keys)
+- Built (all under `/admin`, five sections): MFA (Supabase TOTP) gate + server-side role check on every
+  page/action (`lib/auth/admin.ts`; students/unknown roles get 404), Home (attention list, Database/R2/AI
+  status, last backup "Not set up yet", run clean-up), Content (structure + topics + learning objectives,
+  MCQ editor/list/ID search/Excel+CSV import, lecture/revision notes, textbook chapters with one upload +
+  per-topic page range ticks, mock exams, free-preview picker, Removed list), Check & Publish (queue,
+  publish/send back, edits-as-new-version, batch approve after spot checks), Students (list/search,
+  signup details, devices reset, suspend, manual grant, support notes, reports), Settings (Talk number,
+  bank/Easypaisa, roles, activity log). Libs: `lib/r2.ts`, `lib/pdf.ts` (text-layer extraction, no OCR,
+  page slicing), `lib/admin/{images,import,publish,purge,cleanup}.ts`, `/api/cron/cleanup` + `vercel.json`.
+- Proof: `node scripts/live-step4a.mjs` (real Supabase, dev server, TEST accounts) -> 34 passed, 0 failed:
+  student refused on all admin URLs (404, no admin content); admin w/o MFA -> /admin/mfa; with TOTP ->
+  Home; author blocked from Students/Settings/Check; author sees no Publish on own work; reviewer
+  publishes -> permanent ID `CME-####`; edit of published MCQ waits, old text stays, ID same, version+1;
+  import flags duplicate/missing topic/missing explanation; settings + plan grant + suspend audited.
+- STILL TO PROVE (needs R2 env in .env.local): PDF upload -> R2 object + notes row; free refused before
+  presign; paid opens; signed URL expiry + unsigned URL error; delete -> hidden at once -> purge after
+  grace; replaced MCQ image deletes old object; chapter range shows only its pages (viewer is Step 7);
+  image-only PDF flagged.
+- ACTION for Faizan: run migration `0009_audit_actor_no_fk.sql` (lets test accounts be deleted; 5 TEST
+  admin accounts are kept until then). First real superadmin: sign up on the site, then
+  `node scripts/make-admin.mjs <email> superadmin`. Public ID sequence: test publish consumed CME-1001;
+  reset to 1001 before real content via `select setval('mcq_public_seq', 1001, false)` (no real MCQ
+  has used an ID yet).
+- Payments tab in Students is built in Step 9 (payment flow).

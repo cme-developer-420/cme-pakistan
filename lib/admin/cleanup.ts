@@ -1,0 +1,45 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+import { r2Configured, r2Delete } from "@/lib/r2";
+import { purgeFile } from "@/lib/admin/purge";
+
+export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; failures: string[] };
+
+/**
+ * Scheduled, idempotent clean-up: removed items past their grace period (R2 file + text + AI chunks),
+ * expired payment screenshots (record is kept forever), old operational logs. Failures are logged
+ * to ops_log and shown on Admin Home — never silent.
+ */
+export async function runCleanup(): Promise<CleanupReport> {
+  const db = createAdminClient();
+  const now = new Date().toISOString();
+  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, failures: [] };
+  if (!r2Configured()) {
+    rep.failures.push("File storage (R2) is not set up, nothing could be cleaned.");
+  } else {
+    const due = async (table: "notes" | "textbook_chapters") =>
+      (await db.from(table).select("id").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200)).data ?? [];
+    for (const r of await due("notes")) { try { if (await purgeFile("notes", r.id)) rep.purgedNotes++; } catch (e) { rep.failures.push(`note ${r.id}: ${(e as Error).message}`); } }
+    for (const r of await due("textbook_chapters")) { try { if (await purgeFile("textbook_chapters", r.id)) rep.purgedChapters++; } catch (e) { rep.failures.push(`chapter ${r.id}: ${(e as Error).message}`); } }
+    const { data: mcqs } = await db.from("mcqs").select("id, image_r2_key").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
+    for (const m of mcqs ?? []) {
+      try {
+        if (m.image_r2_key) await r2Delete(m.image_r2_key);
+        await db.from("mcq_options").delete().eq("mcq_id", m.id);
+        await db.from("mcqs").update({ stem: "[deleted]", image_r2_key: null, purged_at: now }).eq("id", m.id);
+        rep.purgedMcqs++;
+      } catch (e) { rep.failures.push(`mcq ${m.id}: ${(e as Error).message}`); }
+    }
+    // Payment screenshots: object + key removed after retention; the payment row stays permanently.
+    const { data: shots } = await db.from("payments").select("id, screenshot_r2_key").not("screenshot_r2_key", "is", null).lte("screenshot_purge_after", now).limit(200);
+    for (const p of shots ?? []) {
+      try {
+        await r2Delete(p.screenshot_r2_key!);
+        await db.from("payments").update({ screenshot_r2_key: null, screenshot_purged_at: now }).eq("id", p.id);
+        rep.screenshots++;
+      } catch (e) { rep.failures.push(`payment screenshot ${p.id}: ${(e as Error).message}`); }
+    }
+  }
+  await db.from("ops_log").delete().lt("created_at", new Date(Date.now() - 30 * 864e5).toISOString()); // prune operational logs only
+  await db.from("ops_log").insert({ kind: "cleanup", ok: rep.failures.length === 0, detail: { ...rep } });
+  return rep;
+}

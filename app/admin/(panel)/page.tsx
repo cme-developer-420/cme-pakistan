@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cleanupNow } from "./actions";
 import { connectionStatus, connLabel, type Conn } from "@/lib/admin/status";
 
 const cls = (c: Conn) => (c === "connected" ? "status-ok" : c === "error" ? "status-err" : "status-off");
@@ -33,8 +34,8 @@ export default async function AdminHome() {
     { label: "Payments to check", n: pay.count ?? 0, href: "/admin/students", roles: ["operations", "superadmin"] },
     { label: "Content waiting for checking", n: review, href: "/admin/check", roles: ["reviewer", "superadmin"] },
     { label: "Student reports to look at", n: rep.count ?? 0, href: "/admin/students?tab=reports", roles: ["operations", "superadmin"] },
-    { label: "Notes that failed to prepare", n: failedAll, href: "/admin/content?tab=notes", roles: ["author", "reviewer", "superadmin"] },
-    { label: "Items attached to no topic", n: orphans, href: "/admin/content?tab=notes", roles: ["author", "reviewer", "superadmin"] },
+    { label: "Notes that failed to prepare", n: failedAll, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"] },
+    { label: "Items attached to no topic", n: orphans, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"] },
   ];
   return (
     <>
@@ -58,6 +59,10 @@ export default async function AdminHome() {
             <li>AI: <span className={cls(conn.ai)}>{connLabel[conn.ai]}</span></li>
             <li>Last backup: <span className="status-off">Not set up yet</span></li>
           </ul>
+          {viewer.role === "superadmin" && (
+            <form action={cleanupNow}><button className="btn-ghost">Run clean-up now</button>
+              <span className="muted"> (also runs by itself every night)</span></form>
+          )}
         </section>
       </div>
     </>

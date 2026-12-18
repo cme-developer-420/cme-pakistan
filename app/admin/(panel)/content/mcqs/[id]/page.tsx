@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { topicOptions } from "@/lib/admin/hierarchy";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { McqForm } from "../McqForm";
 import { mcqLifecycle } from "../actions";
 
@@ -19,7 +20,7 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
   const options = [...(m.mcq_options ?? [])].sort((a: { position: number }, b: { position: number }) => a.position - b.position);
   const life = (op: string, label: string, danger = false) => (
     <form action={mcqLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} />
-      <button className={danger ? "btn-danger" : "btn-ghost"}>{label}</button></form>
+      <ConfirmButton message={danger ? "Remove this question? Students stop seeing it at once. You can restore it for a few days before it is deleted for good." : "Continue?"} className={danger ? "btn-danger" : "btn-ghost"}>{label}</ConfirmButton></form>
   );
   return (
     <>

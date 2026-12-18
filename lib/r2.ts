@@ -1,5 +1,5 @@
 import {
-  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client,
+  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -65,4 +65,15 @@ export async function r2Ping(): Promise<"connected" | "not_set_up" | "error"> {
   if (!c) return "not_set_up";
   try { await c.client.send(new HeadBucketCommand({ Bucket: c.bucket })); return "connected"; }
   catch { return "error"; }
+}
+
+/** Delete every object under a prefix (derived textbook-range files). Idempotent. */
+export async function r2DeletePrefix(prefix: string) {
+  const { client, bucket } = need();
+  let token: string | undefined;
+  do {
+    const res = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
+    for (const o of res.Contents ?? []) if (o.Key) await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: o.Key }));
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token);
 }
