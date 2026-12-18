@@ -29,7 +29,7 @@ function parseCsv(text: string): string[][] {
 export async function readSheet(file: File): Promise<string[][]> {
   if (file.size > 5 * 1024 * 1024) throw new Error("The file is too large (limit 5 MB).");
   const buf = Buffer.from(await file.arrayBuffer());
-  if (/\.xlsx$/i.test(file.name)) return (await readXlsx(buf)).map((r) => r.map((c) => (c == null ? "" : String(c))));
+  if (/\.xlsx$/i.test(file.name)) return (await readXlsx(buf))[0].data.map((r) => r.map((c) => (c == null ? "" : String(c))));
   if (/\.csv$/i.test(file.name)) return parseCsv(buf.toString("utf8").replace(/^\uFEFF/, ""));
   throw new Error("Please upload an Excel (.xlsx) or CSV file.");
 }
