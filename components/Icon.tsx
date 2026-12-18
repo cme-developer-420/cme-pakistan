@@ -48,6 +48,15 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
+  lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>),
+  check: <path d="M5 12l5 5 9-10" />,
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  pulse: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+  bone: <path d="M6 4a2 2 0 0 0-2 3 2 2 0 0 0 3 2l8 8a2 2 0 0 0 2 3 2 2 0 0 0 3-2 2 2 0 0 0-3-2L9 7a2 2 0 0 0-3-3z" />,
+  flask: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />,
+  microscope: <path d="M8 21h10M12 17a5 5 0 0 0 5-5V8M9 3l4 2-3 6-4-2zM6 14a6 6 0 0 0 6 6" />,
+  baby: (<><circle cx="12" cy="12" r="9" /><path d="M9 10h.01M15 10h.01M9 15c1.5 1.3 4.5 1.3 6 0" /></>),
+  layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5" />,
   flame: <path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" />,
 };
 

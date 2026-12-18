@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 import { BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
+import { Robot } from "./Robot";
 import { Wordmark } from "./Wordmark";
 
-type Props = { children: ReactNode; name: string; year: string; planLabel: string };
+type Props = { children: ReactNode; name: string; year: string; planLabel: string; plan: "free" | "monthly" | "yearly" };
 
-export function StudentShell({ children, name, year, planLabel }: Props) {
+export function StudentShell({ children, name, year, planLabel, plan }: Props) {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
@@ -38,6 +39,7 @@ export function StudentShell({ children, name, year, planLabel }: Props) {
         </header>
         <main className="content">{children}</main>
       </div>
+      <Robot plan={plan} />
       <BottomNav />
     </div>
   );
