@@ -40,3 +40,18 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
   Still to do against real Supabase once keys exist: apply migrations, dashboard shows RLS on all tables,
   one real signup -> profile row.
 - STOP CONDITION reached for the live part: needs Faizan's values in `.env.local`.
+
+## Step 3 — Auth, signup fields, plans, device limit: PASSED (live, real Supabase)
+- Live checks done after Faizan ran 0008 (service_role grants). Live seed verified: 1 year, 3 blocks,
+  5 modules, 30 subjects, 0 topics; anon denied on every table tried (`scripts/live-check.mjs`).
+- Built: `lib/supabase/{server,admin}.ts`, `proxy.ts` (session refresh + redirect to /login),
+  `lib/auth/{device,session,validate}.ts`, `app/(auth)/*` (login/signup/actions), settings page, plan
+  chip in shell, `lib/plans.ts` (locked limits).
+- Proof: browser signup stored all six fields (+role student) and landed on the Free dashboard;
+  `scripts/live-step3-http.mjs` -> 23 passed, 0 failed: 2nd laptop refused; laptop+mobile allowed; 2nd
+  mobile/iPad refused; sign-out-old-device flow; old device signed out server-side; DB holds 1+1 devices;
+  suspended cannot log in and loses access at once; Free on signup; monthly sub -> Monthly; expired ->
+  Free with rows kept; tamper (insert yearly sub, set role, account_status, verified payment) refused.
+- Notes: device = httpOnly cookie hash; tablets/iPad count as the mobile slot. Email confirmation is
+  OFF (works without email service). Test account `TEST Free Student` still in live DB — delete at end.
+- Not yet: rate limits on auth (Step 10), password reset (needs email service, deferred).
