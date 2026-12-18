@@ -19,3 +19,24 @@ Step order follows the PROMPTS.md appendix (1 scaffold, 2 schema, 3 auth, 4 admi
 Can write all migrations + seed now. Applying them and the RLS proof checks need Supabase keys in
 `.env.local` (STOP CONDITION: Faizan pastes NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
 SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "Confirm email" OFF).
+
+## Step 2 — Schema + RLS migrations: WRITTEN + PROVEN LOCALLY; live Supabase apply PENDING (needs keys)
+- Files: `supabase/migrations/0001..0007_*.sql` (identity/plans/payments/devices/settings; curriculum + seed
+  structure only; content; activity; AI/audit/ops; publish rules + audit triggers; RLS + column grants),
+  `scripts/db-proof.mjs` (`npm run db:proof`).
+- Design notes: RLS enabled on all 37 tables, default privileges revoked for anon/authenticated, students
+  get column-limited SELECT only (no is_correct/explanation/r2_key/extracted_text/image key); all student
+  writes are server-only (service role). Author != reviewer, option/explanation completeness, public ID
+  `CME-1001+` (sequence, never reused/changed), status enum, hide->purge timestamps, append-only audit_log,
+  one active laptop + one mobile per student, unique transaction id, are enforced by triggers/indexes
+  (fire for service role too). `embedding vector` has no fixed dimension (embeddings model undecided);
+  ANN index to be added once chosen.
+- Proof run: `npm run db:proof` -> 66 passed, 0 failed (migrations apply; RLS on every table; anon reads
+  nothing; free reads only the 10 preview MCQs/2 notes; paid reads all published; expired->free; suspended
+  ->free; is_correct/explanation/r2_key/extracted_text not selectable; plan/role/payment/attempt tamper
+  refused; author cannot publish own work even via service role; device limit; duplicate txn id; audit).
+- LIMITS OF THE PROOF: run on PGlite with a Supabase shim (auth schema, anon/authenticated/service_role),
+  NOT on the real project. pgvector was stubbed locally (`create extension vector` untested here).
+  Still to do against real Supabase once keys exist: apply migrations, dashboard shows RLS on all tables,
+  one real signup -> profile row.
+- STOP CONDITION reached for the live part: needs Faizan's values in `.env.local`.

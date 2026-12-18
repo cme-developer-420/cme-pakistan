@@ -1,0 +1,246 @@
+// Step 2 proof: applies supabase/migrations to a throwaway Postgres (PGlite + pgvector) with a
+// minimal Supabase shim (auth schema, anon/authenticated/service_role roles) and runs the RLS /
+// publish-rule checks. Test rows are labelled TEST and live only in the in-memory database.
+import { PGlite } from "@electric-sql/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+
+const db = new PGlite();
+let pass = 0, fail = 0;
+const ok = (name, cond, extra = "") => {
+  cond ? pass++ : fail++;
+  console.log(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`);
+};
+
+await db.exec(`
+  create schema auth;
+  -- pgvector is not bundled with this local engine: stand-in type so the schema loads.
+  -- (create extension vector is stripped below; verify it on Supabase.)
+  create domain public.vector as real[];
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create role anon nologin; create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  grant usage on schema public, auth to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to service_role;
+  alter default privileges in schema public grant all on sequences to service_role;
+  alter default privileges in schema public grant all on functions to service_role;
+`);
+
+for (const f of readdirSync("supabase/migrations").sort()) {
+  try { await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists vector;", "")); ok(`migration ${f} applies`, true); }
+  catch (e) { ok(`migration ${f} applies`, false, e.message); process.exit(1); }
+}
+await db.exec(`grant all on all tables in schema public to service_role;
+  grant all on all sequences in schema public to service_role;
+  grant execute on all functions in schema public to service_role;`);
+
+async function as(uid, role, sql, params) {
+  await db.exec(`select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role};`);
+  try { const r = await db.query(sql, params); return { rows: r.rows }; }
+  catch (e) { return { error: e.message }; }
+  finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false);`); }
+}
+const su = async (sql, params) => (await db.query(sql, params)).rows;
+const suTry = async (sql, params) => { try { await db.query(sql, params); return {}; } catch (e) { return { error: e.message }; } };
+
+// ---- structure ----
+const tables = await su(`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind='r'`);
+ok(`RLS enabled on every public table (${tables.length} tables)`, tables.every((t) => t.relrowsecurity),
+  tables.filter((t) => !t.relrowsecurity).map((t) => t.relname).join(","));
+const c = async (t) => Number((await su(`select count(*)::int n from ${t}`))[0].n);
+ok("seed: 1 year, 3 blocks, 5 modules, 30 subjects (6 per module), 0 topics",
+  (await c("years")) === 1 && (await c("blocks")) === 3 && (await c("modules")) === 5 &&
+  (await c("subjects")) === 30 && (await c("topics")) === 0);
+const minors = await su(`select count(*)::int n from subjects where title='Minors'`);
+ok("Minors present in every module", minors[0].n === 5);
+const struct = await su(`select b.title blk, string_agg(m.title, ',' order by m.position) mods
+  from blocks b join modules m on m.block_id=b.id group by b.title order by b.title`);
+ok("Block A=Foundation,Blood; B=MSK; C=CVS,Respiratory",
+  JSON.stringify(struct.map((r) => [r.blk, r.mods])) ===
+  JSON.stringify([["Block A","Foundation,Blood"],["Block B","MSK"],["Block C","CVS,Respiratory"]]));
+
+// ---- users ----
+const U = { author: "a0000000-0000-0000-0000-000000000001", reviewer: "a0000000-0000-0000-0000-000000000002",
+  free: "a0000000-0000-0000-0000-000000000003", paid: "a0000000-0000-0000-0000-000000000004",
+  expired: "a0000000-0000-0000-0000-000000000005" };
+for (const [k, id] of Object.entries(U)) {
+  await su(`insert into auth.users values ($1, $2)`, [id, JSON.stringify({ name: `TEST ${k}`, whatsapp: "03001234567",
+    college: "Test College", university: "Test Univ", year: "1st", role: "superadmin" })]);
+}
+const p = await su(`select * from profiles where id=$1`, [U.free]);
+ok("signup trigger stores name, whatsapp, college, university, year",
+  p[0].display_name === "TEST free" && p[0].whatsapp === "03001234567" && p[0].college === "Test College" &&
+  p[0].university === "Test Univ" && p[0].year === "1st");
+ok("metadata cannot grant a role (role stays student)", p[0].role === "student");
+await su(`update profiles set role='author' where id=$1`, [U.author]);
+await su(`update profiles set role='reviewer' where id=$1`, [U.reviewer]);
+await su(`insert into subscriptions (student_id, plan, ends_at) values ($1,'monthly', now()+interval '30 days')`, [U.paid]);
+await su(`insert into subscriptions (student_id, plan, starts_at, ends_at) values ($1,'yearly', now()-interval '40 days', now()-interval '1 day')`, [U.expired]);
+ok("plan derived: paid=monthly, free=free, expired=free",
+  (await su(`select current_plan($1) p`, [U.paid]))[0].p === "monthly" &&
+  (await su(`select current_plan($1) p`, [U.free]))[0].p === "free" &&
+  (await su(`select current_plan($1) p`, [U.expired]))[0].p === "free");
+
+// ---- anon reads nothing private ----
+let anonReadable = [];
+for (const t of tables) {
+  const r = await as(null, "anon", `select count(*) from public.${t.relname}`);
+  if (!r.error) anonReadable.push(t.relname);
+}
+ok("anon cannot read ANY table", anonReadable.length === 0, anonReadable.join(","));
+
+// ---- content via the admin path (TEST content) ----
+const topic = (await su(`insert into topics (subject_id, title) select id, 'TEST topic' from subjects limit 1 returning id`))[0].id;
+async function mkMcq(i, status = "draft") {
+  const m = (await su(`insert into mcqs (topic_id, stem, author_id, status) values ($1,$2,$3,'draft') returning id`,
+    [topic, `TEST question ${i}`, U.author]))[0].id;
+  for (const [j, l] of ["A", "B", "C", "D"].entries())
+    await su(`insert into mcq_options (mcq_id,label,text,is_correct,explanation,position) values ($1,$2,$3,$4,$5,$6)`,
+      [m, l, `TEST option ${l}`, j === 0, `TEST why ${l}`, j]);
+  return m;
+}
+const m0 = await mkMcq(0);
+let r = await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [m0, U.reviewer]);
+ok("cannot jump draft -> published", !!r.error, r.error);
+await su(`update mcqs set status='waiting_for_checking' where id=$1`, [m0]);
+r = await suTry(`update mcqs set status='published', reviewer_id=author_id where id=$1`, [m0]);
+ok("author cannot publish own MCQ (service-role path too)", !!r.error && /own/.test(r.error), r.error);
+r = await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [m0, U.free]);
+ok("non-reviewer role cannot publish", !!r.error, r.error);
+await as(U.author, "authenticated", `update mcqs set status='published' where id='${m0}'`);
+r = await as(U.author, "authenticated", `update public.mcqs set status='published', reviewer_id='${U.reviewer}' where id='${m0}'`);
+ok("author via API cannot update content at all (no grant)", !!r.error, r.error);
+r = await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [m0, U.reviewer]);
+ok("reviewer publishes -> ok", !r.error, r.error);
+const pub = (await su(`select public_id, status from mcqs where id=$1`, [m0]))[0];
+ok("public ID assigned on first publish (CME-1001 format)", /^CME-1001$/.test(pub.public_id), pub.public_id);
+r = await suTry(`update mcqs set public_id='CME-9999' where id=$1`, [m0]);
+ok("public ID cannot change", !!r.error, r.error);
+const mx = await mkMcq("x");
+await su(`update mcqs set status='waiting_for_checking' where id=$1`, [mx]);
+await su(`delete from mcq_options where mcq_id=$1 and label='D'`, [mx]);
+r = await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [mx, U.reviewer]);
+ok("publish blocked when options incomplete", !!r.error, r.error);
+const mc = await mkMcq("noexp");
+await su(`update mcq_options set explanation='' where mcq_id=$1 and label='B'`, [mc]);
+await su(`update mcqs set status='waiting_for_checking' where id=$1`, [mc]);
+r = await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [mc, U.reviewer]);
+ok("publish blocked when an option has no explanation", !!r.error, r.error);
+r = await suTry(`insert into mcqs (topic_id, stem, status) values ($1,'x','published')`, [topic]);
+ok("cannot create content already published", !!r.error, r.error);
+
+const ids = [m0];
+for (let i = 1; i < 12; i++) {
+  const id = await mkMcq(i); ids.push(id);
+  await su(`update mcqs set status='waiting_for_checking' where id=$1`, [id]);
+  await su(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [id, U.reviewer]);
+}
+const noteIds = [];
+for (let i = 0; i < 3; i++) {
+  const n = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id)
+    values ($1,'lecture',$2,'test/key.pdf','ready','TEST SECRET TEXT',$3) returning id`, [topic, `TEST note ${i}`, U.author]))[0].id;
+  await su(`update notes set status='waiting_for_checking' where id=$1`, [n]);
+  await su(`update notes set status='published', reviewer_id=$2 where id=$1`, [n, U.reviewer]);
+  noteIds.push(n);
+}
+r = await suTry(`select set_free_preview($1::uuid[], $2::uuid[])`, [ids.slice(0, 9), noteIds.slice(0, 2)]);
+ok("free preview must be exactly 10 MCQs + 2 notes", !!r.error, r.error);
+r = await suTry(`select set_free_preview($1::uuid[], $2::uuid[])`, [ids.slice(0, 10), noteIds.slice(0, 2)]);
+ok("free preview set (10 + 2)", !r.error, r.error);
+
+// ---- RLS for students ----
+const freeMcq = await as(U.free, "authenticated", `select id from public.mcqs`);
+ok("free student reads ONLY the 10 preview MCQs (of 12 published)", freeMcq.rows?.length === 10, `${freeMcq.rows?.length}`);
+const paidMcq = await as(U.paid, "authenticated", `select id from public.mcqs`);
+ok("paid student reads all 12 published MCQs", paidMcq.rows?.length === 12, `${paidMcq.rows?.length}`);
+const expMcq = await as(U.expired, "authenticated", `select id from public.mcqs`);
+ok("expired paid account is back to preview only (10)", expMcq.rows?.length === 10);
+const freeNotes = await as(U.free, "authenticated", `select id from public.notes`);
+ok("free student sees only the 2 preview notes", freeNotes.rows?.length === 2);
+const paidNotes = await as(U.paid, "authenticated", `select id from public.notes`);
+ok("paid student sees all 3 published notes", paidNotes.rows?.length === 3);
+r = await as(U.paid, "authenticated", `select is_correct from public.mcq_options`);
+ok("student cannot select mcq_options.is_correct (even paid)", !!r.error, r.error);
+r = await as(U.paid, "authenticated", `select explanation from public.mcq_options`);
+ok("student cannot select mcq_options.explanation", !!r.error, r.error);
+r = await as(U.paid, "authenticated", `select * from public.mcq_options`);
+ok("select * on mcq_options is refused", !!r.error, r.error);
+r = await as(U.paid, "authenticated", `select id,label,text from public.mcq_options`);
+ok("options without key are readable by paid student", !r.error && r.rows.length === 48, `${r.rows?.length}`);
+r = await as(U.free, "authenticated", `select id from public.mcq_options`);
+ok("free student sees options only of the 10 preview MCQs", r.rows?.length === 40, `${r.rows?.length}`);
+r = await as(U.paid, "authenticated", `select r2_key from public.notes`);
+ok("student cannot select notes.r2_key", !!r.error, r.error);
+r = await as(U.paid, "authenticated", `select extracted_text from public.notes`);
+ok("student cannot select notes.extracted_text", !!r.error, r.error);
+r = await as(U.paid, "authenticated", `select image_r2_key from public.mcqs`);
+ok("student cannot select mcqs.image_r2_key", !!r.error, r.error);
+r = await as(U.free, "authenticated", `select count(*) from public.content_chunks`);
+ok("content_chunks / ai_cache unreadable by students", !!r.error);
+r = await as(U.free, "authenticated", `select title, locked from public.topic_resources('${topic}')`);
+ok("free student sees locked titles via topic_resources (1 locked, 2 open)",
+  r.rows?.length === 3 && r.rows.filter((x) => x.locked).length === 1, JSON.stringify(r.rows));
+r = await as(U.free, "authenticated", `select public.topic_mcq_count('${topic}') n`);
+ok("locked MCQ count visible without content (12)", r.rows?.[0]?.n === 12);
+
+// ---- tamper tests ----
+r = await as(U.free, "authenticated", `update public.profiles set role='superadmin' where id='${U.free}'`);
+ok("student cannot change own role", !!r.error, r.error);
+r = await as(U.free, "authenticated", `update public.profiles set account_status='active' where id='${U.free}'`);
+ok("student cannot change account_status", !!r.error, r.error);
+r = await as(U.free, "authenticated", `insert into public.subscriptions (student_id, plan, ends_at) values ('${U.free}','yearly', now()+interval '1 year')`);
+ok("student cannot insert a subscription (plan tamper)", !!r.error, r.error);
+r = await as(U.free, "authenticated", `update public.subscriptions set ends_at = now()+interval '9 years' where student_id='${U.paid}'`);
+ok("student cannot extend a subscription", !!r.error, r.error);
+r = await as(U.free, "authenticated", `insert into public.attempts (student_id, mcq_id, topic_id, is_correct, mode, area) values ('${U.free}','${ids[0]}','${topic}', true,'tutor','qbank')`);
+ok("student cannot write attempts (server grades)", !!r.error, r.error);
+r = await as(U.free, "authenticated", `insert into public.payments (student_id, plan, amount_pkr, method, transaction_id, status) values ('${U.free}','yearly',1500,'bank','TXN-FAKE','verified')`);
+ok("student cannot write payments", !!r.error, r.error);
+r = await as(U.free, "authenticated", `select id from public.audit_log`);
+ok("student cannot read audit_log", !!r.error || r.rows.length === 0, r.error);
+r = await as(U.free, "authenticated", `select id from public.profiles`);
+ok("student sees only own profile", r.rows?.length === 1 && r.rows[0].id === U.free);
+r = await as(U.free, "authenticated", `update public.site_settings set value='x' where key='contact_number'`);
+ok("student cannot edit site settings", !!r.error, r.error);
+r = await as(U.free, "authenticated", `update public.free_preview set position=99`);
+ok("student cannot edit free preview", !!r.error, r.error);
+r = await as(U.free, "authenticated", `select public.current_plan('${U.paid}')`);
+ok("student cannot probe another user's plan", !!r.error, r.error);
+
+// ---- devices ----
+await su(`insert into devices (student_id, device_class, fingerprint_hash) values ($1,'laptop','fp-l1')`, [U.paid]);
+r = await suTry(`insert into devices (student_id, device_class, fingerprint_hash) values ($1,'laptop','fp-l2')`, [U.paid]);
+ok("second laptop refused at DB level", !!r.error, r.error);
+r = await suTry(`insert into devices (student_id, device_class, fingerprint_hash) values ($1,'mobile','fp-m1')`, [U.paid]);
+ok("one laptop + one mobile allowed", !r.error, r.error);
+await su(`update devices set revoked_at=now() where student_id=$1 and device_class='laptop'`, [U.paid]);
+r = await suTry(`insert into devices (student_id, device_class, fingerprint_hash) values ($1,'laptop','fp-l2')`, [U.paid]);
+ok("after sign-out-old-device a new laptop is allowed", !r.error, r.error);
+
+// ---- payments / audit / removal ----
+await su(`insert into payments (student_id, plan, amount_pkr, method, transaction_id) values ($1,'monthly',500,'bank','TXN-0001')`, [U.free]);
+r = await suTry(`insert into payments (student_id, plan, amount_pkr, method, transaction_id) values ($1,'yearly',1500,'easypaisa',' txn-0001 ')`, [U.paid]);
+ok("duplicate transaction ID (case/space-insensitive) rejected", !!r.error, r.error);
+r = await suTry(`update payments set status='rejected' where transaction_id='TXN-0001'`);
+ok("rejection requires a reason", !!r.error, r.error);
+const aud = await su(`select action, count(*)::int n from audit_log group by action order by action`);
+ok("audit log recorded publishes", aud.find((a) => a.action === "content.published")?.n >= 12, JSON.stringify(aud));
+r = await suTry(`update audit_log set action='x'`);
+ok("audit_log is append-only (update refused)", !!r.error, r.error);
+r = await suTry(`delete from audit_log`);
+ok("audit_log is append-only (delete refused)", !!r.error, r.error);
+await su(`update notes set status='removed' where id=$1`, [noteIds[2]]);
+const rm = (await su(`select removed_at, purge_after from notes where id=$1`, [noteIds[2]]))[0];
+ok("removing sets removed_at + purge_after (hide first, purge later)", rm.removed_at && rm.purge_after > rm.removed_at);
+r = await as(U.paid, "authenticated", `select id from public.notes`);
+ok("removed note disappears for students at once", r.rows?.length === 2);
+await su(`update notes set status='published' where id=$1`, [noteIds[2]]);
+ok("removed note can be restored in grace", (await su(`select purge_after from notes where id=$1`, [noteIds[2]]))[0].purge_after === null);
+await su(`update profiles set account_status='suspended' where id=$1`, [U.paid]);
+ok("suspended paid account drops to free access", (await su(`select current_plan($1) p`, [U.paid]))[0].p === "free");
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
