@@ -1,0 +1,192 @@
+# CME Pakistan — Design Direction
+
+The approved V4 prototype is the **primary visual reference** for the
+real build (Faizan, 18 Dec 2026: design stays, build proper Phase 1).
+Read `PROTOTYPE-REFERENCE.md` and look at `prototype-reference/`
+screenshots before building any screen: navy sidebar, light content,
+card style, dashboard, Notes, Quiz Builder, Mock Tests,
+Analytics, Plans, floating doctor robot. Match that look and layout.
+The team wireframes are secondary background only. Where anything
+conflicts with the locked decisions in this pack, **the locked
+decisions win**. Corrections that override the wireframes:
+
+- **No "Create Custom Deck" / "My Decks"** — flashcards are
+  admin/team-reviewed only; students never create flashcards.
+- **Minors present** — six subjects in every module (the wireframe
+  Foundation screen shows only five).
+- **Free-lock states everywhere** — premium visible but locked; AI
+  chatbot zero use on Free (wireframes show no locks).
+- **Study planner is Phase 2 only** — do not build the wireframe
+  calendar planner in Phase 1.
+- **Lighter dashboard** — the wireframe dashboard is overloaded; keep
+  today / continue / progress headline only, detail goes to Analytics.
+- **Mobile bottom navbar + floating AI doctor robot** — wireframes are
+  desktop-only; mobile uses bottom navbar, and the AI tutor is a small
+  floating doctor robot (locked on Free, hidden in Practice/Mock).
+- **Tutor mode layout corrected (Faizan, 18 Dec 2026 night)** — LEFT
+  question palette/attempts navigator (numbered grid of all session
+  questions, current highlighted, answered/wrong/unanswered/bookmarked
+  states, progress + timer), MIDDLE MCQ + options (explanation appears
+  ONLY after the student selects an option), RIGHT side first shows
+  only an **"Open notes" button** — the notes panel with
+  **Lecture notes | Textbook notes** tabs appears ONLY after clicking
+  it (flow locked, Faizan 18 Dec 2026 night).
+  Notes on both sides (the V4 prototype Tutor screenshots) is
+  superseded — do not copy that layout. Reference:
+  `prototype-reference/tutor-mode-corrected-reference.webp`.
+- **MCQ ID on every question** — small unique public ID (`CME-1042`)
+  visible on the MCQ in every mode; used for student error reports and
+  admin search. Never changes, never reused.
+- **Readable text sizes** — wireframe Analytics text is too small.
+- **No big AI anatomy images on cards** — icon + colour instead; real
+  diagrams come with real content.
+- Screens missing from the wireframes (auth, pricing/payment, admin
+  panel, AI tutor chat, search, bookmarks, settings, empty/error
+  states) are specified in this pack — build them in the same visual
+  style as the wireframes.
+
+
+## 1. Theme and layout
+
+- **Navy blue theme** (approved): navy sidebar, light content area.
+  Premium and medical feel. Define colour/spacing/type tokens once
+  (CSS variables / Tailwind theme) and reuse; no per-screen one-offs.
+- Sidebar layout on desktop; bottom nav or compact top bar + drawer on
+  mobile. Most students are on phones — **mobile-first**, then desktop.
+- Readable text sizes everywhere (wireframe Analytics/Planner text was too
+  small). Minimum body text ~15–16px; tap targets ≥44px.
+- Few, clean, correct diagrams only. **No large decorative AI anatomy
+  images on every card** — they slow pages on student phones/slow internet
+  and can be medically wrong. Icon + colour is enough for navigation cards.
+- Logo is not final: use a clean text wordmark placeholder ("CME Pakistan")
+  that is trivial to swap. Do not invent a final logo.
+- Fast on slow internet: lazy-load images/PDF pages, cache static assets,
+  avoid heavy client bundles on student screens.
+
+## 2. Phase 1 navigation
+
+Sidebar (desktop) / nav (mobile):
+Dashboard, MCQ Bank (QBank), Mock Exams, Quiz Builder, Notes, Analytics
+(tracker + basic progress), AI Tutor. Plus: Search, Bookmarks, Plans,
+Talk to a real person, Settings/Profile.
+Phase 2 adds Flashcards, Planner, OSPE as they launch — do not show
+Phase 2 items as usable in Phase 1; if shown, visible-but-locked with a
+"coming in Phase 2" state only where Faizan approves. Default: hide
+unbuilt Phase 2 features from Phase 1 navigation.
+
+## 3. Screens to build (Phase 1)
+
+Student:
+1. Landing / plans entry (Free preview, Monthly Rs 500, Yearly Rs 1,500).
+2. Auth: **direct signup** asking exactly **Name, email, WhatsApp
+   number, college, university, year** (plus password), login, forgot
+   password, onboarding/plan selection. No email-verification gate in
+   the build — email-sending service is deferred until after the build.
+3. Dashboard — **light**: today/what to study, progress summary, continue
+   where left off, streak, tracker headline %. Detailed numbers live in
+   Analytics, not here. (Wireframe dashboard was overloaded — do not copy.)
+4. Curriculum browse: Block → Module → Subject → Topic, all six subjects
+   incl. **Minors** in every module.
+5. Topic hub: lecture notes, textbook-notes part, MCQs, counts, completion,
+   coming-soon states.
+6. QBank flow: hierarchy → topic → Tutor/Practice choice.
+7. Tutor mode: desktop 3 panels (LEFT question palette/attempts grid
+   with progress + timer | MIDDLE MCQ + options, explanation only
+   after an option is selected | RIGHT "Open notes" button first,
+   notes panel with Lecture notes / Textbook notes tabs only after
+   clicking it); mobile same flow (Question with "Open notes" button /
+   Notes / Palette). MCQ ID (`CME-1042`) shown small on every
+   question. See `tutor-mode-corrected-reference.webp` (shows the
+   notes-open state).
+8. Practice mode: question flow, palette, submit, results + review with
+   per-option explanations.
+9. Mock Exams: list, instructions, exam screen (server timer, palette,
+   autosave indicator), results + review.
+10. Quiz Builder: content tree with cross-module multi-select, count,
+    mode, pool (new/wrong/bookmarked/mix), then Tutor/Practice flow.
+11. Notes tab: textbook / lecture / revision lists by hierarchy; notes
+    reader (in-site PDF viewer only, **no download**; lecture notes =
+    separate PDF per topic; textbook notes = only the page range set
+    for that topic; text/document PDFs, highlight + Ask AI on selected
+    text, saved highlights).
+12. AI Tutor chat: messages, source citations, limit counter
+    (today/month remaining), refusal state, locked state for Free.
+13. Search: input + results (locked = titles/counts only).
+14. Bookmarks & wrong-review lists.
+15. Analytics: syllabus tracker total/block/module/subject/topic %,
+    basic progress, weak topic names, streak.
+16. Plans & payment: plan comparison, bank/Easypaisa details (from site
+    settings; empty state if not supplied), screenshot + transaction ID
+    upload, **pending verification** state, rejected state with retry.
+17. Talk to a real person: CME number from settings; if unset, show a
+    neutral "number coming soon" state — never a fake number.
+18. Settings/Profile: account, plan/expiry, devices (1 laptop + 1 mobile),
+    sign out other device.
+19. Empty states (no content yet, no bookmarks, no results) and error
+    states for every list/screen. Coming-soon ≠ available.
+
+Admin (same website at `/admin`, one login, distinct layout, server-side
+role check + MFA; students refused even if they type `/admin`) — SIMPLE,
+five sections only (full spec `ADMIN-PANEL.md`, approved by Fizzy
+18 Dec 2026 night; visual reference `admin-reference/01-home.webp`,
+`02-content.webp`, `03-check-and-publish.webp`, `04-students.webp`;
+Settings in same clean style, no reference image):
+20. Home: what needs attention (payments, reviews, reports, failed
+    processing, orphans) + connection status (database/R2/AI) —
+    no decorative charts.
+21. Content: structure/topics/learning objectives, MCQs (+ID search,
+    bulk import), lecture notes (separate PDF per topic) / textbook
+    notes (chapter uploaded once, tick mapping + page range per topic)
+    / revision notes, mock exams, free-preview picker, Removed list.
+22. Check & Publish: review queue, author cannot publish own work.
+23. Students: payments to verify, student plan/expiry/usage, signup
+    details (WhatsApp/college/university/year), device
+    reset, manual plan grant/extend, suspend, reports by MCQ ID.
+24. Settings: Talk number, bank/Easypaisa, team roles, activity log,
+    connection status (database/R2/AI) + last backup.
+Plain labels only (Draft / Waiting for checking / Published / Hidden /
+Removed); phone-usable for payments and publishing.
+
+## 4. Free-plan lock states (every premium surface)
+
+- Premium features visible but locked: lock icon + plan label; tap opens
+  plans page. Applies to Mock Exams, Quiz Builder, full QBank, full notes,
+  AI Tutor, Highlight Ask AI, full analytics.
+- AI Tutor on Free: fully locked, zero use — no sample question.
+- Locked content: titles/counts only. No locked text in search results,
+  AI answers, page source, or API responses.
+- Free preview (fixed 10 MCQs + 2 notes) clearly labelled as preview.
+
+## 5. Wireframe corrections (locked)
+
+1. No "Create Custom Deck" / "My Decks" — flashcards are team-reviewed
+   only (Phase 2). No student deck creation anywhere.
+2. Minors present — six subjects in every module.
+3. Free locks designed on every premium screen (absent in wireframes).
+4. Study planner is Phase 2 — no calendar planner in Phase 1 screens.
+5. Dashboard light (today / progress / continue); detail to Analytics.
+6. Mobile screens for everything, especially Dashboard, MCQ/Tutor (tabs),
+   notes reader (wireframes were desktop-only).
+7. Missing screens added: auth/onboarding, pricing/payment + pending,
+   AI tutor chat + limit counter, search, bookmarks, Talk to a real
+   person, settings, empty/error states, entire admin panel.
+8. One variant per screen; readable text; few clean diagrams, no big AI
+   anatomy card images; sidebar trimmed to Phase 1 items above.
+
+## 6. Interaction rules
+
+- Tutor palette states must be colour + label distinct (answered,
+  wrong, current, bookmarked, unanswered); tapping a number jumps to
+  that question without losing answers.
+- MCQ answering: in Tutor the explanation appears only after the
+  student selects an option, and notes stay hidden behind the
+  "Open notes" button until clicked (opening them before answering =
+  assisted attempt); none until end in Practice/Mock. Flag/bookmark/confidence controls reachable one-handed
+  on mobile.
+- Mock exam: timer always visible; palette answered/unanswered/flagged;
+  autosave indicator; leave/refresh warning; no AI/notes entry points.
+- AI answers: source shown under every answer; limit counter updates;
+  refusal state distinct from error state.
+- Payment: pending state persistent until admin decision; no fake success.
+- Accessibility basics: focus states, labels, contrast on navy/light,
+  keyboard navigation for MCQ options.
