@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { requireAdmin, type AdminRole } from "@/lib/auth/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { Wordmark } from "@/components/Wordmark";
+import { AdminNav } from "./AdminNav";
+
+export const dynamic = "force-dynamic";
+
+const SECTIONS: { href: string; label: string; roles: AdminRole[]; badge?: "payments" | "review" | "reports" }[] = [
+  { href: "/admin", label: "Home", roles: ["author", "reviewer", "operations", "superadmin"] },
+  { href: "/admin/content", label: "Content", roles: ["author", "reviewer", "superadmin"] },
+  { href: "/admin/check", label: "Check & Publish", roles: ["reviewer", "superadmin"], badge: "review" },
+  { href: "/admin/students", label: "Students", roles: ["operations", "superadmin"], badge: "payments" },
+  { href: "/admin/settings", label: "Settings", roles: ["operations", "superadmin"] },
+];
+
+async function counts() {
+  const db = createAdminClient();
+  const w = (t: string) => db.from(t).select("id", { count: "exact", head: true }).eq("status", "waiting_for_checking");
+  const [m, n, c, k, e, p, r] = await Promise.all([
+    w("mcqs"), w("notes"), w("textbook_chapters"), w("mock_exams"), w("content_edits"),
+    db.from("payments").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    db.from("content_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
+  ]);
+  return {
+    review: (m.count ?? 0) + (n.count ?? 0) + (c.count ?? 0) + (k.count ?? 0) + (e.count ?? 0),
+    payments: (p.count ?? 0) + (r.count ?? 0),
+  };
+}
+
+export default async function PanelLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await requireAdmin();
+  const badges = await counts();
+  const items = SECTIONS.filter((s) => s.roles.includes(viewer.role)).map((s) => ({
+    href: s.href, label: s.label, badge: s.badge === "review" ? badges.review : s.badge === "payments" ? badges.payments : 0,
+  }));
+  return (
+    <div className="shell admin">
+      <aside className="sidebar admin-side" aria-label="Admin sidebar">
+        <Wordmark />
+        <div className="admin-tag">Team area</div>
+        <AdminNav items={items} />
+        <div className="nav-spacer" />
+        <Link href="/" className="nav-link">Back to student site</Link>
+        <div className="plan-chip"><b>{viewer.name}</b>{viewer.role}</div>
+      </aside>
+      <div className="main">
+        <nav className="admin-top" aria-label="Admin sections">
+          <AdminNav items={items} horizontal />
+        </nav>
+        <main className="content">{children}</main>
+      </div>
+    </div>
+  );
+}
