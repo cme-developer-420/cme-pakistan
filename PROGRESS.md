@@ -81,3 +81,24 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
   reset to 1001 before real content via `select setval('mcq_public_seq', 1001, false)` (no real MCQ
   has used an ID yet).
 - Payments tab in Students is built in Step 9 (payment flow).
+
+## Steps 5 + 6 (code written, build/lint/typecheck pass; live proof PENDING migrations 0009–0011)
+- Step 5 (student core): dashboard (continue/ring %/streak/tracker), `/browse` block→module→subject→topic,
+  topic hub (`/topic/[id]`: objectives, MCQ entry, lecture/textbook/revision lists with lock chips, mark notes
+  done, bookmark), `/notes` (textbook/lecture/revision), `/search` (titles for locked, text only for readable),
+  `/bookmarks` (free limit from settings), `/plans`, `/contact` (placeholder when no number), floating robot
+  (locked on Free -> /plans). Libs: `lib/student/{catalog,progress,progress-write,actions}.ts`, `lib/time.ts`.
+  Migration `0010_student_catalog.sql` adds `catalog_counts()`, `notes_catalog()`, `search_content()`.
+  Decision (flag in report): a resource type that does not exist yet ("coming soon") does not block topic
+  completion; a topic with nothing published cannot complete.
+- Step 6 (MCQ modes): `/qbank` (+ start/review/retry routes), `/quiz-builder` (paid, cross-module tree, count/
+  mode/pool), `/mocks` + `/mock/[id]` (server deadline, autosave, auto-grade after deadline, results),
+  `/session/[id]` + result. Runner (`app/(exam)/Runner.tsx`): LEFT palette (answered/correct/wrong/flag/
+  bookmark states) | MIDDLE MCQ + per-option explanations only after selecting | RIGHT "Open notes" button
+  first, Lecture|Textbook panel only after click; mobile Question/Palette/Notes tabs; MCQ ID shown; assisted
+  recorded when notes are opened before answering. Keys never in the page payload: `loadKeys` is called
+  only after a submitted answer (tutor) or finished session/mock. Attempts are lean rows.
+- Notes panel iframes `/read/topic/[topicId]?kind=..&embed=1` and note links go to `/read/note/[id]`,
+  `/read/chapter/[id]?topic=` — the reader is Step 7 (needs R2).
+- NEEDS FAIZAN: paste `supabase/paste-0009-to-0011.sql` into Supabase SQL Editor (0009 audit FK, 0010 catalog
+  functions, 0011 progress counters), then fill the R2_* values in `.env.local` (see CONNECTIONS.md).
