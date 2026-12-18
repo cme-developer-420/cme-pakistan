@@ -3,7 +3,9 @@ import { Icon } from "./Icon";
 import { BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
 import { Wordmark } from "./Wordmark";
 
-export function StudentShell({ children }: { children: ReactNode }) {
+type Props = { children: ReactNode; name: string; year: string; planLabel: string };
+
+export function StudentShell({ children, name, year, planLabel }: Props) {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
@@ -14,6 +16,14 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <NavLinks items={libraryNav} />
         </nav>
         <div className="nav-spacer" />
+        <div className="plan-chip">
+          <b>{planLabel} plan</b>
+          {planLabel === "Free" ? "Free preview only" : "Full access"}
+        </div>
+        <div className="plan-chip">
+          <b>{name}</b>
+          {year} MBBS
+        </div>
       </aside>
       <div className="main">
         <header className="topbar">

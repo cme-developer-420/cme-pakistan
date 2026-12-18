@@ -1,14 +1,15 @@
 import { Icon } from "@/components/Icon";
+import { requireViewer } from "@/lib/auth/session";
 
 const blocks = ["Block A", "Block B", "Block C"];
 const subjects = ["Anatomy", "Physiology", "Biochemistry", "Histology", "Embryology", "Minors"];
 
 /** Step 1 placeholder shell: structure and theme only, no content or student data. */
-export default function DashboardPlaceholder() {
+export default async function DashboardPlaceholder() {
+  const viewer = await requireViewer();
   return (
     <>
-      <p className="muted" style={{ margin: 0 }}>Welcome</p>
-      <h1 style={{ fontSize: 34, margin: "4px 0" }}>Assalam-o-Alaikum</h1>
+      <h1 style={{ fontSize: 34, margin: "4px 0" }}>Assalam-o-Alaikum, {viewer.name.split(" ")[0]}</h1>
       <p className="muted">Your study progress will appear here.</p>
 
       <div className="grid-dash">
