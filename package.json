@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "db:proof": "node scripts/db-proof.mjs"
+    "db:proof": "node scripts/db-proof.mjs",
+    "test:logic": "node --test scripts/logic-test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
@@ -18,6 +19,7 @@
     "@supabase/supabase-js": "^2.120.1",
     "next": "^16.5.3",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "read-excel-file": "^9.3.29",

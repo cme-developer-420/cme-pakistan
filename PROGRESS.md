@@ -154,3 +154,12 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
 - Checked desktop 1440 + mobile 375: dashboard (paid/free), topic hub, runner (question/palette/answered),
   plans, curriculum, MCQ bank, notes, mocks, quiz builder, admin home/content/students. Step 5/6 suite 33/33
   after the pass. Build/lint/typecheck pass.
+
+## Step 7 — Notes PDF viewer + progress: BUILT; server proof PASSED live; browser viewer PENDING R2 CORS (account action)
+- Reader: `lib/student/reader.ts`, `components/PdfViewer.tsx` (new dep `pdfjs-dist` — in-site viewer with text layer; no download control, context menu off), `app/(student)/read/{note,chapter}/[id]`, Tutor notes panel `app/(embed)/read/topic/[topicId]`.
+  Access is checked with the student's own RLS client first; only then does the server sign a 300 s R2 URL. Textbook notes are sliced server-side to the topic's page range (`derived/<chapter>/<topic>-<from>-<to>-<ver>.pdf`); the chapter URL never reaches the browser.
+- `scripts/live-step7.mjs` → **17/17 PASS**: free preview lecture opens (3 pages); paid lecture/revision/textbook locked for Free with no URL in HTML; Monthly textbook = 2-page slice starting at page 2, Topic Two = pages 5–6; un-ticked topic and missing topic → 404; tampered/unsigned URL refused; embed panel lecture + textbook OK, Free embed textbook locked; `notes_opened` recorded.
+- Analytics `app/(student)/analytics/page.tsx`: totals (syllabus %, attempts, accuracy, streak), today's activity, syllabus tracker tree block → module → subject → topic, weak topics (≥5 distinct questions, <60 % on latest attempt; paid — locked chip on Free). Checked in browser at 1440 and 375.
+- `npm run test:logic` (`scripts/logic-test.mjs`, Node built-in runner, no new dep) → **7/7 PASS**: notes AND MCQs rule, coming-soon type does not block, empty topic never done, rollups, PKT midnight/month flip, streak (today-not-yet-active, gaps, best), weak-topic rule.
+- tsc clean, eslint clean, `next build` ✓.
+- PENDING (Faizan): R2 bucket CORS rule so the browser can fetch signed URLs (pdf.js) — until then the viewer shows "could not load". Migration `0013_free_preview_where.sql` still to run.

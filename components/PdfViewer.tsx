@@ -1,0 +1,108 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import { Icon } from "./Icon";
+
+type Props = {
+  url: string;           // short-lived signed URL issued by the server after the plan check
+  pageFrom?: number;     // first real page number (textbook ranges keep the book's numbering)
+  aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use
+  source: string;        // "note:<id>" | "chapter:<id>:<topic>" — sent with Highlight Ask AI
+  compact?: boolean;     // notes panel inside Tutor mode
+};
+
+/** In-site PDF reader: pages rendered on demand, selectable text, no download control. */
+export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Props) {
+  const router = useRouter();
+  const box = useRef<HTMLDivElement>(null);
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+  const [ratio, setRatio] = useState(1.414);
+  const [error, setError] = useState<"" | "expired" | "failed">("");
+  const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    let live = true, task: { destroy: () => Promise<void> } | null = null;
+    (async () => {
+      try {
+        const pdfjs = await import("pdfjs-dist");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+        const t = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024 }); task = t;
+        const loaded = await t.promise;
+        const first = await loaded.getPage(1);
+        const vp = first.getViewport({ scale: 1 });
+        if (live) { setRatio(vp.height / vp.width); setDoc(loaded); }
+      } catch (e) {
+        if (live) setError(/403|expired|Unexpected server response/i.test(String(e)) ? "expired" : "failed");
+      }
+    })();
+    return () => { live = false; task?.destroy(); };
+  }, [url]);
+
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const onUp = () => {
+      const sel = window.getSelection(); const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
+      if (!sel || !text || text.length < 3 || !el.contains(sel.anchorNode)) return setAsk(null);
+      const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
+      setAsk({ text: text.slice(0, 600), x: Math.min(Math.max(r.left - b.left + r.width / 2, 70), b.width - 70), y: r.top - b.top + el.scrollTop - 46 });
+    };
+    el.addEventListener("mouseup", onUp); el.addEventListener("touchend", onUp);
+    return () => { el.removeEventListener("mouseup", onUp); el.removeEventListener("touchend", onUp); };
+  }, []);
+
+  if (error) return (
+    <div className="card empty">
+      <p>{error === "expired" ? "This reading link has expired for your safety." : "This file could not be opened."}</p>
+      <button className="btn-primary" onClick={() => router.refresh()}>Reload</button>
+    </div>);
+
+  return (
+    <div ref={box} className={`pdf${compact ? " compact" : ""}`} onContextMenu={(e) => e.preventDefault()}>
+      {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
+      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} />)}
+      {ask && (aiLocked
+        ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans"><Icon name="lock" size={15} /> Ask AI — paid plans</a>
+        : <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href={`/tutor?ask=${encodeURIComponent(ask.text)}&from=${encodeURIComponent(source)}`}><Icon name="bot" size={15} /> Ask AI about this</a>)}
+    </div>
+  );
+}
+
+function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: number; label: number; ratio: number; onExpired: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el || done) return;
+    let cancelled = false;
+    const io = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      try {
+        const { TextLayer } = await import("pdfjs-dist");
+        const page = await doc.getPage(n);
+        const width = el.clientWidth, base = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: width / base.width });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
+        canvas.style.width = "100%"; canvas.style.height = "100%";
+        await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+        if (cancelled) return;
+        const text = document.createElement("div"); text.className = "textLayer";
+        el.style.setProperty("--total-scale-factor", String(vp.scale));
+        el.replaceChildren(canvas, text);
+        await new TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
+        setDone(true);
+      } catch (e) { if (/403|Unexpected server response/i.test(String(e))) onExpired(); }
+    }, { rootMargin: "800px 0px" });
+    io.observe(el);
+    return () => { cancelled = true; io.disconnect(); };
+  }, [doc, n, done, onExpired]);
+  return (
+    <figure className="pdf-wrap">
+      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`} />
+      <figcaption>Page {label}</figcaption>
+    </figure>
+  );
+}

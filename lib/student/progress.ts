@@ -61,3 +61,35 @@ export function computeStreak(days: Set<string>, today: string) {
   const week = Array.from({ length: 7 }, (_, i) => { const day = addDays(today, i - 6); return { day, active: days.has(day) }; });
   return { current: cur, best, week, activeToday: days.has(today) };
 }
+
+type AttemptRow = { mcq_id: string; topic_id: string; is_correct: boolean; assisted: boolean; created_at: string };
+export const WEAK_MIN_QUESTIONS = 5, WEAK_BELOW_PCT = 60;
+
+/**
+ * Basic progress from the student's own attempts (newest first). Accuracy per topic uses each question's latest
+ * attempt; a topic is "weak" once at least WEAK_MIN_QUESTIONS distinct questions were tried and under
+ * WEAK_BELOW_PCT% of them are right.
+ */
+export function aggregateAttempts(rows: AttemptRow[]) {
+  const latest = new Map<string, AttemptRow>();
+  for (const r of rows) if (!latest.has(r.mcq_id)) latest.set(r.mcq_id, r);
+  const byTopic = new Map<string, { n: number; right: number }>();
+  for (const r of latest.values()) { const t = byTopic.get(r.topic_id) ?? { n: 0, right: 0 }; t.n++; if (r.is_correct) t.right++; byTopic.set(r.topic_id, t); }
+  const topics = [...byTopic].map(([topicId, t]) => ({ topicId, n: t.n, right: t.right, pct: Math.round((t.right / t.n) * 100) }));
+  const correct = rows.filter((r) => r.is_correct).length;
+  return {
+    attempts: rows.length, correct, wrong: rows.length - correct, assisted: rows.filter((r) => r.assisted).length,
+    accuracy: rows.length ? Math.round((correct / rows.length) * 100) : 0, distinct: latest.size,
+    weak: topics.filter((t) => t.n >= WEAK_MIN_QUESTIONS && t.pct < WEAK_BELOW_PCT).sort((a, b) => a.pct - b.pct),
+    topics,
+  };
+}
+
+export const getAttemptStats = cache(async () => {
+  const sb = await createClient();
+  const [{ data }, { data: today }] = await Promise.all([
+    sb.from("attempts").select("mcq_id,topic_id,is_correct,assisted,created_at").order("created_at", { ascending: false }).limit(20000),
+    sb.from("daily_activity").select("mcqs_answered,notes_opened,notes_done").eq("day", pktDate()).maybeSingle(),
+  ]);
+  return { ...aggregateAttempts((data ?? []) as AttemptRow[]), today: today ?? { mcqs_answered: 0, notes_opened: 0, notes_done: 0 } };
+});
