@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/signup", "/health", "/api/health"];
+// /api/cron checks its own CRON_SECRET bearer token.
+const PUBLIC = ["/login", "/signup", "/health", "/api/health", "/api/cron"];
 
 /** Refreshes the Supabase session cookie and sends signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {

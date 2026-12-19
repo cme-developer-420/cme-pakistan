@@ -114,3 +114,21 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
   Fix: `supabase/migrations/0012_publish_rules_fix.sql` (needs running in SQL Editor). Also hardened
   `replaceFile` so a failed DB update no longer deletes the old object (would have left a dangling key).
 - `.env.local` has no `CRON_SECRET` line yet (all R2 names present and non-empty).
+- After 0012 ran live: `scripts/live-step4b.mjs` 12/12 PASS (replace deletes old object; remove hides +
+  purge date; clean-up purges after grace, row kept). Cron route: no auth 401, wrong 401, correct 200
+  (fixed: proxy sent /api/cron to /login; now public, protected by its own CRON_SECRET bearer check).
+
+## Steps 5–6 live proof (19 Dec 2026)
+- TEST dataset: `node scripts/live-seed.mjs` (4 TEST topics, 18 MCQs, 4 notes, 1 chapter, 1 mock, free/
+  monthly/yearly TEST students); `node scripts/live-seed.mjs down` removes everything incl. R2 objects.
+- Found live: Supabase API refuses DELETE/UPDATE without WHERE -> `set_free_preview` failed.
+  Fix: `supabase/migrations/0013_free_preview_where.sql` (NEEDS RUNNING). Seed works around it meanwhile.
+- `scripts/live-step56.mjs` 33/33 PASS: free sees only preview MCQs/notes, locks shown; topic hub never ships
+  note text/R2 keys; search shows text snippets only from readable notes; session/page payloads carry no keys
+  or explanations; paid MCQ by direct link refused for free; other student's session 404; Quiz Builder +
+  mocks locked for free; topic/block sessions (block spans subjects); direct API with student JWT: no
+  is_correct/explanation/r2_key, no locked rows, no direct session/attempt writes.
+- Browser (monthly): device limit prompt + "sign out other laptop" works; tutor: explanations for every
+  option only after selecting, wrong red/right green, palette cell turns red; mock: answer autosaved,
+  reload restores answer + server remaining time and resumes at next question; deadline passes -> auto
+  submitted and graded server-side with review.
