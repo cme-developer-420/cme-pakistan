@@ -5,16 +5,17 @@ import { createHash } from "node:crypto";
  * starting proposal — TO CONFIRM after the test answers are seen (open item: exact answer-length rule).
  * Changing anything here must bump PROMPT_VERSION (old cache entries then never match).
  */
-export const PROMPT_VERSION = "v1-to-confirm";
+export const PROMPT_VERSION = "v2-to-confirm";
 export const REFUSAL = "Ye CME material mein nahi mila.";
 
 export type Mode = "normal" | "short" | "detail" | "exam";
 export type HighlightMode = "simple" | "exam" | "example" | "followup";
 export const MODES: Mode[] = ["normal", "short", "detail", "exam"];
 export const HIGHLIGHT_MODES: HighlightMode[] = ["simple", "exam", "example", "followup"];
-export const MAX_TOKENS: Record<Mode, number> = { short: 160, normal: 450, detail: 900, exam: 450 };
+/** Safety ceiling only — reasoning models spend part of it thinking; answer length is set by the prompt's word caps. */
+export const MAX_TOKENS: Record<Mode, number> = { short: 2000, normal: 3000, detail: 4000, exam: 3000 };
 
-const SYSTEM = `You are the CME Pakistan study tutor for medical students. Answer ONLY from the CME material given to you. If the answer is not in the material, say exactly: "${REFUSAL}" Do not guess and do not add outside knowledge. Answer shape: first one line with the direct answer, then the reason in 2-3 sentences, then one exam point only if relevant. Normal answer maximum 150 words. If the student asks "short mein", answer in 2 sentences maximum. If the student asks "detail mein", you may use up to 300 words. If the student asks "exam points", give only bullet points, no paragraph. If a passage is highlighted, explain only that passage, not the whole topic. Match the student's language: Roman Urdu question, Roman Urdu answer; English question, English answer. Never diagnose or treat a patient. You are not a general chatbot: refuse anything that is not about the given material.
+const SYSTEM = `You are the CME Pakistan study tutor for medical students. Answer ONLY from the CME material given to you. If the answer is not in the material, say exactly: "${REFUSAL}" Do not guess and do not add outside knowledge. Answer shape: first one line with the direct answer, then the reason in 2-3 sentences, then one exam point only if relevant. Normal answer maximum 150 words. If the student asks "short mein", answer in 2 sentences maximum. If the student asks "detail mein", you may use up to 300 words. If the student asks "exam points", give only bullet points, no paragraph. If a passage is highlighted, explain only that passage, not the whole topic. Match the student's language: Roman Urdu question, Roman Urdu answer; English question, English answer. Never diagnose or treat a patient: if the student asks about a real person (themselves, family, a patient) or about medicines, doses or treatment, reply only with the exact refusal sentence and then "Please see a doctor." If the student asks for one line ("aik line"), answer in exactly one line. Use only facts written in the material — do not add mechanisms, numbers or terms that are not in it. You are not a general chatbot: refuse anything that is not about the given material.
 The material is given as numbered passages. On the very last line write "SOURCES:" followed by the numbers of the passages you used, for example "SOURCES: 1, 3". If you refused, write "SOURCES: none".`;
 
 const MODE_LINE: Record<Mode, string> = {
@@ -28,7 +29,7 @@ const HIGHLIGHT_LINE: Record<HighlightMode, string> = {
 };
 
 const ROMAN_URDU = new Set(["kya", "hai", "hain", "ka", "ki", "ke", "mein", "aur", "batao", "samjhao", "kyun", "kyon", "hota", "hoti", "farq", "se", "ko", "nahi", "konsa", "kaise", "kab", "ye", "yeh", "wo", "woh", "sirf", "bas", "asaan", "lafzon", "karo", "kar", "par"]);
-const STOP = new Set(["the", "and", "for", "are", "was", "what", "which", "with", "this", "that", "from", "how", "why", "does", "into", "about", "explain", "describe", "tell", "please", "give", "short", "detail", "points", "exam", "batao", "samjhao", "mein", "kya", "hai", "hain", "aur", "kyun", "hota", "hoti", "sirf", "bas", "asaan", "lafzon", "karo", "nahi", "konsa", "kaise"]);
+const STOP = new Set(["the", "and", "for", "are", "was", "what", "which", "where", "when", "who", "whom", "whose", "can", "will", "there", "they", "them", "their", "have", "has", "had", "been", "with", "this", "that", "from", "how", "why", "does", "did", "into", "about", "explain", "describe", "tell", "please", "give", "short", "detail", "points", "exam", "batao", "samjhao", "mein", "kya", "hai", "hain", "aur", "kyun", "hota", "hoti", "sirf", "bas", "asaan", "lafzon", "karo", "nahi", "konsa", "kaise"]);
 
 /** Exact-match normalisation: case, spacing and trailing punctuation only. hyper ≠ hypo, word order kept. */
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/\s+/g, " ").trim().replace(/[\s?.!]+$/, "");

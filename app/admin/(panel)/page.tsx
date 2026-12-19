@@ -23,7 +23,7 @@ export default async function AdminHome() {
     head("notes").is("topic_id", null).neq("status", "removed"),
     db.from("textbook_chapters").select("id").neq("status", "removed"),
     db.from("chapter_topics").select("chapter_id"),
-    db.from("ops_log").select("kind, created_at").eq("ok", false).order("created_at", { ascending: false }).limit(3),
+    db.from("ops_log").select("kind, created_at").eq("ok", false).eq("kind", "cleanup").order("created_at", { ascending: false }).limit(3),
     connectionStatus(),
   ]);
   const linkedIds = new Set((linked.data ?? []).map((x) => x.chapter_id));

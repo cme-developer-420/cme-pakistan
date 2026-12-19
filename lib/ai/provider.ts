@@ -15,12 +15,12 @@ export const aiModelName = () => cfg().model;
 
 export class AiError extends Error {
   code: "not_configured" | "busy" | "failed";
-  constructor(code: "not_configured" | "busy" | "failed", message: string) { super(message); this.code = code; }
+  constructor(code: "not_configured" | "busy" | "failed", message: string, cause?: unknown) { super(message, { cause }); this.code = code; }
 }
 
 // Per-server-instance queue: when the provider is slow/limited, requests wait instead of being refused.
 // Yearly students are served before Monthly; cache hits never enter this queue.
-const MAX_CONCURRENT = 4, MAX_WAIT_MS = 25_000;
+const MAX_CONCURRENT = 4, MAX_WAIT_MS = 60_000;
 let active = 0;
 const waiting: { pri: number; seq: number; go: () => void }[] = [];
 let seq = 0;
@@ -34,6 +34,7 @@ function acquire(p: Priority): Promise<void> {
 }
 function release() { active--; const next = waiting.shift(); if (next) next.go(); }
 
+const BUSY = "The AI tutor has reached its capacity for now. Please try again later — this question was not counted.";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function post(url: string, key: string, body: unknown, timeoutMs: number) {
@@ -53,22 +54,26 @@ export async function chat(messages: ChatMessage[], opts: { maxTokens: number; p
     for (let attempt = 0; attempt <= tries; attempt++) {
       let res: Response;
       try {
-        res = await post(`${c.base}/chat/completions`, c.key, { model: c.model, messages, max_tokens: opts.maxTokens, temperature: 0.2 }, 45_000);
-      } catch {
-        if (attempt < tries) { await sleep(800 * 2 ** attempt); continue; }
-        throw new AiError("busy", "The AI did not answer in time. Please try again.");
+        res = await post(`${c.base}/chat/completions`, c.key, { model: c.model, messages, max_tokens: opts.maxTokens, temperature: 0.2 }, 90_000); // reasoning models can be slow
+      } catch (e) {
+        // A timeout is not retried: the provider may still be spending capacity on it. Network errors are.
+        if (attempt < tries && (e as Error).name !== "TimeoutError") { await sleep(800 * 2 ** attempt); continue; }
+        throw new AiError("busy", "The AI did not answer in time. Please try again.", e);
       }
       if (res.ok) {
-        const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+        const j = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
+        // Never show a cut-off answer (medical content): treated as a failure, the student's count is refunded.
+        if (j.choices?.[0]?.finish_reason === "length") throw new AiError("failed", "The answer was too long to finish. Please try again or ask for a short answer.");
         // Reasoning models may return their thinking inline; students only ever see the answer.
         const text = j.choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
         if (!text) throw new AiError("failed", "The AI returned an empty answer. Please try again.");
         return text;
       }
       if ((res.status === 429 || res.status >= 500) && attempt < tries) { await sleep(800 * 2 ** attempt); continue; }
-      throw new AiError(res.status === 429 ? "busy" : "failed", res.status === 429 ? "The AI is busy right now. Please try again in a minute." : "The AI could not answer. Please try again.");
+      // 429 after retries = provider rate/capacity limit (e.g. a daily allocation) — say so honestly.
+      throw new AiError(res.status === 429 ? "busy" : "failed", res.status === 429 ? BUSY : "The AI could not answer. Please try again.", { status: res.status });
     }
-    throw new AiError("busy", "The AI is busy right now. Please try again in a minute.");
+    throw new AiError("busy", BUSY);
   } finally { release(); }
 }
 

@@ -6,7 +6,10 @@ export type Conn = "connected" | "not_set_up" | "error";
 export async function connectionStatus(): Promise<{ database: Conn; storage: Conn; ai: Conn }> {
   const db = createAdminClient();
   const { error } = await db.from("site_settings").select("key").limit(1);
-  const ai = process.env.AI_API_KEY && process.env.AI_BASE_URL && process.env.AI_MODEL ? "connected" : "not_set_up";
+  const configured = !!(process.env.AI_API_KEY && process.env.AI_BASE_URL && process.env.AI_MODEL);
+  // Configured but the provider refused/timed out within the last hour (e.g. daily capacity used up) → shown as a problem.
+  const { count: aiProblems } = configured ? await db.from("ops_log").select("id", { count: "exact", head: true }).eq("kind", "ai_provider").gte("created_at", new Date(Date.now() - 3_600_000).toISOString()) : { count: 0 };
+  const ai: Conn = !configured ? "not_set_up" : aiProblems ? "error" : "connected";
   return { database: error ? "error" : "connected", storage: await r2Ping(), ai };
 }
 

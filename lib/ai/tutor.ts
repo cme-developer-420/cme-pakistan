@@ -118,8 +118,17 @@ async function finish(v: Viewer, feature: Feature, conversationId: string | null
     return { ok: true, answer: r.answer, refused: r.refused, sources: r.sources, usage: await getUsage(v), conversationId: conv };
   } catch (e) {
     await refund(v, feature);
+    await noteProviderProblem(e);
     return { ok: false, code: e instanceof AiError && e.code === "not_configured" ? "unavailable" : "busy", error: e instanceof AiError ? e.message : "The AI could not answer. Please try again." };
   }
+}
+
+/** Provider refusals/timeouts show on Admin Home (connection status) — at most one log row per 10 minutes. */
+async function noteProviderProblem(e: unknown) {
+  if (!(e instanceof AiError) || e.code === "not_configured") return;
+  const db = createAdminClient();
+  const { count } = await db.from("ops_log").select("id", { count: "exact", head: true }).eq("kind", "ai_provider").gte("created_at", new Date(Date.now() - 600_000).toISOString());
+  if (!count) await db.from("ops_log").insert({ kind: "ai_provider", ok: false, detail: { message: e.message, status: (e.cause as { status?: number } | undefined)?.status ?? null } });
 }
 
 export type AskInput = { question: string; mode: Mode; topicId?: string | null; highlight?: { from: string; text: string; mode: HighlightMode } | null; conversationId?: string | null };

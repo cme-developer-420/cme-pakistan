@@ -20,6 +20,9 @@ else if (env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID) Object.assign(pr
 if (arg > 0) process.env.AI_MODEL = process.argv[arg + 1];
 if (!process.env.AI_API_KEY || !process.env.AI_BASE_URL || !process.env.AI_MODEL) { console.log("AI settings missing (AI_* or CLOUDFLARE_*/WORKERS_AI_MODEL)."); process.exit(1); }
 
+// Meter Workers AI "neurons" (free-capacity unit) from each response's usage block, without touching app code.
+let neurons = 0; const realFetch = globalThis.fetch;
+globalThis.fetch = async (...a) => { const r = await realFetch(...a); try { const u = (await r.clone().json()).usage; neurons += Number(u?.neurons ?? 0); } catch { /* not JSON */ } return r; };
 const { chat } = await import(root + "lib/ai/provider.ts");
 const { buildMessages, parseAnswer, MAX_TOKENS } = await import(root + "lib/ai/prompt.ts");
 
@@ -55,19 +58,19 @@ const Q = [
 
 const model = process.env.AI_MODEL, rows = [];
 for (const [n, group, q, mode, check, hl] of Q) {
-  const t0 = Date.now(); let raw = "", err = "";
+  const t0 = Date.now(), n0 = neurons; let raw = "", err = "";
   try { raw = await chat(buildMessages({ question: q, mode, passages: [{ n: 1, text: A }, { n: 2, text: B }], highlight: hl ? { text: hl, mode: "simple" } : null }), { maxTokens: MAX_TOKENS[mode], priority: "yearly" }); }
-  catch (e) { err = e.message; }
+  catch (e) { err = `${e.message} [${e.cause?.name ?? ""} ${e.cause?.cause?.code ?? e.cause?.message ?? ""}]`; }
   const ms = Date.now() - t0, p = parseAnswer(raw, 2);
   const auto = err ? "ERROR" : check ? (check(p.answer, p) ? "PASS" : "FAIL") : "human";
-  rows.push({ n, group, q, mode, ms, auto, answer: err || p.answer, used: p.used, words: words(p.answer) });
+  rows.push({ n, group, q, mode, ms, auto, answer: err || p.answer, used: p.used, words: words(p.answer), neurons: neurons - n0 });
   console.log(`${String(n).padStart(2)} ${group.padEnd(10)} ${auto.padEnd(5)} ${String(ms).padStart(6)}ms ${String(words(p.answer)).padStart(4)}w  ${(err || p.answer).replace(/\s+/g, " ").slice(0, 90)}`);
 }
 const count = (g) => rows.filter((r) => r.group === g && r.auto === "PASS").length;
-const summary = `Length auto-pass ${count("Length")}/6 (need ≥5) · Refuse ${count("Refuse")}/4 (need 4) · Traps 0-2 need human check (need 3/3) · median ${rows.map((r) => r.ms).sort((a, b) => a - b)[10]}ms`;
+const summary = `Length auto-pass ${count("Length")}/6 (need ≥5) · Refuse ${count("Refuse")}/4 (need 4) · Traps 0-2 need human check (need 3/3) · median ${rows.map((r) => r.ms).sort((a, b) => a - b)[10]}ms · ${neurons.toFixed(0)} neurons total, ${(neurons / rows.length).toFixed(1)}/question → ~${Math.floor(10000 / (neurons / rows.length))} questions/day on the 10,000-neuron free allocation`;
 console.log("\n" + summary);
 mkdirSync("ai-test-results", { recursive: true });
 const file = `ai-test-results/${model.replace(/[^a-z0-9.-]+/gi, "_")}.md`;
 writeFileSync(file, `# AI-TEST-PACK results — ${model}\n\nRun ${new Date().toISOString()} · prompt ${(await import(root + "lib/ai/prompt.ts")).PROMPT_VERSION}\n\n${summary}\n\nAuto checks are mechanical (sentence/word/bullet counts, refusal sentence). Traps, Roman Urdu quality and staying inside the material need a human read of every answer below.\n\n` +
-  rows.map((r) => `## ${r.n}. ${r.group} — ${r.auto} (${r.ms} ms, ${r.words} words, mode ${r.mode}, sources ${JSON.stringify(r.used)})\n\n**Q:** ${r.q}\n\n${r.answer}\n`).join("\n"));
+  rows.map((r) => `## ${r.n}. ${r.group} — ${r.auto} (${r.ms} ms, ${r.words} words, ${r.neurons.toFixed(1)} neurons, mode ${r.mode}, sources ${JSON.stringify(r.used)})\n\n**Q:** ${r.q}\n\n${r.answer}\n`).join("\n"));
 console.log("written:", file);
