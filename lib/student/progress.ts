@@ -65,7 +65,7 @@ export function computeStreak(days: Set<string>, today: string) {
 export const WEAK_MIN_QUESTIONS = 5, WEAK_BELOW_PCT = 60;
 
 /**
- * Basic progress from the precomputed per-topic counters (OPTIMIZATION.md §5 — no attempt scans).
+ * Basic progress from the precomputed per-topic counters (docs/OPTIMIZATION.md §5 — no attempt scans).
  * A topic is "weak" once at least WEAK_MIN_QUESTIONS distinct questions were tried and under
  * WEAK_BELOW_PCT% of its attempts are right.
  */

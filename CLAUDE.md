@@ -29,34 +29,34 @@ builds the hierarchy and the panel and never collects content from the team.
 ## Files in this pack
 
 - `CLAUDE.md` — this file. Rules and locked decisions.
-- `SYSTEM.md` — end-to-end system behaviour: users, plans, every feature.
-- `ARCHITECTURE.md` — stack, database schema, security, AI provider layer,
+- `docs/SYSTEM.md` — end-to-end system behaviour: users, plans, every feature.
+- `docs/ARCHITECTURE.md` — stack, database schema, security, AI provider layer,
   environment variables, accounts.
-- `CONNECTIONS.md` — exact Supabase + R2 connection steps, where each key
+- `docs/CONNECTIONS.md` — exact Supabase + R2 connection steps, where each key
   comes from, and the proof checks that must pass at Steps 2 and 4.
-- `DESIGN.md` — navy theme, screens, layout, mobile rules, free locks.
-- `PROTOTYPE-REFERENCE.md` + `prototype-reference/` — approved V4 design,
+- `docs/DESIGN.md` — navy theme, screens, layout, mobile rules, free locks.
+- `docs/PROTOTYPE-REFERENCE.md` + `docs/prototype-reference/` — approved V4 design,
   primary visual reference; match it, do not copy dummy data/code.
 - `WIREFRAMES-reference.pdf` — the team's 21-page wireframes. **Open and
   read it before building any screen.** It is the visual reference (navy
   sidebar, layout, card style, MCQ/Tutor/Notes/Analytics screens). Where
   it conflicts with locked decisions, locked decisions win — corrections
-  are listed in `DESIGN.md` (no custom decks, Minors present, free locks,
+  are listed in `docs/DESIGN.md` (no custom decks, Minors present, free locks,
   planner Phase 2 only, lighter dashboard, mobile bottom navbar +
   floating doctor robot, readable text, no big AI anatomy images).
-- `BUILD-ORDER.md, PROMPTS.md` — PROMPTS.md starts with ONE master prompt Faizan pastes once; Claude then runs all ten steps autonomously with internal checkpoints (ten step prompts below it are appendix/reference only, their stop-and-wait lines overridden).
-- `ADMIN-PANEL.md` + `admin-reference/` — approved admin portal: same
+- `docs/BUILD-ORDER.md, docs/PROMPTS.md` — docs/PROMPTS.md starts with ONE master prompt Faizan pastes once; Claude then runs all ten steps autonomously with internal checkpoints (ten step prompts below it are appendix/reference only, their stop-and-wait lines overridden).
+- `docs/ADMIN-PANEL.md` + `docs/admin-reference/` — approved admin portal: same
   website at `/admin`, one login, server-side role check + MFA, students
   never see/access it; five sections Home/Content/Check & Publish/
   Students/Settings; reference images 01-home, 02-content,
   03-check-and-publish, 04-students (Settings same clean style).
   **Follow this order. One step at a time. Stop and report after each step.**
-- `OPTIMIZATION.md` — locked optimization rules: payment screenshot
+- `docs/OPTIMIZATION.md` — locked optimization rules: payment screenshot
   retention/purge, storage hygiene, speed, AI cost, lean database,
   team time, safety. Acceptance criteria, not later polish.
-- `AI-TEST-PACK.md` — 20-question test any AI model must pass before serving
+- `docs/AI-TEST-PACK.md` — 20-question test any AI model must pass before serving
   students. Model-agnostic.
-- `TEAM-DOCUMENT.md` — the plain-language team version. Reference only;
+- `docs/TEAM-DOCUMENT.md` — the plain-language team version. Reference only;
   where it and this pack differ in detail, this pack wins for building.
 - `README.md` — how to run, env setup, deployment.
 - `.env.example` — variable names only. Never commit real values.
@@ -140,7 +140,7 @@ the student clicks it** (flow locked, Faizan 18 Dec 2026 night).
 Opening notes before answering counts as help = assisted attempt.
 Notes are NEVER on both sides — the earlier prototype layout
 (lecture notes | MCQ | textbook chapter) is superseded; do not rebuild
-it. Reference image: `prototype-reference/tutor-mode-corrected-reference.webp`
+it. Reference image: `docs/prototype-reference/tutor-mode-corrected-reference.webp`
 (generated mockup with dummy data — layout reference only, its dummy
 text/numbers are not content). Mobile: same flow — Question (with "Open notes" button; notes view
 with Lecture|Textbook tabs only after tapping it) / Palette (grid
@@ -168,7 +168,7 @@ semantic/fuzzy (hyper- vs hypo- type traps). Cache is internal, never shown
 to students, and every question still counts against the limit.
 **AI model decided (Faizan, 19 Dec 2026): GPT Luna via OpenAI direct**
 (`AI_MODEL=gpt-6-luna`, `AI_BASE_URL=https://api.openai.com/v1`),
-reasoning effort low, short answers; it must still pass `AI-TEST-PACK.md`
+reasoning effort low, short answers; it must still pass `docs/AI-TEST-PACK.md`
 before serving students. Cloudflare Workers AI is dropped (R2 stays).
 **Answer language (Faizan, 19 Dec 2026):** reply in the student's language
 and script — English → English, Roman Urdu → Roman Urdu, Urdu script →
@@ -195,7 +195,7 @@ modes, topic hub, notes (3 kinds), AI tutor + Highlight Ask AI (paid),
 topic search, bookmarks/wrong review, basic progress, syllabus tracker,
 streaks, admin panel inside same website at `/admin` (one login,
 server-side role check; author/reviewer separation; SIMPLE five-section
-panel per `ADMIN-PANEL.md` + `admin-reference/` images — Home/Content/
+panel per `docs/ADMIN-PANEL.md` + `docs/admin-reference/` images — Home/Content/
 Check & Publish/Students/Settings, plain labels, no extra dashboards),
 Talk to a real person.
 Phase 2 (design-ready, do not build): flashcards, study planner, own
@@ -229,9 +229,9 @@ past papers/recalls.
 ## Open items — placeholder in config, report, do not invent
 
 - Final AI model + provider — DECIDED 19 Dec 2026: GPT Luna (OpenAI);
-  `AI-TEST-PACK.md` PASSED on it 19 Dec 2026 (22/22 language, 4/4 refuse,
+  `docs/AI-TEST-PACK.md` PASSED on it 19 Dec 2026 (22/22 language, 4/4 refuse,
   3/3 traps, 6/6 length; prompt `v4-to-confirm`) — see FINAL-REPORT §4.
-- Exact AI answer-length rule (after `AI-TEST-PACK.md` results).
+- Exact AI answer-length rule (after `docs/AI-TEST-PACK.md` results).
 - Talk to a real person number (`NEXT_PUBLIC_CME_CONTACT_NUMBER`).
 - Bank + Easypaisa account details shown on the payment page
   (admin-editable site settings, empty until supplied).
@@ -242,19 +242,19 @@ past papers/recalls.
 - Domain attach (domain already bought; attach after development).
 - Vercel setup is complete and Faizan reported the Cloudflare/R2 work
   done on 18 Dec 2026 night. Bucket/API-token existence is unconfirmed:
-  check at Step 4 per `CONNECTIONS.md`, never create duplicates, and
+  check at Step 4 per `docs/CONNECTIONS.md`, never create duplicates, and
   code must handle missing R2/AI env vars with clear errors.
 
 ## How to work
 
-- Follow `BUILD-ORDER.md` one step at a time. Finish a step, run its
+- Follow `docs/BUILD-ORDER.md` one step at a time. Finish a step, run its
   acceptance checks, report, and stop. Do not run ahead into later steps.
 - Small, verified steps. Minimal targeted changes; preserve working
   functionality; exact file names in reports.
 - Never claim a test passed unless you ran it and saw it pass. Show the
   check, not just the verdict.
-- Before building a screen, check `DESIGN.md` and the prototype screenshots; before a feature, check
-  `SYSTEM.md`; before schema/security, check `ARCHITECTURE.md`.
+- Before building a screen, check `docs/DESIGN.md` and the prototype screenshots; before a feature, check
+  `docs/SYSTEM.md`; before schema/security, check `docs/ARCHITECTURE.md`.
 - Record from day one (Phase 2 depends on it): every MCQ attempt (IDs and
   small numbers only — never copies of question text), daily activity,
   bookmarks, highlights, AI usage per student/feature.
@@ -267,7 +267,7 @@ past papers/recalls.
 
 ### Optimization (locked 18 Dec 2026 night)
 
-Follow `OPTIMIZATION.md` in every relevant step: payment screenshots
+Follow `docs/OPTIMIZATION.md` in every relevant step: payment screenshots
 private in R2, purged after retention while the payment record stays;
 storage hygiene (note purge, replaced images deleted); upload
 compression, prepared/lazy note pages, dashboard caching; AI exact-match

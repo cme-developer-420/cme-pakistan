@@ -1,7 +1,7 @@
-// Runs AI-TEST-PACK.md (20 questions + 2 language checks, Passages A + B) against a real model through the app's
+// Runs docs/AI-TEST-PACK.md (20 questions + 2 language checks, Passages A + B) against a real model through the app's
 // own provider + prompt code (lib/ai/provider.ts, lib/ai/prompt.ts). Model-agnostic: reads ONLY the three app
 // settings AI_API_KEY / AI_BASE_URL / AI_MODEL from .env.local. Optional: --model <name> overrides the model.
-// Writes ai-test-results/<model>.md. Never prints keys.  Usage: node scripts/ai-test-pack.mjs [--model <name>]
+// Writes docs/ai-test-results/<model>.md. Never prints keys.  Usage: node scripts/ai-test-pack.mjs [--model <name>]
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -69,8 +69,8 @@ for (const [n, group, q, mode, check, hl] of Q) {
 const count = (g) => rows.filter((r) => r.group === g && r.auto === "PASS").length;
 const summary = `Length auto-pass ${count("Length")}/6 (need ≥5) · Refuse ${count("Refuse")}/4 (need 4) · Traps need human check (need 3/3) · Language auto-pass ${rows.filter((r) => r.lang === "PASS").length}/${rows.length} (need all) · median ${rows.map((r) => r.ms).sort((a, b) => a - b)[Math.floor(rows.length / 2)]}ms · tokens: ${tok.in} in, ${tok.out} out (${tok.reasoning} reasoning) → ${(tok.in / rows.length).toFixed(0)} in + ${(tok.out / rows.length).toFixed(0)} out per question`;
 console.log("\n" + summary);
-mkdirSync("ai-test-results", { recursive: true });
-const file = `ai-test-results/${model.replace(/[^a-z0-9.-]+/gi, "_")}.md`;
+mkdirSync("docs/ai-test-results", { recursive: true });
+const file = `docs/ai-test-results/${model.replace(/[^a-z0-9.-]+/gi, "_")}.md`;
 writeFileSync(file, `# AI-TEST-PACK results — ${model}\n\nRun ${new Date().toISOString()} · prompt ${(await import(root + "lib/ai/prompt.ts")).PROMPT_VERSION}\n\n${summary}\n\nAuto checks are mechanical (sentence/word/bullet counts, refusal sentence). Traps, Roman Urdu / Urdu quality and staying inside the material need a human read of every answer below. The language auto-check compares the detected language/script of question and answer.\n\n` +
   rows.map((r) => `## ${r.n}. ${r.group} — ${r.auto}, language ${r.lang} (${r.ms} ms, ${r.words} words, ${r.out} output tokens incl. ${r.reasoning} reasoning, mode ${r.mode}, sources ${JSON.stringify(r.used)})\n\n**Q:** ${r.q}\n\n${r.answer}\n`).join("\n"));
 console.log("written:", file);

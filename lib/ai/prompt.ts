@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 /**
- * Provider-independent prompt + exact-match cache key. The answer shape below is the AI-TEST-PACK.md
+ * Provider-independent prompt + exact-match cache key. The answer shape below is the docs/AI-TEST-PACK.md
  * starting proposal — TO CONFIRM after the test answers are seen (open item: exact answer-length rule).
  * Changing anything here must bump PROMPT_VERSION (old cache entries then never match).
  */
@@ -93,7 +93,7 @@ export function parseAnswer(raw: string, passageCount: number): { answer: string
   return { answer: REFUSALS[lang] + doctor, used: [], refused: true };
 }
 
-/** Full exact key (SYSTEM.md 4.5): question, context, sources + versions, language, model/prompt version, entitlement. */
+/** Full exact key (docs/SYSTEM.md 4.5): question, context, sources + versions, language, model/prompt version, entitlement. */
 export function cacheKey(k: { feature: string; question: string; mode: string; context: string; sources: string[]; model: string; scope: string }) {
   const body = JSON.stringify({
     v: PROMPT_VERSION, model: k.model, f: k.feature, q: normalizeQuestion(k.question), lang: detectLanguage(k.question),

@@ -1,5 +1,5 @@
 .next
 node_modules
 *.md
-prototype-reference
-admin-reference
+docs/prototype-reference
+docs/admin-reference
