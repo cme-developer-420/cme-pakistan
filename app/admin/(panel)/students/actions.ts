@@ -63,3 +63,33 @@ export async function resolveReport(fd: FormData) {
   await audit(me.id, "report.resolved", "content_reports", id, { status });
   revalidatePath("/admin/students");
 }
+
+async function retentionDays() {
+  const { data } = await createAdminClient().from("site_settings").select("value").eq("key", "payment_screenshot_retention_days").maybeSingle();
+  const n = parseInt(data?.value ?? "", 10);
+  return Number.isFinite(n) && n >= 0 && n <= 365 ? n : 30; // default 30 days (to-confirm)
+}
+const DECISION: Record<string, string> = {
+  not_found: "That payment no longer exists.", already_verified: "This payment was already verified — it cannot activate twice.",
+  already_rejected: "This payment was already rejected.", reason_required: "Write the reason the student will see.",
+};
+
+/** One-click verify: activates the plan in the same database transaction (verify_payment). */
+export async function verifyPayment(fd: FormData) {
+  const me = await requireAdmin([...OPS]);
+  const id = String(fd.get("id"));
+  if (fd.get("checked") !== "1") redirect(`/admin/students/payments/${id}?error=${encodeURIComponent("Tick that you checked the amount and transaction ID in the receiving account.")}`);
+  const { data, error } = await createAdminClient().rpc("verify_payment", { p_payment: id, p_admin: me.id, p_retention_days: await retentionDays() });
+  if (error || data !== "ok") redirect(`/admin/students/payments/${id}?error=${encodeURIComponent(DECISION[data as string] ?? "Could not verify. Nothing was changed.")}`);
+  revalidatePath("/admin/students"); revalidatePath("/admin");
+  redirect("/admin/students?tab=payments&done=verified");
+}
+
+export async function rejectPayment(fd: FormData) {
+  const me = await requireAdmin([...OPS]);
+  const id = String(fd.get("id")), reason = String(fd.get("reason") ?? "").trim().slice(0, 300);
+  const { data, error } = await createAdminClient().rpc("reject_payment", { p_payment: id, p_admin: me.id, p_reason: reason, p_retention_days: await retentionDays() });
+  if (error || data !== "ok") redirect(`/admin/students/payments/${id}?error=${encodeURIComponent(DECISION[data as string] ?? "Could not reject. Nothing was changed.")}`);
+  revalidatePath("/admin/students"); revalidatePath("/admin");
+  redirect("/admin/students?tab=payments&done=rejected");
+}

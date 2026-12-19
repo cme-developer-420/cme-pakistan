@@ -35,7 +35,7 @@ export default async function AdminHome() {
   type K = { label: string; sub: string; n: number; href: string; roles: string[]; icon: Parameters<typeof Icon>[0]["name"]; tint: string; color: string };
   const rows: K[] = [
     { label: "Waiting for checking", sub: "Content awaiting review", n: review, href: "/admin/check", roles: ["reviewer", "superadmin"], icon: "checkfile", tint: "#fcefd6", color: "#b7771e" },
-    { label: "Payments to verify", sub: "Check against the account first", n: pay.count ?? 0, href: "/admin/students", roles: ["operations", "superadmin"], icon: "card", tint: "#dcf1ef", color: "#12857f" },
+    { label: "Payments to verify", sub: "Check against the account first", n: pay.count ?? 0, href: "/admin/students?tab=payments", roles: ["operations", "superadmin"], icon: "card", tint: "#dcf1ef", color: "#12857f" },
     { label: "Student reports", sub: "MCQ problems students reported", n: rep.count ?? 0, href: "/admin/students?tab=reports", roles: ["operations", "superadmin"], icon: "flag", tint: "#fbe4e1", color: "#b4372d" },
     { label: "Notes that failed to prepare", sub: "Re-upload as a text PDF", n: failedAll, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"], icon: "alert", tint: "#fbe4e1", color: "#b4372d" },
     { label: "Items attached to no topic", sub: "Tick them to a topic", n: orphans, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"], icon: "file", tint: "#e8edfb", color: "#1c3f95" },

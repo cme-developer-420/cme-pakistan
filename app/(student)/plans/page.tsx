@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { requireViewer } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import { FREE_PREVIEW, PLAN_CONFIG, type Plan } from "@/lib/plans";
 
 const FEATURES: Record<Plan, string[]> = {
@@ -15,8 +16,14 @@ const STEPS = [
   { icon: "check", t: "Activated after review", d: "Your plan starts when the team confirms the payment." },
 ] as const;
 
-export default async function Plans() {
+export default async function Plans({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
   const v = await requireViewer();
+  const sp = await searchParams;
+  const sb = await createClient();
+  const [{ data: last }, { data: sub }] = await Promise.all([
+    sb.from("payments").select("plan, status, reject_reason, created_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("subscriptions").select("plan, ends_at").eq("status", "active").gt("ends_at", new Date().toISOString()).order("ends_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   const card = (k: Plan) => {
     const c = PLAN_CONFIG[k], dark = k === "yearly", current = v.plan === k;
     return (
@@ -42,6 +49,12 @@ export default async function Plans() {
     <>
       <h1 className="page-title">Choose your plan</h1>
       <p className="lede">Start free. Upgrade when you want every MCQ, note and mock exam.</p>
+      <div className="pay-status" role="status">
+        {sp.submitted && <p className="notice ok">Thank you — your payment proof was sent. Your plan starts after the team verifies it.</p>}
+        {!sp.submitted && last?.status === "pending" && <p className="notice info"><b>Pending verification.</b> Your {PLAN_CONFIG[last.plan as Plan].label} payment is waiting for the team to check it.</p>}
+        {last?.status === "rejected" && <p className="notice"><b>Your last payment could not be verified:</b> {last.reject_reason} <Link href={`/plans/pay?plan=${last.plan}`}>Try again</Link> or <Link href="/contact">talk to a real person</Link>.</p>}
+        {sub && v.plan !== "free" && <p className="muted">Your {PLAN_CONFIG[v.plan].label} plan is active until <b>{new Date(sub.ends_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</b>.</p>}
+      </div>
       <div className="plans">{card("free")}{card("monthly")}{card("yearly")}</div>
       <div className="sec-head"><h2>How payment works</h2></div>
       <div className="steps">

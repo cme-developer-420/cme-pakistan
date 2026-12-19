@@ -6,9 +6,9 @@ import { BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
 import { Robot } from "./Robot";
 import { Wordmark } from "./Wordmark";
 
-type Props = { children: ReactNode; name: string; year: string; planLabel: string; plan: "free" | "monthly" | "yearly" };
+type Props = { children: ReactNode; name: string; year: string; planLabel: string; plan: "free" | "monthly" | "yearly"; endsAt?: string | null };
 
-export function StudentShell({ children, name, year, planLabel, plan }: Props) {
+export function StudentShell({ children, name, year, planLabel, plan, endsAt }: Props) {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
@@ -41,6 +41,7 @@ export function StudentShell({ children, name, year, planLabel, plan }: Props) {
           <Link href="/search" className="icon-btn" aria-label="Search"><Icon name="search" /></Link>
         </header>
         {plan === "free" && <div className="free-banner"><Icon name="lock" size={15} /> <b>Free preview</b> · {FREE_PREVIEW.mcqs} MCQs + {FREE_PREVIEW.notes} notes <Link href="/plans">Upgrade</Link></div>}
+        {endsAt && <div className="renew-banner" role="status"><Icon name="clock" size={15} /> Your {planLabel} plan ends on <b>{new Date(endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Asia/Karachi" })}</b>. Progress and bookmarks are always kept. <Link href={`/plans/pay?plan=${plan}`}>Renew</Link></div>}
         <main className="content">{children}</main>
       </div>
       <Robot plan={plan} />

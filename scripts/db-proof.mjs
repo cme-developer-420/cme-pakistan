@@ -262,5 +262,26 @@ await su(`select bump_topic_attempts($1,$2,1,1,1)`, [U.free, topic]);
 const tpc = (await su(`select mcqs_attempted, attempts_total, attempts_correct from topic_progress where student_id=$1 and topic_id=$2`, [U.free, topic]))[0];
 ok("topic attempt counters increment atomically", tpc.mcqs_attempted === 3 && tpc.attempts_total === 4 && tpc.attempts_correct === 2, JSON.stringify(tpc));
 
+// ---- payment decisions (0016) ----
+const pay = (await su(`insert into payments (student_id, plan, amount_pkr, method, transaction_id, screenshot_r2_key) values ($1,'yearly',1500,'easypaisa','TXN-VERIFY-1','payments/x.webp') returning id`, [U.free]))[0].id;
+r = await as(U.free, "authenticated", `select has_function_privilege('authenticated', 'public.verify_payment(uuid,uuid,int)', 'execute') x`);
+ok("students cannot execute verify_payment", r.rows?.[0]?.x === false);
+ok("verify activates", (await su(`select verify_payment($1,$2,30) r`, [pay, U.reviewer]))[0].r === "ok");
+ok("verify twice cannot activate twice", (await su(`select verify_payment($1,$2,30) r`, [pay, U.reviewer]))[0].r === "already_verified"
+  && (await su(`select count(*)::int n from subscriptions where payment_id=$1`, [pay]))[0].n === 1);
+ok("verified yearly plan is current (1 year)", (await su(`select current_plan($1) p`, [U.free]))[0].p === "yearly"
+  && (await su(`select (ends_at - starts_at) > interval '364 days' x from subscriptions where payment_id=$1`, [pay]))[0].x);
+ok("screenshot retention set on decision; verifier recorded", (await su(`select screenshot_purge_after > now() + interval '29 days' a, verified_by = $2 b from payments where id=$1`, [pay, U.reviewer]))[0].b);
+const pay2 = (await su(`insert into payments (student_id, plan, amount_pkr, method, transaction_id) values ($1,'yearly',1500,'bank','TXN-VERIFY-2') returning id`, [U.free]))[0].id;
+await su(`select verify_payment($1,$2,30)`, [pay2, U.reviewer]);
+ok("early renewal of the same plan stacks after the current end", (await su(`select s2.starts_at >= s1.ends_at - interval '1 second' x from subscriptions s1, subscriptions s2 where s1.payment_id=$1 and s2.payment_id=$2`, [pay, pay2]))[0].x);
+const pay3 = (await su(`insert into payments (student_id, plan, amount_pkr, method, transaction_id) values ($1,'monthly',500,'bank','TXN-REJECT-1') returning id`, [U.free]))[0].id;
+ok("reject needs a reason", (await su(`select reject_payment($1,$2,'',30) r`, [pay3, U.reviewer]))[0].r === "reason_required");
+ok("reject with reason; cannot verify after", (await su(`select reject_payment($1,$2,'Amount not received',30) r`, [pay3, U.reviewer]))[0].r === "ok"
+  && (await su(`select verify_payment($1,$2,30) r`, [pay3, U.reviewer]))[0].r === "already_rejected");
+ok("payment decisions audited", (await su(`select count(*)::int n from audit_log where action in ('payment.verified','payment.rejected','plan.activated')`))[0].n >= 4);
+r = await as(U.paid, "authenticated", `select screenshot_r2_key from payments`);
+ok("students cannot read screenshot keys (column grant)", !!r.error, r.error);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -5,17 +5,41 @@ import { resolveReport } from "./actions";
 
 const PAGE = 25;
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; page?: string }> }) {
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; page?: string; done?: string }> }) {
   await requireAdmin(["operations", "superadmin"]);
   const sp = await searchParams;
   const db = createAdminClient();
-  const tab = sp.tab === "reports" ? "reports" : "list";
+  const tab = sp.tab === "reports" ? "reports" : sp.tab === "payments" ? "payments" : "list";
   const tabs = (
     <nav className="tabs" aria-label="Students sections">
+      <Link href="/admin/students?tab=payments" aria-current={tab === "payments" ? "page" : undefined}>Payments to check</Link>
       <Link href="/admin/students" aria-current={tab === "list" ? "page" : undefined}>Students</Link>
       <Link href="/admin/students?tab=reports" aria-current={tab === "reports" ? "page" : undefined}>Student reports</Link>
     </nav>
   );
+  if (tab === "payments") {
+    const [{ data: waiting }, { data: decided }] = await Promise.all([
+      db.from("payments").select("id, plan, amount_pkr, method, transaction_id, created_at, profiles!payments_student_id_fkey(display_name, whatsapp)").eq("status", "pending").order("created_at").limit(100),
+      db.from("payments").select("id, plan, amount_pkr, status, transaction_id, verified_at, profiles!payments_student_id_fkey(display_name), verifier:profiles!payments_verified_by_fkey(display_name)").neq("status", "pending").order("verified_at", { ascending: false }).limit(20),
+    ]);
+    type P = { display_name: string; whatsapp?: string } | null;
+    return (<><div className="page-head"><h1>Students</h1></div>{tabs}
+      {sp.done && <p className="notice ok" role="status">{sp.done === "verified" ? "Payment verified — the plan is active." : "Payment rejected — the student will see your reason."}</p>}
+      <h2 style={{ fontSize: 20, margin: "8px 0 10px" }}>Waiting ({waiting?.length ?? 0})</h2>
+      <div className="card table-wrap"><table className="t"><thead><tr><th>Student</th><th>Plan</th><th>Amount</th><th>Method</th><th>Transaction ID</th><th>Sent</th><th /></tr></thead><tbody>
+        {waiting?.map((p) => { const s = p.profiles as unknown as P; return (
+          <tr key={p.id}><td><b>{s?.display_name}</b><br /><span className="muted">{s?.whatsapp}</span></td><td>{p.plan}</td><td>Rs {p.amount_pkr.toLocaleString("en-US")}</td><td>{p.method === "bank" ? "Bank" : "Easypaisa"}</td>
+            <td><code>{p.transaction_id}</code></td><td>{new Date(p.created_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}</td><td><Link className="btn-ghost" href={`/admin/students/payments/${p.id}`}>Open</Link></td></tr>); })}
+        {!waiting?.length && <tr><td colSpan={7} className="muted">No payments waiting.</td></tr>}
+      </tbody></table></div>
+      <h2 style={{ fontSize: 20, margin: "22px 0 10px" }}>Recently decided</h2>
+      <div className="card table-wrap"><table className="t"><thead><tr><th>Student</th><th>Plan</th><th>Transaction ID</th><th>Decision</th><th>By</th><th>When</th></tr></thead><tbody>
+        {decided?.map((p) => (
+          <tr key={p.id}><td>{(p.profiles as unknown as P)?.display_name}</td><td>{p.plan} · Rs {p.amount_pkr.toLocaleString("en-US")}</td><td><code>{p.transaction_id}</code></td>
+            <td>{p.status}</td><td>{(p.verifier as unknown as P)?.display_name}</td><td>{p.verified_at ? new Date(p.verified_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" }) : ""}</td></tr>))}
+        {!decided?.length && <tr><td colSpan={6} className="muted">Nothing yet.</td></tr>}
+      </tbody></table></div></>);
+  }
   if (tab === "reports") {
     const { data } = await db.from("content_reports").select("id, public_id, reason, status, created_at, mcq_id").order("created_at", { ascending: false }).limit(100);
     return (<><div className="page-head"><h1>Students</h1></div>{tabs}

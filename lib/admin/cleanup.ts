@@ -2,8 +2,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { purgeFile } from "@/lib/admin/purge";
 import { indexMissing } from "@/lib/ai/chunks";
+import { addDays, pktDate } from "@/lib/time";
 
-export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; aiIndexed: number; failures: string[] };
+export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; aiIndexed: number; remindersDue: number; failures: string[] };
 
 /**
  * Scheduled, idempotent clean-up: removed items past their grace period (R2 file + text + AI chunks),
@@ -13,7 +14,7 @@ export type CleanupReport = { purgedNotes: number; purgedChapters: number; purge
 export async function runCleanup(): Promise<CleanupReport> {
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, failures: [] };
+  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, remindersDue: 0, failures: [] };
   if (!r2Configured()) {
     rep.failures.push("File storage (R2) is not set up, nothing could be cleaned.");
   } else {
@@ -39,6 +40,14 @@ export async function runCleanup(): Promise<CleanupReport> {
         rep.screenshots++;
       } catch (e) { rep.failures.push(`payment screenshot ${p.id}: ${(e as Error).message}`); }
     }
+  }
+  // Yearly expiry reminders at 30/7/1 days (Pakistan dates). Students see the in-app renewal banner; email sending is
+  // deferred until after the build (SMTP_* unset), so the due list is only counted here for Admin Home / ops_log.
+  for (const d of [30, 7, 1]) {
+    const day = addDays(pktDate(), d);
+    const { count } = await db.from("subscriptions").select("id", { count: "exact", head: true }).eq("plan", "yearly").eq("status", "active")
+      .gte("ends_at", `${day}T00:00:00+05:00`).lt("ends_at", `${addDays(day, 1)}T00:00:00+05:00`);
+    rep.remindersDue += count ?? 0;
   }
   try { rep.aiIndexed = await indexMissing(); } catch (e) { rep.failures.push(`AI index: ${(e as Error).message}`); } // self-heal AI passages
   await db.from("ops_log").delete().lt("created_at", new Date(Date.now() - 30 * 864e5).toISOString()); // prune operational logs only
