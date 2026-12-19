@@ -13,7 +13,8 @@ import { svc, ok, done } from "./live-lib.mjs";
 import { SEED } from "./live-seed.mjs";
 
 for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) process.env[k] = env[k];
-for (const k of ["EMBEDDINGS_API_KEY", "EMBEDDINGS_BASE_URL", "EMBEDDINGS_MODEL"]) process.env[k] = "";
+// mock run: keyword-only retrieval; --real: the real embeddings settings too (end-to-end)
+for (const k of ["EMBEDDINGS_API_KEY", "EMBEDDINGS_BASE_URL", "EMBEDDINGS_MODEL"]) process.env[k] = process.argv.includes("--real") ? (env[k] ?? "") : "";
 const root = pathToFileURL(process.cwd() + "/").href;
 register("data:text/javascript," + encodeURIComponent(`
 export async function resolve(spec, ctx, next) {
@@ -33,7 +34,10 @@ globalThis.fetch = async (url, init) => {
     const j = JSON.parse(init?.body ?? "{}");
     calls.push({ path: new URL(String(url)).pathname, auth: init?.headers?.authorization ?? "", model: j.model, user: j.messages?.[1]?.content ?? "", max: j.max_completion_tokens, effort: j.reasoning_effort, temperature: j.temperature });
   }
-  return realFetch(url, init);
+  const res = await realFetch(url, init);
+  // real provider: show why a request was refused (the response body carries no secrets)
+  if (REAL && !res.ok) console.log(`   provider ${res.status}:`, (await res.clone().text()).slice(0, 400));
+  return res;
 };
 const mock = createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
@@ -103,7 +107,9 @@ try {
   if (REAL) console.log("   answer:", r.ok ? r.answer.replace(/\s+/g, " ").slice(0, 200) : r.error);
   ok("answer comes from the retrieved CME passage, with source + reader link", r.ok && /zorblax|quintar/i.test(r.answer) && r.sources.some((s) => s.href === `/read/note/${lecOne.id}`), JSON.stringify(r).slice(0, 300));
   ok("provider called through the three settings only (base URL, key, model)", calls.length === 1 && calls[0].path.endsWith("/v1/chat/completions") && calls[0].auth === `Bearer ${process.env.AI_API_KEY}` && calls[0].model === PRIMARY);
-  ok("prompt sent to provider contains only retrieved passages + question", calls[0].user.includes("[1] TEST passage") && !calls[0].user.includes("flimbic"));
+  // keyword-only (mock run): unrelated passages never sent. With embeddings (--real) the nearest passages always come
+  // back, so the check is that the matching passage is ranked first.
+  ok(REAL ? "prompt sent to provider: the matching passage is [1]" : "prompt sent to provider contains only retrieved passages + question", /\[1\] TEST passage[^\n]*zorblax/i.test(calls[0].user) && (REAL || !calls[0].user.includes("flimbic")));
   ok("usage counted (1)", r.ok && r.usage.monthUsed === 1 && r.usage.dayUsed === 1);
 
   // Exact-match cache: same question (case/spacing) → cache, still counts; hyper/hypo never shares.
@@ -121,7 +127,8 @@ try {
   ok("nothing retrieved → English refusal 'This is not in the CME material.' with no sources (provider not called)", r.ok && r.refused && r.sources.length === 0 && r.answer === "This is not in the CME material." && (await usageRows(monthly.id)) === u0 + 1);
   r = await ask(monthly, { question: "qwertyuiop ka matlab kya hai", mode: "normal" });
   const r2 = await ask(monthly, { question: "qwertyuiop کیا ہے؟", mode: "normal" });
-  ok("refusal follows the question's language: Roman Urdu and Urdu script", r.answer === "Ye CME material mein nahi mila." && r2.answer === "یہ CME material میں نہیں ملا۔" && calls.length === c1, `${r.answer} | ${r2.answer}`);
+  // with embeddings something is always retrieved, so the model itself must refuse — in the same language
+  ok("refusal follows the question's language: Roman Urdu and Urdu script", r.answer === "Ye CME material mein nahi mila." && r2.answer === "یہ CME material میں نہیں ملا۔" && (REAL || calls.length === c1), `${r.answer} | ${r2.answer}`);
   const c0 = calls.length;
   r = await ask(monthly, { question: "zorblax weather today", mode: "normal" });
   if (REAL) console.log("   answer:", r.ok ? r.answer.replace(/\s+/g, " ").slice(0, 200) : r.error);

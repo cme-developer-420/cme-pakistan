@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AiError, aiConfigured, aiModelName, chat, embed, embeddingsConfigured } from "@/lib/ai/provider";
-import { MAX_TOKENS, buildMessages, isRefusal, refusalFor, cacheKey, keywordTerms, parseAnswer, squash, type HighlightMode, type Mode } from "@/lib/ai/prompt";
+import { MAX_TOKENS, buildMessages, isRefusal, refusalFor, cacheKey, keywordTerms, normalizeQuestion, parseAnswer, squash, type HighlightMode, type Mode } from "@/lib/ai/prompt";
 import { pagesOf } from "@/lib/ai/chunks";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
@@ -42,7 +42,8 @@ const refund = (v: Viewer, feature: Feature) => createAdminClient().rpc("ai_refu
 async function retrieve(question: string, topicId: string | null, limit: number): Promise<Ctx[]> {
   const db = createAdminClient();
   const terms = keywordTerms(question);
-  const vec = embeddingsConfigured() ? await embed([question]).then((r) => r?.[0] ?? null).catch(() => null) : null;
+  // normalised text: a repeat that differs only in case/spacing gets the same passages, so the exact-match cache still hits
+  const vec = embeddingsConfigured() ? await embed([normalizeQuestion(question)]).then((r) => r?.[0] ?? null).catch(() => null) : null;
   const run = (topic: string | null) => db.rpc("ai_retrieve", { p_terms: terms, p_embedding: vec ? `[${vec.join(",")}]` : null, p_topic: topic, p_limit: limit });
   let { data } = await run(topicId);
   if (topicId && !(data ?? []).length) ({ data } = await run(null));
