@@ -8,7 +8,14 @@ import logoCover from "@/public/brand/logo-navy.png";
 export function Wordmark({ tone = "navy", width = 132, priority = false }: { tone?: "navy" | "light" | "cover"; width?: number; priority?: boolean }) {
   return (
     <div className="wordmark">
-      <Image src={tone === "navy" ? logoWhite : tone === "cover" ? logoCover : logo} alt="CME Pakistan" width={width} priority={priority} />
+      <Image
+        src={tone === "navy" ? logoWhite : tone === "cover" ? logoCover : logo}
+        alt="CME Pakistan"
+        width={width}
+        priority={priority}
+        // the sign-in logo is shown 300–446px wide on desktop and up to 260px on phones (globals.css .auth-head)
+        sizes={tone === "cover" ? "(max-width: 640px) min(260px, 72vw), 446px" : undefined}
+      />
     </div>
   );
 }

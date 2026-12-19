@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -17,29 +18,33 @@ export type Viewer = {
 /**
  * Server-side gate for every student page/action/route. Signed out, suspended, or an
  * un-registered/revoked device => signed out and sent to /login. The plan comes from the
- * database (my_plan()), never from the browser.
+ * database (my_plan()), never from the browser. Runs once per request (layout + page share
+ * the result); the profile, device and plan checks run in parallel. Every check still
+ * passes before anything is returned.
  */
-export async function requireViewer(): Promise<Viewer> {
+export const requireViewer = cache(async function requireViewer(): Promise<Viewer> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
-  const { data: profile } = await supabase.from("profiles")
-    .select("display_name, role, account_status, year").eq("id", data.user.id).maybeSingle();
+  const [{ data: profile }, deviceOk, { data: plan }] = await Promise.all([
+    supabase.from("profiles").select("display_name, role, account_status, year").eq("id", data.user.id).maybeSingle(),
+    deviceIsActive(data.user.id),
+    supabase.rpc("my_plan"),
+  ]);
   if (!profile || profile.account_status !== "active") {
     await supabase.auth.signOut();
     redirect("/login?error=suspended");
   }
-  if (!(await deviceIsActive(data.user.id))) {
+  if (!deviceOk) {
     await supabase.auth.signOut();
     redirect("/login?error=device_signed_out");
   }
-  const { data: plan } = await supabase.rpc("my_plan");
   return {
     id: data.user.id, email: data.user.email ?? "", name: profile.display_name,
     role: profile.role, year: profile.year,
     plan: (plan === "monthly" || plan === "yearly" ? plan : "free") as Plan,
   };
-}
+});
 
 /** Rate limits (defaults, to-confirm after the pilot): max hits per fixed window. */
 export const RATE_LIMITS = {

@@ -9,6 +9,9 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return NextResponse.next(); // app boots without Supabase; pages show a clear error
+  const path = request.nextUrl.pathname;
+  // Public pages (login, signup, health, cron) need no session lookup: skip the Supabase round trip.
+  if (PUBLIC.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
@@ -22,9 +25,7 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
-  if (!data.user && !isPublic) {
+  if (!data.user) {
     const to = request.nextUrl.clone();
     to.pathname = "/login";
     to.search = "";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
 
@@ -32,6 +32,12 @@ export const mobileNav: Item[] = [
   { href: "/settings", label: "More", icon: "more" },
 ];
 
+/** Marks a nav link the moment it is clicked, until the new page is ready. Must sit inside a <Link>. */
+export function LinkPending() {
+  const { pending } = useLinkStatus();
+  return <span className="link-pending" data-pending={pending || undefined} aria-hidden="true" />;
+}
+
 export function NavLinks({ items, size }: { items: Item[]; size?: number }) {
   const path = usePathname();
   return (
@@ -47,6 +53,7 @@ export function NavLinks({ items, size }: { items: Item[]; size?: number }) {
           >
             <Icon name={i.icon} size={size} />
             <span>{i.label}</span>
+            <LinkPending />
           </Link>
         );
       })}
@@ -64,6 +71,7 @@ export function BottomNav() {
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}>
             <Icon name={i.icon} />
             <span>{i.label}</span>
+            <LinkPending />
           </Link>
         );
       })}

@@ -654,3 +654,23 @@ button.robot { cursor: pointer; padding: 0; }
 .renew-banner a { font-weight: 700; text-decoration: underline; }
 .pdf-page { position: relative; }
 .pdf-retry { position: absolute; inset: 0; margin: auto; width: max-content; height: 44px; }
+
+/* ---------- instant navigation feedback ---------- */
+.nav-link, .bottom-nav a { position: relative; }
+.link-pending { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; opacity: 0; pointer-events: none; }
+.link-pending[data-pending] { opacity: .8; animation: spin .7s linear infinite; }
+.bottom-nav .link-pending { right: auto; left: 50%; top: 6px; margin: 0 0 0 10px; width: 10px; height: 10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.sk-page { display: grid; gap: 16px; padding: 4px 0 24px; }
+.sk-exam { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+.sk { border-radius: 12px; background: linear-gradient(90deg, #ebe6dc 0%, #f6f2ea 40%, #ebe6dc 80%); background-size: 200% 100%; animation: sk-shine 1.2s ease-in-out infinite; }
+.sk-title { height: 34px; width: min(360px, 70%); }
+.sk-line { height: 16px; width: min(520px, 90%); border-radius: 8px; }
+.sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sk-card { height: 120px; border-radius: var(--radius); }
+.sk-block { height: 220px; border-radius: var(--radius); }
+@keyframes sk-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (max-width: 720px) { .sk-grid { grid-template-columns: 1fr; } .sk-card { height: 84px; } .sk-block { height: 160px; } }
+@media (prefers-reduced-motion: reduce) { .sk, .link-pending[data-pending] { animation: none; } }

@@ -1,8 +1,20 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { login, type FormState } from "../actions";
+
+const NOTICES: Record<string, string> = {
+  suspended: "This account is suspended. Please use “Talk to a real person” to contact CME.",
+  device_signed_out: "You were signed out because this device was replaced by a newer one.",
+};
+
+/** Read in the browser so /login itself can be a static, prerendered page. */
+export function LoginNotice() {
+  const error = useSearchParams().get("error");
+  return error && NOTICES[error] ? <p className="notice" role="status">{NOTICES[error]}</p> : null;
+}
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(login, {});
