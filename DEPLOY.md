@@ -44,15 +44,17 @@ git, docs or chat.
 | `EMBEDDINGS_*` | optional; empty = keyword retrieval only |
 | `SMTP_*`, `EMAIL_FROM` | deferred — leave empty |
 
-AI with Cloudflare Workers AI (the tested pick, to-confirm after the final
-live proof):
-- `AI_BASE_URL` = `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`
-- `AI_MODEL` = `@cf/qwen/qwen3.8-27b`
-- `AI_API_KEY` = a Workers AI API token
-- Free allocation ≈ 49 questions/day for this model (≈ 201 neurons each);
-  the pilot needs Workers Paid. When the allocation runs out students see
-  "The AI tutor has reached its capacity for now… this question was not
-  counted" and Admin Home shows AI: Problem.
+AI — GPT Luna via OpenAI direct (decided by Faizan, 19 Dec 2026):
+- `AI_BASE_URL` = `https://api.openai.com/v1`
+- `AI_MODEL` = `gpt-6-luna`
+- `AI_API_KEY` = an OpenAI API key (OpenAI dashboard → API keys); set a
+  monthly budget limit on the OpenAI project.
+- Requests use reasoning effort `low` and a token ceiling; answers are
+  short by prompt (150-word normal cap). OpenAI's published price for
+  `gpt-6-luna`: $0.10 per 1M input tokens, $0.50 per 1M output tokens.
+- If OpenAI refuses (rate limit / quota / billing), students see "The AI
+  tutor has reached its capacity for now… this question was not counted"
+  and Admin Home shows AI: Problem.
 - Switching model/provider = change only these three, clear the AI cache,
   re-run `node scripts/ai-test-pack.mjs`.
 

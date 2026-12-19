@@ -29,6 +29,7 @@ let uid = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u
 if (!uid) uid = (await svc.auth.admin.createUser({ email: EMAIL, password: PASS, email_confirm: true,
   user_metadata: { name: "TEST Free Student", whatsapp: "03001234567", college: "TEST College", university: "TEST University", year: "1st" } })).data.user.id;
 await svc.from("devices").update({ revoked_at: new Date().toISOString() }).eq("student_id", uid).is("revoked_at", null);
+await svc.from("rate_hits").delete().eq("key", `login:${EMAIL}`); // this TEST account's login counter only
 
 const L1 = new Jar(LAPTOP);
 let r = await L1.login();
@@ -88,6 +89,15 @@ const previewIds = new Set(((await svc.from("free_preview").select("item_id").eq
 ok("free user (direct API) lists only free-preview MCQs", Array.isArray(mc) && mc.every((m) => previewIds.has(m.id)), `${mc?.length} visible, ${previewIds.size} in preview`);
 const adminPage = await P.get("/admin");
 ok("signed-in student hitting /admin gets nothing (no admin yet: 404)", adminPage.status === 404 || adminPage.status >= 300);
+
+// Rate limit (0017, live): an email already at 10 login attempts in this 15-minute window is refused
+// before Supabase is asked. The counter is pre-filled so no real failed logins are sent.
+const win = new Date(Math.floor(Date.now() / 900_000) * 900_000).toISOString();
+await svc.from("rate_hits").upsert({ key: `login:${EMAIL}`, window_start: win, hits: 10 });
+const RL = new Jar(LAPTOP);
+r = await RL.login();
+ok("11th login attempt in 15 minutes is refused with a clear message", /Too many login attempts/.test(r.text) && !(await loggedIn(RL)), r.status);
+await svc.from("rate_hits").delete().eq("key", `login:${EMAIL}`);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

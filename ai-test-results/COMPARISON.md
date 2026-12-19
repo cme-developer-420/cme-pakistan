@@ -1,3 +1,5 @@
+> **Superseded 19 Dec 2026.** Faizan decided on GPT Luna via OpenAI direct (`gpt-6-luna`). Cloudflare Workers AI is dropped, so the Qwen pick below and the planned Gemma test no longer apply. These Workers AI results are kept only as a record. Luna results: `gpt-6-luna.md` (after the run).
+
 # AI model comparison — AI-TEST-PACK.md (19 Dec 2026)
 
 Both models run through the app's own provider + prompt code (`scripts/ai-test-pack.mjs`), Cloudflare Workers AI,

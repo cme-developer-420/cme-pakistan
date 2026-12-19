@@ -44,17 +44,25 @@ async function post(url: string, key: string, body: unknown, timeoutMs: number) 
   });
 }
 
-/** One chat completion. Bounded timeout and retries (429/5xx); Yearly gets one extra retry. */
+/**
+ * One chat completion. Bounded timeout and retries (429/5xx); Yearly gets one extra retry.
+ * Cost control: reasoning effort "low" (answers are short and come from given passages) and a token ceiling.
+ * No temperature: reasoning models reject sampling fields. A provider/model that does not accept
+ * reasoning_effort gets the same request once without it, so swapping the three settings needs no code change.
+ */
 export async function chat(messages: ChatMessage[], opts: { maxTokens: number; priority: Priority }): Promise<string> {
   const c = cfg();
   if (!c.key || !c.base || !c.model) throw new AiError("not_configured", "AI is not configured: set AI_API_KEY, AI_BASE_URL and AI_MODEL.");
   await acquire(opts.priority);
   try {
     const tries = opts.priority === "yearly" ? 3 : 2;
+    let effort = true;
     for (let attempt = 0; attempt <= tries; attempt++) {
       let res: Response;
       try {
-        res = await post(`${c.base}/chat/completions`, c.key, { model: c.model, messages, max_tokens: opts.maxTokens, temperature: 0.2 }, 90_000); // reasoning models can be slow
+        const body = { model: c.model, messages, max_completion_tokens: opts.maxTokens, ...(effort ? { reasoning_effort: "low" } : {}) };
+        res = await post(`${c.base}/chat/completions`, c.key, body, 90_000);
+        if (res.status === 400 && effort && /reasoning_effort/i.test(await res.clone().text())) { effort = false; attempt--; continue; }
       } catch (e) {
         // A timeout is not retried: the provider may still be spending capacity on it. Network errors are.
         if (attempt < tries && (e as Error).name !== "TimeoutError") { await sleep(800 * 2 ** attempt); continue; }
@@ -70,7 +78,7 @@ export async function chat(messages: ChatMessage[], opts: { maxTokens: number; p
         return text;
       }
       if ((res.status === 429 || res.status >= 500) && attempt < tries) { await sleep(800 * 2 ** attempt); continue; }
-      // 429 after retries = provider rate/capacity limit (e.g. a daily allocation) — say so honestly.
+      // 429 after retries = provider rate/quota limit — say so honestly.
       throw new AiError(res.status === 429 ? "busy" : "failed", res.status === 429 ? BUSY : "The AI could not answer. Please try again.", { status: res.status });
     }
     throw new AiError("busy", BUSY);

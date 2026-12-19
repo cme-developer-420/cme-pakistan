@@ -103,21 +103,31 @@ test("keyword terms are tsquery-safe (no operators/injection), stopwords dropped
   assert.ok(!/\bwhat\b|\bthe\b/.test(t));
   assert.equal(A.keywordTerms("?? !!"), "");
 });
-test("language detection: Roman Urdu vs English", () => {
+test("language detection: English, Roman Urdu, Urdu script (medical terms in English inside Urdu)", () => {
   assert.equal(A.detectLanguage("nephrotic aur nephritic mein farq batao"), "roman-urdu");
   assert.equal(A.detectLanguage("What is orthopnoea?"), "en");
+  assert.equal(A.detectLanguage("heart failure میں BNP کیوں بڑھتا ہے؟"), "urdu");
+  assert.equal(A.refusalFor("What is diabetes?"), A.REFUSALS.en);
+  assert.equal(A.refusalFor("diabetes ki wajah kya hai"), A.REFUSALS["roman-urdu"]);
+  assert.equal(A.refusalFor("diabetes کی وجہ کیا ہے؟"), A.REFUSALS.urdu);
+  assert.ok(A.isRefusal(A.REFUSALS.urdu) && !A.isRefusal("BNP rises."));
 });
 test("answer parsing: SOURCES line stripped and validated; refusal detected", () => {
   const p = A.parseAnswer("BNP rises in heart failure.\nIt comes from stretched ventricles.\nSOURCES: 2, 9, 2", 3);
   assert.equal(p.answer, "BNP rises in heart failure.\nIt comes from stretched ventricles.");
   assert.deepEqual(p.used, [2]); assert.equal(p.refused, false);
   const r = A.parseAnswer("Ye CME material mein nahi mila.\nSOURCES: none", 3);
-  assert.equal(r.refused, true); assert.equal(r.answer, A.REFUSAL); assert.deepEqual(r.used, []);
+  assert.equal(r.refused, true); assert.equal(r.answer, A.REFUSALS["roman-urdu"]); assert.deepEqual(r.used, []);
+  const e = A.parseAnswer("This is not in the CME material. Please see a doctor.\nSOURCES: none", 3);
+  assert.equal(e.refused, true); assert.equal(e.answer, A.REFUSALS.en + " " + A.SEE_DOCTOR.en);
+  const u = A.parseAnswer("یہ CME material میں نہیں ملا۔\nSOURCES: none", 3);
+  assert.equal(u.refused, true); assert.equal(u.answer, A.REFUSALS.urdu);
   assert.equal(A.parseAnswer("No sources line here.", 2).used, null);
 });
 test("prompt carries the material-only rule, refusal sentence and mode line", () => {
   const m = A.buildMessages({ question: "Short mein batao", mode: "short", passages: [{ n: 1, text: "Passage text" }] });
-  assert.ok(m[0].content.includes(A.REFUSAL) && m[0].content.includes("ONLY from") && m[0].content.includes("Never diagnose"));
+  assert.ok(Object.values(A.REFUSALS).every((x) => m[0].content.includes(x)) && m[0].content.includes("ONLY from") && m[0].content.includes("Never diagnose"));
+  assert.ok(m[0].content.includes("same language and script") && m[0].content.includes("medical terms in English"));
   assert.ok(m[1].content.includes("[1] Passage text") && m[1].content.includes("2 sentences maximum"));
 });
 test("highlight match ignores spacing/case/soft hyphens but not different words", () => {

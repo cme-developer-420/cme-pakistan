@@ -5,8 +5,8 @@ with every check: `PROGRESS.md`. Deploy + pilot steps: `DEPLOY.md`.
 
 **Status:** Steps 1–10 built and proven against the real Supabase project
 and R2 bucket, with ONE exception: real-model AI answers through the app
-are not yet proven, because the Workers AI free daily quota ran out during
-model testing (section 4). Nothing in this report is claimed as tested
+are not yet proven. The model is now decided (GPT Luna via OpenAI, 19 Dec
+2026) and its run waits for the OpenAI key (section 4). Nothing in this report is claimed as tested
 unless a check was run and seen to pass.
 
 ## 1. What was built, per step
@@ -20,26 +20,26 @@ unless a check was run and seen to pass.
 | 5 Student site | Dashboard, curriculum tree, topic hub, notes catalogue, search, bookmarks, plans, Talk to a real person, robot | `live-step56` |
 | 6 MCQ modes | QBank, Quiz Builder (paid), Mock exams (server timer, autosave, server grading), Tutor layout (palette · MCQ · "Open notes" first), Practice | `live-step56` + browser |
 | 7 Notes viewer + progress | In-site pdf.js viewer (no download), textbook slice server-side per topic range, tracker, streak, weak topics, incremental counters | `live-step7`, `test:logic` 15/15, browser desktop + mobile |
-| 8 AI layer | Provider via exactly `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL`, plan check first, hybrid retrieval of published material only, exact-match cache, daily soft / monthly hard limits, sources on every answer, refusal, Highlight Ask AI, explain-after-wrong, honest capacity message, Admin Home AI problem status | `live-step8` (stand-in provider), AI-TEST-PACK on 2 real models |
+| 8 AI layer | GPT Luna via OpenAI (decided 19 Dec; reasoning effort low), reply in the student's language/script, provider via exactly `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL`, plan check first, hybrid retrieval of published material only, exact-match cache, daily soft / monthly hard limits, sources on every answer, refusal, Highlight Ask AI, explain-after-wrong, honest capacity message, Admin Home AI problem status | `live-step8` (stand-in provider), AI-TEST-PACK on 2 real models |
 | 9 Payments | Pay page from admin settings, private screenshot, one pending payment, unique transaction ID, admin verify (tick required) / reject (reason required), atomic activation, renewal banner, screenshot purge after retention | `live-step9` **28/28**, db-proof |
 | 10 Hardening | Rate limits (0017), log/device/rate-row pruning, load sanity at 1,200 students, a11y basics, cheat test, deploy + pilot docs | §2, §3 |
 
 ## 2. Cheat test and security evidence
 
-Fresh full re-run on 19 Dec 2026 against the real Supabase + R2 with the
-TEST seed (all PASS):
+Full re-run on 19 Dec 2026 (after the language rule, the OpenAI switch and
+0017 going live) against the real Supabase + R2 with the TEST seed (all PASS):
 
 | Script | Result |
 |---|---|
 | `npm run db:proof` | 98/98 (+4 with `--load`) |
 | `npm run test:logic` | 15/15 |
-| `live-step3-http` | 23/23 |
+| `live-step3-http` | 24/24 |
 | `live-step4a` | 34/34 |
 | `live-step4b` | 12/12 |
 | `live-r2-raw` | 7/7 |
 | `live-step56` | 33/33 |
 | `live-step7` | 17/17 |
-| `live-step8` (stand-in provider) | 32/32 |
+| `live-step8` (stand-in provider) | 35/35 |
 | `live-step9` | 28/28 |
 
 | Cheat attempt | Result | Evidence (assertion that ran) |
@@ -60,7 +60,7 @@ TEST seed (all PASS):
 | Payment fraud: plan from a screenshot alone | PASS — no | live-step9 "submitting does NOT activate the plan", "verify without ticking 'checked the receiving account' is refused" |
 | Payment fraud: activate twice | PASS — no | live-step9 "verifying again cannot activate twice"; db-proof "verify twice cannot activate twice" |
 | Read someone's payment screenshot | PASS — blocked | live-step9 "screenshot cannot be fetched without a signed link — 400", "student API cannot read screenshot keys" |
-| Brute-force login / spam signups / AI bursts | Built, unit-proven | db-proof "rate_hit allows up to the limit then refuses"; live wiring active once 0017 is applied (fails open until then — seen in the server log) |
+| Brute-force login / spam signups / AI bursts | PASS — enforced live (0017) | live-step3-http "11th login attempt in 15 minutes is refused with a clear message"; db-proof "rate_hit allows up to the limit then refuses" |
 
 Accessibility basics (browser, signed-in Monthly TEST account): 14 student
 pages each have one `h1`, no unnamed buttons/links, no unlabelled fields,
@@ -78,18 +78,53 @@ Analytics read incremental counters, never scan attempts. Operational
 logs (30 days), rate-limit rows (1 day) and signed-out devices (90 days)
 are pruned nightly; audit, payment and attempt history are never pruned.
 
-## 4. NOT verified (Workers AI quota) — run after 00:00 UTC
+### Free-account data audit (19 Dec 2026) — no change made
 
-1. `node scripts/live-step8.mjs --real @cf/qwen/qwen3.8-27b @cf/openai/gpt-oss-120b`
-2. `node scripts/ai-test-pack.mjs --model @cf/google/gemma-4-26b-a4b-it` (Gemma 4 26B not tested at all)
+Stored per Free student: profile (signup fields), devices, attempt rows,
+per-topic counters (`topic_progress`), daily activity, bookmarks (capped),
+quiz sessions; no AI usage (AI is zero on Free), no payments unless they
+pay. Condition given: stop full attempt rows for Free only if they are not
+shown anywhere. **They are shown**, so nothing was changed:
+- "Questions I got wrong" (`/qbank/review`) + "Retry all" — open to Free,
+  built from attempt rows (latest result per MCQ).
+- QBank "wrong answers" pool when starting a session.
+- Dashboard "Continue" — topic of the latest attempt.
+- The progress counters themselves: `recordAttempts` reads earlier rows to
+  tell a new MCQ from a repeat; without them "MCQs attempted" would
+  double-count repeats and topic completion would be wrong.
+- Also: `CLAUDE.md` says to record every MCQ attempt from day one (Phase 2
+  depends on it).
+
+Saving it would have given at 1,200 Free students (measured 284 bytes per
+attempt row incl. indexes; Free can only answer the same 10 preview MCQs):
+10 MCQs × 2 passes ≈ 24,000 rows ≈ **6.5 MB in total**; a heavy 100
+attempts each ≈ 120,000 rows ≈ **33 MB in total** — it only grows if the
+same 10 MCQs are repeated, against ≈ 490 MB **per month** for 1,200 paid
+students (≈ 0.5 % of a year's growth at the heavy figure).
+
+## 4. AI model: GPT Luna (OpenAI) — real runs NOT yet verified
+
+Decided by Faizan on 19 Dec 2026: GPT Luna via OpenAI direct. Settings:
+`AI_BASE_URL=https://api.openai.com/v1`, `AI_MODEL=gpt-6-luna` (ID checked
+on OpenAI's model page), `AI_API_KEY` = OpenAI key (Faizan adds it).
+Requests send `reasoning_effort: "low"` and `max_completion_tokens`, no
+temperature; a model that rejects `reasoning_effort` is asked once without
+it (stand-in proof), so the three settings still swap the provider.
+Cloudflare Workers AI is removed from the AI layer and test scripts (R2
+stays); the earlier Workers AI results stay in `ai-test-results/` as a
+superseded record. The Gemma test and the Qwen pick are dropped.
+
+Still to run once the key is in `.env.local`:
+1. `node scripts/ai-test-pack.mjs` — 20 questions + 2 language checks on
+   gpt-6-luna (judged on staying inside the material, refusals, traps,
+   length, language incl. Roman Urdu and Urdu script).
+2. `node scripts/live-step8.mjs --real` — real answers through the app
+   (sources, refusal, cache, explain-after-wrong).
 3. A real Ask AI answer in the browser.
-4. The capacity message against real Cloudflare (proven only with the stand-in provider returning 429).
 
-Model pick so far (`ai-test-results/COMPARISON.md`): **`@cf/qwen/qwen3.8-27b`**
-on answer quality (stays inside the material; gpt-oss-120b added outside
-facts in ~6/20 answers). Cost ≈ 201 neurons/question ≈ 49 questions/day
-on the free allocation → Workers Paid needed for the pilot. Final choice
-stays to-confirm until the runs above pass.
+Answer language (19 Dec 2026): reply in the question's language and script
+(English / Roman Urdu / Urdu script), medical terms in English; refusal and
+see-a-doctor sentences exist in all three (prompt `v3-to-confirm`).
 
 ## 5. How to run
 
@@ -111,21 +146,23 @@ node scripts/live-step<N>.mjs     # live proofs against the running app
 `AI_MODEL`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL`,
 `NEXT_PUBLIC_CME_CONTACT_NUMBER`; optional `EMBEDDINGS_API_KEY`,
 `EMBEDDINGS_BASE_URL`, `EMBEDDINGS_MODEL`; deferred `SMTP_HOST`,
-`SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`. Test scripts also
-read `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` (mapped onto the
-three AI settings in-process only; app code never reads them).
+`SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`. Nothing reads
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` or `WORKERS_AI_MODEL` any
+more — delete those three lines from `.env.local` (R2 uses `R2_*` only).
 
-**The app itself has no AI configured yet**: set the three AI settings in
-`.env.local` and Vercel (see `DEPLOY.md`).
+**The app has no AI configured yet**: `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`
+are empty in `.env.local` (checked by name only); set them there and in
+Vercel (values in `DEPLOY.md`).
 
 ## 7. Faizan's actions
 
-1. Run `supabase/migrations/0017_rate_limits.sql` in the SQL editor (until
-   then the rate limiter allows everything and logs an error).
+1. Done 19 Dec: migration 0017 applied — rate limiter enforced (proven
+   live, §2).
 2. Supabase Auth → Rate Limits: raise sign-in/sign-up limits (calls come
    from Vercel's server IPs).
-3. After 00:00 UTC: the three AI runs in §4.
-4. Set the three AI settings; add the production origin to R2 CORS.
+3. Add the OpenAI key + the two other AI settings; remove the three
+   `CLOUDFLARE_*`/`WORKERS_AI_MODEL` lines; then the AI runs in §4.
+4. Add the production origin to R2 CORS.
 5. Before real content: `select setval('mcq_public_seq', 1001, false);`
    so the first real MCQ is CME-1001.
 6. After the AI proof in §4: `node scripts/live-seed.mjs down` (removes
@@ -141,11 +178,11 @@ three AI settings in-process only; app code never reads them).
 Email service (verification, password reset, expiry reminders — in-app
 renewal banner meanwhile), backup location + restore test (Admin Home
 shows "Last backup: Not set up yet"), error service (Sentry), final logo
-(text wordmark is swappable), domain attach, final AI model.
+(text wordmark is swappable), domain attach.
 
 ## 9. Defaults to confirm (labelled in code)
 
-- AI answer-length rule + prompt `v2-to-confirm`.
+- AI answer-length rule + prompt `v3-to-confirm` (locked after the Luna run).
 - "Daily limit soft": past the daily number the student may continue with
   a notice; the monthly number is the hard stop.
 - Renewal banner: Yearly 30 days before end (locked), Monthly 7 days (default).

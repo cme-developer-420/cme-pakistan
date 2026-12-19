@@ -1,10 +1,10 @@
 // Step 8 live proof: the real lib/ai/* server code against the real Supabase database, with a LOCAL
-// mock OpenAI-compatible provider standing in for the undecided model (set only through the three
-// settings, exactly like a real provider). TEST content only; everything it changes is restored.
+// mock OpenAI-compatible provider by default (set only through the three settings, exactly like a real
+// provider). TEST content only; everything it changes is restored.
 // Needs migrations 0014 + 0015 applied and `node scripts/live-seed.mjs` data present.
 // Usage: node scripts/live-step8.mjs                      (local mock provider)
-//        node scripts/live-step8.mjs --real <model> [<swap-model>]   (Cloudflare Workers AI via CLOUDFLARE_* names,
-//        mapped onto the same three settings for this run; mock-only checks are skipped)
+//        node scripts/live-step8.mjs --real [<swap-model>]   (the real provider from AI_API_KEY / AI_BASE_URL /
+//        AI_MODEL in .env.local; optional second model on the same provider for the swap check; mock-only checks skipped)
 import { createServer } from "node:http";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -21,16 +21,17 @@ export async function resolve(spec, ctx, next) {
   return next(spec, ctx);
 }`));
 
-// ---- provider: local mock (default) or real Workers AI; every request recorded either way ----
+// ---- provider: local mock (default) or the real one from the three settings; every request recorded ----
 const REAL = process.argv.includes("--real");
-const realModel = REAL ? process.argv[process.argv.indexOf("--real") + 1] : null;
-const swapModel = REAL ? process.argv[process.argv.indexOf("--real") + 2] ?? null : "mock-model-B";
+const realModel = REAL ? env.AI_MODEL : null;
+const swapModel = REAL ? process.argv[process.argv.indexOf("--real") + 1] ?? null : "mock-model-B";
+if (REAL && !(env.AI_API_KEY && env.AI_BASE_URL && env.AI_MODEL)) { console.log("--real needs AI_API_KEY, AI_BASE_URL and AI_MODEL in .env.local."); process.exit(1); }
 const calls = []; let retried = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   if (String(url).includes("/chat/completions")) {
     const j = JSON.parse(init?.body ?? "{}");
-    calls.push({ path: new URL(String(url)).pathname, auth: init?.headers?.authorization ?? "", model: j.model, user: j.messages?.[1]?.content ?? "", max: j.max_tokens });
+    calls.push({ path: new URL(String(url)).pathname, auth: init?.headers?.authorization ?? "", model: j.model, user: j.messages?.[1]?.content ?? "", max: j.max_completion_tokens, effort: j.reasoning_effort, temperature: j.temperature });
   }
   return realFetch(url, init);
 };
@@ -38,7 +39,8 @@ const mock = createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
     const j = JSON.parse(body || "{}"); const user = j.messages?.[1]?.content ?? "";
     if (user.includes("RETRYTEST") && !retried) { retried = true; res.writeHead(429).end("{}"); return; }
-    if (user.includes("BUSYTEST")) { res.writeHead(429).end(JSON.stringify({ errors: [{ code: 4006, message: "daily free allocation used up" }] })); return; }
+    if (user.includes("BUSYTEST")) { res.writeHead(429).end(JSON.stringify({ error: { message: "quota exceeded" } })); return; }
+    if (user.includes("NOEFFORTTEST") && j.reasoning_effort) { res.writeHead(400).end(JSON.stringify({ error: { message: "Unsupported parameter: 'reasoning_effort'" } })); return; }
     const p1 = /\[1\] (.*)/.exec(user)?.[1] ?? "";
     const content = /weather/i.test(user) ? "Ye CME material mein nahi mila.\nSOURCES: none" : `MOCK answer from passage 1: ${p1.slice(0, 80)}\nSOURCES: 1`;
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content } }] }));
@@ -47,9 +49,9 @@ const mock = createServer((req, res) => {
 if (!REAL) await new Promise((r) => mock.listen(4011, "127.0.0.1", r));
 const PRIMARY = REAL ? realModel : "mock-model-A";
 const setProvider = (model) => REAL
-  ? Object.assign(process.env, { AI_API_KEY: env.CLOUDFLARE_API_TOKEN, AI_BASE_URL: `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`, AI_MODEL: model })
+  ? Object.assign(process.env, { AI_API_KEY: env.AI_API_KEY, AI_BASE_URL: env.AI_BASE_URL, AI_MODEL: model })
   : Object.assign(process.env, { AI_API_KEY: "local-mock-key", AI_BASE_URL: "http://127.0.0.1:4011/v1/", AI_MODEL: model });
-if (REAL) console.log(`provider: Workers AI, model ${realModel}${swapModel ? `, swap to ${swapModel}` : ""}`);
+if (REAL) console.log(`provider: real (AI_BASE_URL from .env.local), model ${realModel}${swapModel ? `, swap to ${swapModel}` : ""}`);
 setProvider(PRIMARY);
 
 const { ask, explainMcq, getUsage } = await import(root + "lib/ai/tutor.ts");
@@ -114,8 +116,12 @@ try {
 
   // Not in material → refusal, no sources, still counts.
   const u0 = await usageRows(monthly.id);
+  const c1 = calls.length;
   r = await ask(monthly, { question: "qwertyuiop asdfghjkl", mode: "normal" });
-  ok("nothing retrieved → refusal 'Ye CME material mein nahi mila.' with no sources (provider not called)", r.ok && r.refused && r.sources.length === 0 && r.answer === "Ye CME material mein nahi mila." && (await usageRows(monthly.id)) === u0 + 1);
+  ok("nothing retrieved → English refusal 'This is not in the CME material.' with no sources (provider not called)", r.ok && r.refused && r.sources.length === 0 && r.answer === "This is not in the CME material." && (await usageRows(monthly.id)) === u0 + 1);
+  r = await ask(monthly, { question: "qwertyuiop ka matlab kya hai", mode: "normal" });
+  const r2 = await ask(monthly, { question: "qwertyuiop کیا ہے؟", mode: "normal" });
+  ok("refusal follows the question's language: Roman Urdu and Urdu script", r.answer === "Ye CME material mein nahi mila." && r2.answer === "یہ CME material میں نہیں ملا۔" && calls.length === c1, `${r.answer} | ${r2.answer}`);
   const c0 = calls.length;
   r = await ask(monthly, { question: "zorblax weather today", mode: "normal" });
   if (REAL) console.log("   answer:", r.ok ? r.answer.replace(/\s+/g, " ").slice(0, 200) : r.error);
@@ -129,6 +135,7 @@ try {
   ok("hidden source no longer retrieved and its cached answer not served", r.ok && !JSON.stringify(r).includes(rev.id) && !/flimbic/i.test(r.answer), JSON.stringify(r).slice(0, 200));
   await svc.from("notes").update({ status: "published" }).eq("id", rev.id);
   ok("short mode sends its own token ceiling", calls.some((c) => c.max === 2000));
+  ok("requests ask for reasoning effort 'low' and send no temperature", calls.length > 0 && calls.every((c) => c.effort === "low" && c.temperature === undefined));
 
   // Highlight Ask AI.
   const hlBefore = await usageRows(yearly.id);
@@ -165,7 +172,10 @@ try {
   if (!REAL) { // Provider busy → bounded retry (mock only).
     r = await ask(yearly, { question: "RETRYTEST zorblax factor", mode: "normal" });
     ok("provider 429 → bounded retry then answer", r.ok && retried);
-    // Provider keeps refusing (e.g. Workers AI 4006 quota used up) → honest message, not counted, Admin Home problem.
+    const c0 = calls.length;
+    r = await ask(yearly, { question: "NOEFFORTTEST zorblax factor", mode: "normal" });
+    ok("a model that rejects reasoning_effort is asked again without it (no code change to swap)", r.ok && calls.length - c0 === 2 && calls.at(-2).effort === "low" && calls.at(-1).effort === undefined, r.ok ? "" : r.error);
+    // Provider keeps refusing (rate/quota limit) → honest message, not counted, Admin Home problem.
     const since = new Date().toISOString();
     const before = await usageRows(yearly.id);
     r = await ask(yearly, { question: "BUSYTEST zorblax factor", mode: "normal" });

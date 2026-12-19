@@ -9,6 +9,8 @@ export const URL_ = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABAS
 export const svc = createClient(URL_, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 export const PASS = "TestPass-12345";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150";
+// Repeated proof runs sign the same TEST accounts in many times: reset ONLY their rate-limit counters (0017).
+for (const p of ["login:cme.seed.%", "login:cme.live.%", "login:cme.test.%"]) await svc.from("rate_hits").delete().like("key", p);
 
 export let pass = 0, fail = 0;
 export const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  — " + String(x).slice(0, 160) : ""}`); };

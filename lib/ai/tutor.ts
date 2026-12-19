@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AiError, aiConfigured, aiModelName, chat, embed, embeddingsConfigured } from "@/lib/ai/provider";
-import { MAX_TOKENS, REFUSAL, buildMessages, cacheKey, keywordTerms, parseAnswer, squash, type HighlightMode, type Mode } from "@/lib/ai/prompt";
+import { MAX_TOKENS, buildMessages, isRefusal, refusalFor, cacheKey, keywordTerms, parseAnswer, squash, type HighlightMode, type Mode } from "@/lib/ai/prompt";
 import { pagesOf } from "@/lib/ai/chunks";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
@@ -99,7 +99,7 @@ async function answerFrom(v: Viewer, feature: Feature, ctx: Ctx[], o: { question
   const db = createAdminClient();
   const key = cacheKey({ feature, question: o.question, mode: o.mode + (o.highlight ? ":" + o.highlight.mode : ""), context: o.context, sources: ctx.map((c) => c.key), model: aiModelName(), scope: "paid" });
   const { data: hit } = await db.from("ai_cache").select("answer, sources").eq("key_hash", key).maybeSingle();
-  if (hit) return { answer: hit.answer as string, sources: hit.sources as Source[], refused: hit.answer === REFUSAL, fromCache: true };
+  if (hit) return { answer: hit.answer as string, sources: hit.sources as Source[], refused: isRefusal(hit.answer as string), fromCache: true };
   const raw = await chat(buildMessages({ question: o.question, mode: o.mode, passages: ctx.map((c) => ({ n: c.n, text: c.text })), highlight: o.highlight, mcq: o.mcq }),
     { maxTokens: MAX_TOKENS[o.mode], priority: v.plan === "yearly" ? "yearly" : "monthly" });
   const p = parseAnswer(raw, ctx.length);
@@ -145,7 +145,7 @@ export async function ask(v: Viewer, input: AskInput): Promise<AskResult> {
       return answerFrom(v, feature, [h], { question: question || "Explain this passage.", mode: input.mode, context: input.highlight.from, highlight: { text: h.text, mode: input.highlight.mode } });
     }
     const ctx = await retrieve(question, input.topicId ?? null, 6);
-    if (!ctx.length) return { answer: REFUSAL, sources: [], refused: true, fromCache: false };
+    if (!ctx.length) return { answer: refusalFor(question), sources: [], refused: true, fromCache: false };
     return answerFrom(v, feature, ctx, { question, mode: input.mode, context: input.topicId ?? "all" });
   });
 }

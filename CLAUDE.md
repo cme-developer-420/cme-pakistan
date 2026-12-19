@@ -166,9 +166,13 @@ or treatment, not a general chatbot. Plan checked **before** retrieval and
 before serving any cached answer. **Exact-match cache only** — never
 semantic/fuzzy (hyper- vs hypo- type traps). Cache is internal, never shown
 to students, and every question still counts against the limit.
-**The AI model is undecided.** Earlier candidates were dropped after
-testing; a GPT-OSS-class model or similar will be tested after development
-with `AI-TEST-PACK.md`. Code must swap the whole provider by changing
+**AI model decided (Faizan, 19 Dec 2026): GPT Luna via OpenAI direct**
+(`AI_MODEL=gpt-6-luna`, `AI_BASE_URL=https://api.openai.com/v1`),
+reasoning effort low, short answers; it must still pass `AI-TEST-PACK.md`
+before serving students. Cloudflare Workers AI is dropped (R2 stays).
+**Answer language (Faizan, 19 Dec 2026):** reply in the student's language
+and script — English → English, Roman Urdu → Roman Urdu, Urdu script →
+Urdu script; medical terms stay in English. Code must swap the whole provider by changing
 exactly three settings: **API key, provider base address, model name**.
 Leave them empty with a clear error if unset. Never hardcode a model or
 provider. Exact answer-length rule is also open until test answers are
@@ -224,7 +228,8 @@ past papers/recalls.
 
 ## Open items — placeholder in config, report, do not invent
 
-- Final AI model + provider (three settings, empty until chosen).
+- Final AI model + provider — DECIDED 19 Dec 2026: GPT Luna (OpenAI);
+  passing `AI-TEST-PACK.md` on it is still pending.
 - Exact AI answer-length rule (after `AI-TEST-PACK.md` results).
 - Talk to a real person number (`NEXT_PUBLIC_CME_CONTACT_NUMBER`).
 - Bank + Easypaisa account details shown on the payment page
