@@ -35,5 +35,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  // Public pages are left out entirely so the static /login and /signup come straight from the edge cache
+  // (the PUBLIC check above stays as a second guard).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|login$|signup$|health$|api/health$|api/cron/|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
 };
