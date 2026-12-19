@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireViewer } from "@/lib/auth/session";
+import { allowRate, requireViewer } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { storeImage } from "@/lib/admin/images";
@@ -20,6 +20,7 @@ export async function submitPayment(fd: FormData) {
   if (method !== "bank" && method !== "easypaisa") back(plan, "Choose how you paid.");
   if (!/^[A-Za-z0-9][A-Za-z0-9 ._/-]{3,63}$/.test(txn)) back(plan, "Enter the transaction ID exactly as shown on your receipt (4–64 letters/numbers).");
   if (!(file instanceof File) || file.size === 0) back(plan, "Add a screenshot of the payment.");
+  if (!(await allowRate("payment", v.id))) back(plan, "Too many payment submissions. Please try again in an hour.");
   const db = createAdminClient();
   const { data: settings } = await db.from("site_settings").select("key, value").in("key", ["bank_details", "easypaisa_details"]);
   const details = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value.trim()]));

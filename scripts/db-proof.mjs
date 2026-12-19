@@ -283,5 +283,46 @@ ok("payment decisions audited", (await su(`select count(*)::int n from audit_log
 r = await as(U.paid, "authenticated", `select screenshot_r2_key from payments`);
 ok("students cannot read screenshot keys (column grant)", !!r.error, r.error);
 
+// ---- rate limits (0017) ----
+const hits = [];
+for (let i = 0; i < 4; i++) hits.push((await su(`select rate_hit('login:x@y.z', 900, 3) a`))[0].a);
+ok("rate_hit allows up to the limit then refuses", hits.join() === "true,true,true,false", hits.join());
+ok("rate_hit keys are independent", (await su(`select rate_hit('login:other@y.z', 900, 3) a`))[0].a === true);
+r = await as(U.free, "authenticated", `select has_function_privilege('authenticated', 'public.rate_hit(text,int,int)', 'execute') x`);
+ok("students cannot execute rate_hit", r.rows?.[0]?.x === false);
+r = await as(U.free, "authenticated", `select count(*)::int n from rate_hits`);
+ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
+
+// ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----
+if (process.argv.includes("--load")) {
+  const N = 1200, PER = 100;
+  let t = Date.now();
+  await su(`insert into auth.users select ('b0000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid,
+    jsonb_build_object('name','TEST load '||g,'whatsapp','03001234567','college','C','university','U','year','1st') from generate_series(1,$1) g`, [N]);
+  const lm = []; for (let i = 0; i < 20; i++) lm.push(await mkMcq(`load ${i}`));
+  await su(`insert into attempts (student_id, mcq_id, topic_id, chosen_option_id, is_correct, seconds, mode, area, session_id, created_at)
+    select p.id, m.id, $2, null, random() < 0.6, (random()*90)::smallint, 'tutor', 'qbank', gen_random_uuid(), now() - (g || ' minutes')::interval
+    from (select id from profiles where display_name like 'TEST load %') p cross join generate_series(1,$1) g
+    join (select id, row_number() over () rn from mcqs where id = any($3)) m on m.rn = 1 + (g % 20)`, [PER, topic, lm]);
+  await db.exec(`analyze attempts; analyze profiles`);
+  const rows = (await su(`select count(*)::int n from attempts`))[0].n;
+  const bytes = Number((await su(`select pg_total_relation_size('attempts') b`))[0].b);
+  ok(`load: ${rows} attempt rows inserted in ${Date.now() - t} ms`, rows >= N * PER);
+  const per = Math.round(bytes / rows);
+  console.log(`      attempts table incl. indexes: ${(bytes / 1048576).toFixed(1)} MB → ~${per} bytes/attempt`);
+  console.log(`      at 1,200 students × 50 attempts/day: ~${((N * 50 * per * 30) / 1048576).toFixed(0)} MB/month`);
+  const sid = (await su(`select id from profiles where display_name = 'TEST load 600'`))[0].id;
+  const hot = [
+    ["recent attempts for one student", `select mcq_id, is_correct from attempts where student_id=$1 order by created_at desc limit 50`, [sid]],
+    ["seen/wrong pools for one student", `select mcq_id, is_correct from attempts where student_id=$1`, [sid]],
+    ["attempts in one session", `select mcq_id from attempts where session_id=$1`, ["00000000-0000-0000-0000-000000000000"]],
+  ];
+  for (const [name, sql, params] of hot) {
+    const pl = (await su(`explain ${sql}`, params)).map((x) => x["QUERY PLAN"]).join(" | ");
+    t = performance.now(); await su(sql, params); const ms = (performance.now() - t).toFixed(1);
+    ok(`load: ${name} uses an index (${ms} ms)`, /Index|Bitmap/.test(pl), pl.slice(0, 160));
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

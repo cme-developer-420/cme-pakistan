@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { registerDevice } from "@/lib/auth/device";
 import { readSignup, validateSignup } from "@/lib/auth/validate";
+import { allowRate, clientIp } from "@/lib/auth/session";
 
 export type FormState = { error?: string; deviceClass?: "laptop" | "mobile"; email?: string };
 
@@ -30,6 +31,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   const input = readSignup(fd);
   const problem = validateSignup(input);
   if (problem) return { error: problem, email: input.email };
+  if (!(await allowRate("signup", await clientIp()))) return { error: "Too many sign-ups from this connection. Please try again in an hour.", email: input.email };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: input.email, password: input.password,
@@ -56,6 +58,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const password = String(fd.get("password") ?? "");
   const replace = fd.get("replace") === "on";
   if (!email || !password) return { error: "Enter your email and password.", email };
+  if (!(await allowRate("login", email))) return { error: "Too many login attempts. Please wait 15 minutes and try again.", email };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) return { error: "Email or password is not correct.", email };

@@ -67,6 +67,11 @@ public/               # static assets (no premium content here)
 
 ## Deployment notes
 
+Step-by-step deploy, Vercel variable names, R2 CORS for production and
+the pilot checklist: `DEPLOY.md`. Proof scripts: `npm run db:proof`
+(`--load` for the 1,200-student sanity run), `npm run test:logic`,
+`node scripts/live-step*.mjs` (against the running app, TEST data only).
+
 - Host: Vercel (setup complete 18 Dec 2026). Domain already bought;
   attach after development via
   `NEXT_PUBLIC_SITE_URL` — never hardcode the domain.

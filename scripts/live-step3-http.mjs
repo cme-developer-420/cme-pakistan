@@ -24,9 +24,11 @@ class Jar { constructor(ua) { this.c = {}; this.ua = ua; }
 }
 const loggedIn = async (j) => { const r = await j.get("/"); return r.status === 200; };
 
-await svc.from("devices").update({ revoked_at: new Date().toISOString() }).is("revoked_at", null); // clean slate (browser laptop revoked)
-const { data: prof } = await svc.from("profiles").select("id").eq("display_name", "TEST Free Student").single();
-const uid = prof.id;
+// Own TEST account only (created if missing); clean slate = only THIS account's devices revoked.
+let uid = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === EMAIL)?.id;
+if (!uid) uid = (await svc.auth.admin.createUser({ email: EMAIL, password: PASS, email_confirm: true,
+  user_metadata: { name: "TEST Free Student", whatsapp: "03001234567", college: "TEST College", university: "TEST University", year: "1st" } })).data.user.id;
+await svc.from("devices").update({ revoked_at: new Date().toISOString() }).eq("student_id", uid).is("revoked_at", null);
 
 const L1 = new Jar(LAPTOP);
 let r = await L1.login();
@@ -82,7 +84,8 @@ ok("tamper: user cannot create a verified payment", !!t4.error, t4.error?.messag
 const { data: plan } = await anon.rpc("my_plan");
 ok("my_plan() still Free after tamper attempts", plan === "free", String(plan));
 const { data: mc } = await anon.from("mcqs").select("id");
-ok("free user lists no MCQs (none published yet)", Array.isArray(mc) && mc.length === 0);
+const previewIds = new Set(((await svc.from("free_preview").select("item_id").eq("kind", "mcq")).data ?? []).map((x) => x.item_id));
+ok("free user (direct API) lists only free-preview MCQs", Array.isArray(mc) && mc.every((m) => previewIds.has(m.id)), `${mc?.length} visible, ${previewIds.size} in preview`);
 const adminPage = await P.get("/admin");
 ok("signed-in student hitting /admin gets nothing (no admin yet: 404)", adminPage.status === 404 || adminPage.status >= 300);
 

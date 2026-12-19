@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allowRate } from "@/lib/auth/session";
 
 export const MAX_SESSION = 100;
 
@@ -47,7 +48,7 @@ export async function studentPools(studentId: string) {
 
 export async function createSession(studentId: string, o: { ids: string[]; mode: "tutor" | "practice"; area: "qbank" | "quiz_builder"; config: Record<string, unknown> }): Promise<string | null> {
   const ids = o.ids.slice(0, MAX_SESSION);
-  if (!ids.length) return null;
+  if (!ids.length || !(await allowRate("session", studentId))) return null;
   const { data } = await createAdminClient().from("quiz_sessions").insert({ student_id: studentId, area: o.area, mode: o.mode, config: o.config, question_ids: ids }).select("id").single();
   return data?.id ?? null;
 }

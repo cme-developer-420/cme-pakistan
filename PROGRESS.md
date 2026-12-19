@@ -189,3 +189,33 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
 - Model test (`scripts/ai-test-pack.mjs`, results + comparison in `ai-test-results/`): `@cf/qwen/qwen3-30b-a3b-fp8` is retired (HTTP 410). qwen3.8-27b vs gpt-oss-120b → **qwen3.8-27b picked on quality** (stays inside the material; gpt-oss adds outside facts). Cost: ≈ 201 neurons/question ≈ 49 questions/day on the free allocation.
 - Real-model run of live-step8 (`--real @cf/qwen/qwen3.8-27b @cf/openai/gpt-oss-120b`): **blocked** — Cloudflare 4006 "daily free allocation of 10,000 neurons used up" (by today's test-pack runs). Resets 00:00 UTC; rerun then.
 - Fixes from the real calls: token ceilings for reasoning models, cut-off answers refused + refunded, timeouts not retried, honest capacity message, AI provider problems → Admin Home "AI: Problem", prompt v2 (doctor rule, one-line rule, facts-only rule), more question words in the keyword stop-list.
+
+## Step 9 — live proof (19 Dec 2026)
+- `node scripts/live-step9.mjs` → **28/28 PASS** on the real database + R2: "coming soon" with empty details; details shown when set; invalid transaction ID refused; submit → pending, plan NOT active; duplicate transaction ID refused with no orphan upload; students cannot read screenshot keys; student gets 404 on the admin payment page; unsigned R2 URL refused; admin queue lists it; signed screenshot loads; verify refused without the "found it" tick; verify activates Yearly; audit rows written; no double activation; "active until" shown; reject with reason → student sees reason + Try again; cleanup purges the R2 screenshots while the payment records stay. TEST site settings restored afterwards.
+
+## Browser checks — notes viewer (19 Dec 2026, R2 CORS live)
+- Bug found + fixed (`components/PdfViewer.tsx`): page 1 sometimes never painted (dev double-effect + cancelled flag + changing callback). Each page now renders once (`data-state`), and a failed page shows "Page N did not load — try again" instead of staying blank.
+- Desktop (Monthly TEST account): lecture note renders with a selectable text layer; selecting text shows "Ask AI about this" → `/tutor?ask=…&from=note:<id>` → highlight card shown; with the AI settings unset on the dev server the tutor says "not available yet" (no AI call made).
+- Textbook slice for Topic One shows only "Page 2" and "Page 3" (server-side slice).
+- Mobile 375×812: all 3 pages of the lecture note rendered (`data-state=done`) within ~3 s; screenshot taken.
+
+## NOT VERIFIED — blocked by the Workers AI free daily quota (19 Dec 2026)
+The free 10,000-neuron allocation was used up by the model test runs. Nothing below is claimed as tested; each runs after the 00:00 UTC reset:
+1. `node scripts/live-step8.mjs --real @cf/qwen/qwen3.8-27b @cf/openai/gpt-oss-120b` — real answers through the app (grounded answer + sources, refusal, exact cache hit with a real provider, model swap via the three settings, real explain-after-wrong). The 30/30 live-step8 pass used the local stand-in provider, not a real model.
+2. `node scripts/ai-test-pack.mjs --model @cf/google/gemma-4-26b-a4b-it` — Gemma 4 26B has not been tested at all; the comparison in `ai-test-results/COMPARISON.md` covers only qwen3.8-27b and gpt-oss-120b.
+3. A real Ask AI answer in the browser (only the hand-off and the "not available yet" state were seen).
+4. The honest capacity message ("…reached its capacity for now… not counted") and Admin Home "AI: Problem" have not been seen live: the code was written after the quota ran out, from the real 4006 error body. Logic is covered by code review only.
+5. The final model choice stays **to-confirm** until 1–3 pass.
+
+## Step 10 — Hardening, pilot readiness: DONE (19 Dec 2026) — real-AI items above still open
+- Rate limits: `supabase/migrations/0017_rate_limits.sql` (`rate_hits` table, RLS on, no policies; `rate_hit()` service-role only) + `allowRate`/`RATE_LIMITS` in `lib/auth/session.ts` — login 10/15 min per email, signup 5/hour per IP, AI 8/min per student (ask + explain), 60 new practice sessions/hour, 5 payment submissions/hour (defaults, to-confirm). Fails open on a DB error. **0017 NEEDS RUNNING** — until then the server log shows "rate_hit failed … schema cache" and nothing is limited (seen live, logins unaffected).
+- Pruning (`lib/admin/cleanup.ts`): ops_log 30 days (existing), rate-limit rows after 1 day, signed-out devices after 90 days. Audit, payments, attempts never pruned.
+- Load sanity: `node scripts/db-proof.mjs --load` → 1,200 TEST students × 100 attempts = 120,000 rows; per-student recent/pool/session queries use indexes (~1–1.5 ms); ≈ 284 bytes/attempt incl. indexes ≈ 490 MB/month at 1,200 × 50 MCQs/day → Supabase Pro before full scale. db-proof 98/98 (+4 load checks).
+- Cheat test + full live re-run on a fresh seed: 3-http 23/23, 4a 34/34, 4b 12/12, r2-raw 7/7, 56 33/33, 7 17/17, 8 32/32 (stand-in provider; adds "provider keeps refusing → honest capacity message, not counted" and "AI: Problem on Admin Home"), 9 28/28. Table with evidence in `FINAL-REPORT.md` §2.
+- Test-script bugs found + fixed during the re-run (no app change): 4a/4b teardowns deleted the shared TEST seed (`TEST%` patterns) → scoped to their own items; 3-http revoked every device in the database and looked its user up by a now-shared display name → own account only; stale "no MCQs published yet" assertion → "only free-preview MCQs"; live-step8 explain test made self-contained; React `<!-- -->` separators stripped in 4a.
+- Accessibility (browser, Monthly TEST): 14 student pages — one h1 each, no unnamed buttons/links, no unlabelled fields, no images without alt. Settings shows account, plan validity and devices; Talk to a real person shows "coming soon" with no number set.
+- Dev server crashed once after 4 h (Windows 0xC0000409, ~1 GB) — restarted; not an app error.
+- Docs: `DEPLOY.md` (Supabase steps incl. 0017 + auth rate limits, R2 CORS production origin, Vercel variable names, the three AI settings for Workers AI, cron, first admin, pilot checklist), README links it, `FINAL-REPORT.md`.
+- Cleanup: all `cme.live.*` / `cme.test.*` accounts deleted (one needed its `site_settings.updated_by` cleared; 4a teardown now does that). TEST seed + six `cme.seed.*` accounts KEPT for the post-reset real-AI proof; removal steps in FINAL-REPORT §7.
+
+## BUILD STATUS: COMPLETE for Phase 1, except the real-AI checks listed under "NOT VERIFIED" (Workers AI quota)

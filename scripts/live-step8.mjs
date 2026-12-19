@@ -38,6 +38,7 @@ const mock = createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
     const j = JSON.parse(body || "{}"); const user = j.messages?.[1]?.content ?? "";
     if (user.includes("RETRYTEST") && !retried) { retried = true; res.writeHead(429).end("{}"); return; }
+    if (user.includes("BUSYTEST")) { res.writeHead(429).end(JSON.stringify({ errors: [{ code: 4006, message: "daily free allocation used up" }] })); return; }
     const p1 = /\[1\] (.*)/.exec(user)?.[1] ?? "";
     const content = /weather/i.test(user) ? "Ye CME material mein nahi mila.\nSOURCES: none" : `MOCK answer from passage 1: ${p1.slice(0, 80)}\nSOURCES: 1`;
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content } }] }));
@@ -164,20 +165,35 @@ try {
   if (!REAL) { // Provider busy → bounded retry (mock only).
     r = await ask(yearly, { question: "RETRYTEST zorblax factor", mode: "normal" });
     ok("provider 429 → bounded retry then answer", r.ok && retried);
+    // Provider keeps refusing (e.g. Workers AI 4006 quota used up) → honest message, not counted, Admin Home problem.
+    const since = new Date().toISOString();
+    const before = await usageRows(yearly.id);
+    r = await ask(yearly, { question: "BUSYTEST zorblax factor", mode: "normal" });
+    ok("provider keeps refusing → honest capacity message, question not counted", !r.ok && r.code === "busy" && /capacity/.test(r.error) && /not counted/.test(r.error) && (await usageRows(yearly.id)) === before, r.error);
+    const { connectionStatus } = await import(root + "lib/admin/status.ts");
+    ok("provider refusal shows as AI: Problem on Admin Home", (await connectionStatus()).ai === "error");
+    await svc.from("ops_log").delete().eq("kind", "ai_provider").gte("created_at", since);
   }
 
   // Explain-after-wrong.
   r = await explainMcq(yearly, "00000000-0000-0000-0000-000000000000", "00000000-0000-0000-0000-000000000000");
   ok("explain refused for an MCQ not answered in that session", !r.ok && r.code === "invalid");
-  const { data: att } = await svc.from("attempts").select("session_id, mcq_id").eq("student_id", monthly.id).not("session_id", "is", null).limit(1).maybeSingle();
-  if (att) {
+  // Own fixture: a TEST session where the monthly student answered one seed MCQ wrong (removed below).
+  const { data: seedMcq } = await svc.from("mcqs").select("id, topic_id, mcq_options(id, is_correct)").like("stem", "TEST seed%").eq("status", "published").limit(1).single();
+  const wrongOpt = seedMcq.mcq_options.find((o) => !o.is_correct).id;
+  const { data: sess } = await svc.from("quiz_sessions").insert({ student_id: monthly.id, area: "qbank", mode: "tutor", config: { test: "live-step8" }, question_ids: [seedMcq.id], answers: { [seedMcq.id]: wrongOpt } }).select("id").single();
+  await svc.from("attempts").insert({ student_id: monthly.id, mcq_id: seedMcq.id, topic_id: seedMcq.topic_id, chosen_option_id: wrongOpt, is_correct: false, mode: "tutor", area: "qbank", session_id: sess.id });
+  try {
     await svc.from("ai_usage").delete().eq("student_id", monthly.id);
-    r = await explainMcq(monthly, att.session_id, att.mcq_id);
+    r = await explainMcq(monthly, sess.id, seedMcq.id);
     ok("explain-after-wrong answers with the MCQ's own explanations as a source and counts as 'explain'", r.ok && r.sources[0]?.label.startsWith("MCQ CME-") && calls.at(-1).user.includes("MCQ (already answered by the student)"),
       JSON.stringify(r).slice(0, 200));
     const { data: ex } = await svc.from("ai_usage").select("feature, count").eq("student_id", monthly.id);
     ok("explain usage recorded under feature 'explain'", ex?.some((e) => e.feature === "explain" && e.count === 1));
-  } else ok("explain-after-wrong (needs a TEST attempt from live-step56)", false, "no attempt found for the monthly TEST student");
+  } finally {
+    await svc.from("attempts").delete().eq("session_id", sess.id);
+    await svc.from("quiz_sessions").delete().eq("id", sess.id);
+  }
 
   const { count: msgs } = await svc.from("ai_messages").select("id, ai_conversations!inner(student_id)", { count: "exact", head: true }).eq("ai_conversations.student_id", yearly.id);
   ok("questions/answers stored with model name for audit", (msgs ?? 0) >= 4);

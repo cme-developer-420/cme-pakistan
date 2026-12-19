@@ -51,6 +51,8 @@ export async function runCleanup(): Promise<CleanupReport> {
   }
   try { rep.aiIndexed = await indexMissing(); } catch (e) { rep.failures.push(`AI index: ${(e as Error).message}`); } // self-heal AI passages
   await db.from("ops_log").delete().lt("created_at", new Date(Date.now() - 30 * 864e5).toISOString()); // prune operational logs only
+  await db.from("devices").delete().lt("revoked_at", new Date(Date.now() - 90 * 864e5).toISOString()); // signed-out devices after 90 days
+  await db.from("rate_hits").delete().lt("window_start", new Date(Date.now() - 864e5).toISOString()); // rate-limit windows older than a day
   await db.from("ops_log").insert({ kind: "cleanup", ok: rep.failures.length === 0, detail: { ...rep } });
   return rep;
 }

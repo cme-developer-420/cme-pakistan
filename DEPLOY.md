@@ -1,0 +1,91 @@
+# Deploy + pilot checklist — CME Pakistan Phase 1
+
+Variable NAMES only. Real values go into `.env.local` (local) and Vercel →
+Project → Settings → Environment Variables (production) by Faizan. Never in
+git, docs or chat.
+
+## 1. Database (Supabase)
+
+1. Run every file in `supabase/migrations/` in order (0001 → 0017) in the
+   Supabase SQL editor. 0017 (rate limits) is the only one not yet applied
+   live as of 19 Dec 2026.
+2. Auth → Providers → Email: **Confirm email OFF** (direct signup; email
+   service deferred).
+3. Auth → Rate Limits: sign-in/sign-up calls reach Supabase from Vercel's
+   servers, so Supabase's per-IP limits see a few shared IPs. Raise
+   "sign-ups and sign-ins" so a class signing up together is not blocked;
+   the app adds its own per-email login limit and per-IP signup limit
+   (`RATE_LIMITS` in `lib/auth/session.ts`).
+4. After the test round: `node scripts/live-seed.mjs down` removes all TEST
+   content and test accounts (see section 5).
+5. Plan: the free database is 500 MB. Measured ≈ 284 bytes per MCQ attempt
+   including indexes (`node scripts/db-proof.mjs --load`), so ~490 MB/month
+   if 1,200 students each answer 50 MCQs a day. Fine for the pilot; move to
+   Supabase Pro (8 GB, daily backups) before ~1,000 active students.
+
+## 2. Files (Cloudflare R2)
+
+- Bucket stays private. CORS rule: allow `GET` + `HEAD` with header `range`
+  from `http://localhost:3000` **and** the production origin(s)
+  (`https://<domain>` and the `*.vercel.app` URL) — without the production
+  origin the notes viewer shows "could not load".
+
+## 3. Vercel environment variables (Production + Preview)
+
+| Name | Notes |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only |
+| `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | server-only keys |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | the three AI settings (below) |
+| `CRON_SECRET` | any long random string; Vercel Cron sends it |
+| `NEXT_PUBLIC_SITE_URL` | set when the domain is attached |
+| `NEXT_PUBLIC_CME_CONTACT_NUMBER` | Talk to a real person (or set it in Admin → Settings) |
+| `EMBEDDINGS_*` | optional; empty = keyword retrieval only |
+| `SMTP_*`, `EMAIL_FROM` | deferred — leave empty |
+
+AI with Cloudflare Workers AI (the tested pick, to-confirm after the final
+live proof):
+- `AI_BASE_URL` = `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`
+- `AI_MODEL` = `@cf/qwen/qwen3.8-27b`
+- `AI_API_KEY` = a Workers AI API token
+- Free allocation ≈ 49 questions/day for this model (≈ 201 neurons each);
+  the pilot needs Workers Paid. When the allocation runs out students see
+  "The AI tutor has reached its capacity for now… this question was not
+  counted" and Admin Home shows AI: Problem.
+- Switching model/provider = change only these three, clear the AI cache,
+  re-run `node scripts/ai-test-pack.mjs`.
+
+## 4. Deploy
+
+1. Push to GitHub; Vercel builds `next build`.
+2. `vercel.json` schedules `/api/cron/cleanup` daily at 21:00 UTC (02:00
+   Pakistan): screenshot/note purges, AI passage self-heal, log pruning,
+   reminder count. A failed run shows "Clean-up problems" on Admin Home.
+3. Make the first admin: sign up normally, then
+   `node scripts/make-admin.mjs <email> superadmin` (locally, with
+   `.env.local` pointing at production), sign in at `/admin` and set up MFA.
+   Further team roles: Admin → Settings.
+4. Admin → Settings: bank + Easypaisa details and the contact number.
+   Screenshot retention uses the `payment_screenshot_retention_days` site
+   setting (default 30 days, to-confirm).
+5. Admin Home → "Is everything connected?" shows Database, File storage
+   (R2) and AI. `/api/health` is a plain up-check.
+
+## 5. Pilot checklist
+
+- [ ] Migrations 0001–0017 applied; Confirm email OFF; auth rate limits raised.
+- [ ] R2 CORS includes the production origin; a lecture note opens on a phone.
+- [ ] Three AI settings set in Vercel; one real question answered with a source.
+- [ ] Admin MFA set for every team admin; author and reviewer are different people.
+- [ ] Bank + Easypaisa details and the contact number entered in Admin → Settings.
+- [ ] Free preview set (10 MCQs + 2 notes) in Admin → Content → Free preview.
+- [ ] Real 1st-year content uploaded and published through Check & Publish.
+- [ ] Test payment: submit → verify → plan active → reject path seen.
+- [ ] TEST data removed: `node scripts/live-seed.mjs down`; leftover
+      `cme.live.*` / `cme.test.*` accounts deleted in Supabase → Auth.
+- [ ] Team-as-students round: each member signs up on laptop + phone and
+      reports mistakes through the "Report" button on any MCQ.
+- [ ] Deferred items decided before public announcement: email service
+      (verification + expiry reminders), backup location + restore test,
+      error service (Sentry), domain attach.

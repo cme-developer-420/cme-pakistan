@@ -68,8 +68,9 @@ try {
   ok("replacing the MCQ picture deletes the old object", m2.image_r2_key && m2.image_r2_key !== m1.image_r2_key && !(await exists(m1.image_r2_key)) && (await exists(m2.image_r2_key)));
 } catch (e) { ok("script ran without exceptions", false, e.stack); }
 finally {
+  const OWN_TITLES = ["TEST lecture note", "TEST image-only note", "TEST chapter bad range", "TEST chapter"]; // never the shared TEST seed
   const { r2Del } = { r2Del: async (k) => { const { DeleteObjectCommand } = await import("@aws-sdk/client-s3"); await s3.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: k })); } };
-  for (const t of ["notes", "textbook_chapters"]) for (const x of (await svc.from(t).select("id,r2_key").like("title", "TEST%")).data ?? []) { if (x.r2_key) await r2Del(x.r2_key); if (t === "textbook_chapters") await svc.from("chapter_topics").delete().eq("chapter_id", x.id); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
+  for (const t of ["notes", "textbook_chapters"]) for (const x of (await svc.from(t).select("id,r2_key").in("title", OWN_TITLES)).data ?? []) { if (x.r2_key) await r2Del(x.r2_key); if (t === "textbook_chapters") await svc.from("chapter_topics").delete().eq("chapter_id", x.id); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
   for (const x of (await svc.from("mcqs").select("id,image_r2_key").like("stem", "TEST image%")).data ?? []) { if (x.image_r2_key) await r2Del(x.image_r2_key); await svc.from("mcq_options").delete().eq("mcq_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); }
   if (topicId) await svc.from("topics").delete().eq("id", topicId);
   for (const u of users) await rmUser(u);

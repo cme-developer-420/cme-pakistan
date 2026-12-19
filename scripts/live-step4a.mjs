@@ -20,7 +20,8 @@ try {
   const A2 = await new Session(author).signIn({ mfa: true });
   const home = await A2.get("/admin");
   ok("admin with MFA (aal2) sees Home", home.status === 200 && /What needs attention today/.test(home.text), home.status);
-  ok("Home shows connection status lines", /Database:/.test(home.text) && /File storage \(R2\):/.test(home.text) && /AI:/.test(home.text));
+  const homeText = home.text.replaceAll("<!-- -->", ""); // React text-node separators
+  ok("Home shows connection status lines", /Database:/.test(homeText) && /File storage \(R2\):/.test(homeText) && /AI:/.test(homeText));
   ok("author cannot open Students / Settings / Check & Publish (404)", (await A2.get("/admin/students")).status === 404 && (await A2.get("/admin/settings")).status === 404 && (await A2.get("/admin/check")).status === 404);
 
   // structure: add a TEST topic
@@ -112,10 +113,10 @@ try {
   const sus = await S.get("/");
   ok("suspended student is refused immediately", sus.status >= 300 && /login/.test(sus.loc ?? ""));
 } finally {
-  await svc.from("mock_exams").delete().like("title", "TEST%");
-  for (const t of ["mcqs"]) { const { data } = await svc.from(t).select("id").like("stem", "TEST%"); for (const x of data ?? []) { await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); } }
+  for (const t of ["mcqs"]) { const { data } = await svc.from(t).select("id").like("stem", "TEST%").not("stem", "like", "TEST seed%"); /* never the shared TEST seed */ for (const x of data ?? []) { await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); } }
   await svc.from("import_batches").delete().like("filename", "test%");
   await svc.from("topics").delete().like("title", "TEST topic%");
+  await svc.from("site_settings").update({ updated_by: null }).in("updated_by", users.map((u) => u.id)); // lets the TEST admins be deleted
   for (const u of users) await rmUser(u);
   done();
 }
