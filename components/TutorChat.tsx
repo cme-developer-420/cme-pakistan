@@ -86,7 +86,7 @@ export function TutorChat({ highlight, topicId }: { highlight?: { text: string; 
             <button type="button" className="link-btn small" onClick={() => setHl(null)}>Ask something else instead</button>
           </div>
         )}
-        {msgs.length === 0 && !hl && configured && <p className="muted chat-empty">Ask about any CME topic. Answers come only from CME notes, with the source shown. Roman Urdu or English.</p>}
+        {msgs.length === 0 && !hl && configured && <p className="muted chat-empty">Ask about any CME topic. Answers come only from CME notes, with the source shown. Ask in English, Roman Urdu or Urdu — the answer comes back in the same language.</p>}
         {msgs.map((m, i) => (
           <div key={i} className="chat-turn">
             <div className="bubble-q">{m.q}</div>

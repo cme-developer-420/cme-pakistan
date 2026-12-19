@@ -229,7 +229,8 @@ past papers/recalls.
 ## Open items — placeholder in config, report, do not invent
 
 - Final AI model + provider — DECIDED 19 Dec 2026: GPT Luna (OpenAI);
-  passing `AI-TEST-PACK.md` on it is still pending.
+  `AI-TEST-PACK.md` PASSED on it 19 Dec 2026 (22/22 language, 4/4 refuse,
+  3/3 traps, 6/6 length; prompt `v4-to-confirm`) — see FINAL-REPORT §4.
 - Exact AI answer-length rule (after `AI-TEST-PACK.md` results).
 - Talk to a real person number (`NEXT_PUBLIC_CME_CONTACT_NUMBER`).
 - Bank + Easypaisa account details shown on the payment page

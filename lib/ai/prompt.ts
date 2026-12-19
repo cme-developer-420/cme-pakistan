@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
  * starting proposal — TO CONFIRM after the test answers are seen (open item: exact answer-length rule).
  * Changing anything here must bump PROMPT_VERSION (old cache entries then never match).
  */
-export const PROMPT_VERSION = "v3-to-confirm";
+export const PROMPT_VERSION = "v4-to-confirm";
 
 /** Reply language follows the student's question (Faizan, 19 Dec 2026). Medical terms stay in English in every language. */
 export type Lang = "en" | "roman-urdu" | "urdu";
@@ -34,6 +34,12 @@ The material is given as numbered passages. On the very last line write "SOURCES
 
 const MODE_LINE: Record<Mode, string> = {
   normal: "", short: "Answer mode: short mein — 2 sentences maximum.", detail: "Answer mode: detail mein — up to 300 words.", exam: "Answer mode: exam points — bullet points only, no paragraph.",
+};
+// Stated per request (Luna run 1: exam-mode bullets drifted into English for Roman Urdu questions).
+const LANG_LINE: Record<Lang, string> = {
+  en: "Reply language: English.",
+  "roman-urdu": "Reply language: Roman Urdu (Urdu written in English letters) — every sentence and every bullet point, with medical terms kept in English.",
+  urdu: "Reply language: Urdu script — every sentence and every bullet point, with medical terms kept in English.",
 };
 const HIGHLIGHT_LINE: Record<HighlightMode, string> = {
   simple: "Explain only this highlighted passage in simple words.",
@@ -69,20 +75,17 @@ export function buildMessages(opts: { question: string; mode: Mode; passages: Pa
   if (opts.highlight) parts.push(`Highlighted passage:\n"${opts.highlight.text}"\n${HIGHLIGHT_LINE[opts.highlight.mode]}`);
   parts.push(`Student question: ${opts.question}`);
   if (MODE_LINE[opts.mode]) parts.push(MODE_LINE[opts.mode]);
+  parts.push(LANG_LINE[detectLanguage(opts.question)]);
   return [{ role: "system" as const, content: SYSTEM }, { role: "user" as const, content: parts.join("\n\n") }];
 }
 
 /** Split the model output into the shown answer and the passage numbers it says it used. */
 export function parseAnswer(raw: string, passageCount: number): { answer: string; used: number[] | null; refused: boolean } {
-  const lines = raw.trim().split("\n");
-  let used: number[] | null = null;
-  const last = lines[lines.length - 1]?.trim() ?? "";
-  const m = /^\**sources?\**\s*:\s*(.*)$/i.exec(last);
-  if (m) {
-    lines.pop();
-    used = [...new Set((m[1].match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= passageCount))];
-  }
-  const answer = lines.join("\n").trim();
+  // The SOURCES marker ends the output — on its own line or, as seen from Luna, at the end of the last line.
+  const text = raw.trim();
+  const m = /(?:^|\s)\**sources?\**\s*:\s*((?:none|[\d,\s]+))\**\s*$/i.exec(text);
+  const used = m ? [...new Set((m[1].match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= passageCount))] : null;
+  const answer = (m ? text.slice(0, m.index) : text).trim();
   const lang = LANGS.find((l) => normalizeQuestion(answer).includes(normalizeQuestion(REFUSALS[l])) && answer.length < REFUSALS[l].length + 120);
   if (!lang) return { answer, used, refused: false };
   // A refusal is shown as the exact sentence (plus the see-a-doctor sentence when the model gave one) — nothing else.

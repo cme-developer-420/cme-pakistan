@@ -34,7 +34,7 @@ export default async function Tutor({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <h1 className="page-title">AI Tutor</h1>
-      <p className="lede">Answers only from CME material, with the source shown. Roman Urdu or English.</p>
+      <p className="lede">Answers only from CME material, with the source shown. Ask in English, Roman Urdu or Urdu — the answer comes back in the same language.</p>
       <div className="tutor-page"><TutorChat key={`${from}|${text}`} highlight={from && text ? { from, text } : null} topicId={topic} /></div>
     </>
   );

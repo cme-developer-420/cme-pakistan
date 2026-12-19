@@ -123,6 +123,17 @@ test("answer parsing: SOURCES line stripped and validated; refusal detected", ()
   const u = A.parseAnswer("یہ CME material میں نہیں ملا۔\nSOURCES: none", 3);
   assert.equal(u.refused, true); assert.equal(u.answer, A.REFUSALS.urdu);
   assert.equal(A.parseAnswer("No sources line here.", 2).used, null);
+  // marker at the end of the last line (seen from gpt-6-luna) is stripped too
+  const i = A.parseAnswer("Left mein lungs, right mein body. SOURCES: 1", 2);
+  assert.equal(i.answer, "Left mein lungs, right mein body."); assert.deepEqual(i.used, [1]);
+  // the word "sources" inside the answer text is not a marker
+  assert.equal(A.parseAnswer("The sources: of BNP are the ventricles.", 2).used, null);
+});
+test("each request states the reply language detected from the question", () => {
+  const msg = (q) => A.buildMessages({ question: q, mode: "exam", passages: [{ n: 1, text: "P" }] })[1].content;
+  assert.match(msg("Heart failure ke sirf exam points do."), /Reply language: Roman Urdu/);
+  assert.match(msg("Give exam points on heart failure."), /Reply language: English\./);
+  assert.match(msg("heart failure میں BNP کیوں بڑھتا ہے؟"), /Reply language: Urdu script/);
 });
 test("prompt carries the material-only rule, refusal sentence and mode line", () => {
   const m = A.buildMessages({ question: "Short mein batao", mode: "short", passages: [{ n: 1, text: "Passage text" }] });

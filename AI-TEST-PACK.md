@@ -7,7 +7,8 @@ language and script (English, Roman Urdu, Urdu script).
 Run this exact pack on every candidate model/provider before it serves
 students, and again after any provider/model/prompt change (clear the AI
 cache when switching). Model decided 19 Dec 2026: GPT Luna (OpenAI
-direct); this pack must still pass before it serves students.
+direct); passed on 19 Dec 2026 with prompt `v4-to-confirm` — results in
+`ai-test-results/gpt-6-luna.md`.
 
 ## System prompt to test with
 

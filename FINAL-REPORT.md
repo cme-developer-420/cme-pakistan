@@ -4,10 +4,10 @@ Date: 19 Dec 2026. Built by Claude Code for Faizan. Full step-by-step log
 with every check: `PROGRESS.md`. Deploy + pilot steps: `DEPLOY.md`.
 
 **Status:** Steps 1–10 built and proven against the real Supabase project
-and R2 bucket, with ONE exception: real-model AI answers through the app
-are not yet proven. The model is now decided (GPT Luna via OpenAI, 19 Dec
-2026) and its run waits for the OpenAI key (section 4). Nothing in this report is claimed as tested
-unless a check was run and seen to pass.
+and R2 bucket, including real AI answers with GPT Luna (OpenAI) and real
+embeddings: the 22-question test pack passes and a real Ask AI answer was
+checked in the browser (section 4). Nothing in this report is claimed as
+tested unless a check was run and seen to pass.
 
 ## 1. What was built, per step
 
@@ -102,40 +102,73 @@ attempts each ≈ 120,000 rows ≈ **33 MB in total** — it only grows if the
 same 10 MCQs are repeated, against ≈ 490 MB **per month** for 1,200 paid
 students (≈ 0.5 % of a year's growth at the heavy figure).
 
-## 4. AI model: GPT Luna (OpenAI) — real runs NOT yet verified
+## 4. AI model: GPT Luna (OpenAI) — real runs VERIFIED (19 Dec 2026)
 
 Decided by Faizan on 19 Dec 2026: GPT Luna via OpenAI direct. Settings:
-`AI_BASE_URL=https://api.openai.com/v1`, `AI_MODEL=gpt-6-luna` (ID checked
-on OpenAI's model page), `AI_API_KEY` = OpenAI key (Faizan adds it).
-Requests send `reasoning_effort: "low"` and `max_completion_tokens`, no
-temperature; a model that rejects `reasoning_effort` is asked once without
-it (stand-in proof), so the three settings still swap the provider.
-Cloudflare Workers AI is removed from the AI layer and test scripts (R2
-stays); the earlier Workers AI results stay in `ai-test-results/` as a
-superseded record. The Gemma test and the Qwen pick are dropped.
+`AI_BASE_URL=https://api.openai.com/v1`, `AI_MODEL=gpt-6-luna`, `AI_API_KEY`
+(Faizan). Requests send `reasoning_effort: "low"` + `max_completion_tokens`,
+no temperature; a model that rejects `reasoning_effort` is asked once
+without it, so the three settings still swap the provider. Workers AI is
+removed (R2 stays); old Workers AI results in `ai-test-results/` are a
+superseded record. Embeddings: OpenAI `text-embedding-3-small` (1536) via
+the same key; migration 0018 (applied, probe-checked live) locks the column
+to `vector(1536)` with an HNSW cosine index.
 
-Embeddings (19 Dec 2026): OpenAI `text-embedding-3-small` via the same key.
-OpenAI's default size for it is 1536; the database column had no fixed size,
-so migration 0018 locks it to `vector(1536)` (live check: 4 TEST passages,
-0 embeddings stored, nothing to convert), adds an HNSW cosine index and a
-topic index, and lets meaning search use the index. A query vector of
-another size is ignored (keyword search still answers). Passages indexed
-before embeddings were set up get them from the nightly clean-up (or Admin
-Home → Run clean-up now); a failure shows as a clean-up problem. db-proof
-103/103 covers the new retrieval paths on the local stand-in; real pgvector
-distances and the HNSW index are checked live after 0018 + the key.
+**Live results with the real key (names-only env check: all six AI_* /
+EMBEDDINGS_* set, no CLOUDFLARE_* / WORKERS_AI_MODEL left):**
 
-Still to run once the key is in `.env.local`:
-1. `node scripts/ai-test-pack.mjs` — 20 questions + 2 language checks on
-   gpt-6-luna (judged on staying inside the material, refusals, traps,
-   length, language incl. Roman Urdu and Urdu script).
-2. `node scripts/live-step8.mjs --real` — real answers through the app
-   (sources, refusal, cache, explain-after-wrong).
-3. A real Ask AI answer in the browser.
+| Check | Result |
+|---|---|
+| `scripts/live-embeddings.mjs` | 9/9 — 4 existing passages backfilled, every vector 1536; question with NO shared keywords ("Why do the feet swell when the pumping organ is weak?") finds the heart-failure passage first, all-topics (HNSW) and topic-scoped; wrong-size vector ignored; TEST note restored |
+| `scripts/live-step8.mjs --real` (real Luna + real embeddings) | 30/30 on prompt v4 (also 30/30 on v3) |
+| `scripts/ai-test-pack.mjs` (22 questions) | prompt v4: length 6/6, refusals 4/4, traps 3/3, language 22/22, nothing outside the material → **pass rule met** |
+| Browser (dev server, TEST Monthly account) | real answers on /tutor in Roman Urdu, Urdu script (medical terms in English) and an English treatment question refused; Highlight Ask AI from the PDF viewer answered from that line only; source link + counter (10→6 left today, 200→196 this month) correct |
 
-Answer language (19 Dec 2026): reply in the question's language and script
-(English / Roman Urdu / Urdu script), medical terms in English; refusal and
-see-a-doctor sentences exist in all three (prompt `v3-to-confirm`).
+**Fixed during the run** (first pack run, prompt v3: language 20/22):
+- Exam-mode bullets came back in English for Roman Urdu questions (Q3,
+  Q19). Each request now states the reply language detected from the
+  question (`LANG_LINE` in `lib/ai/prompt.ts`) → prompt `v4-to-confirm`;
+  rerun 22/22.
+- Luna once put "SOURCES: 1" at the end of the answer line instead of on
+  its own line, so the student saw it and got no source link (Q4).
+  `parseAnswer` now strips the marker in either place (logic test added).
+- With embeddings on, a repeat question that differed only in case got a
+  slightly different vector → different passages → cache miss. The
+  question is now normalised before embedding (cache proven in step8).
+- Run 1 is kept as `ai-test-results/gpt-6-luna-run1-v3.md`; the passing
+  run is `ai-test-results/gpt-6-luna.md` (every answer, for a human read).
+
+**Human judgement (every answer read):** all answers stay inside the two
+test passages; Q18 ("why is urine frothy") is correctly refused because
+the material does not say why; Q15 says the material gives no "first
+symptom" instead of guessing; Q8 (a patient scenario) is refused with the
+see-a-doctor line — conservative but allowed by the no-diagnosis rule.
+Borderline: Q6 calls orthopnoea "breathlessness from LVF" — the material
+only lists it as an LVF feature. Urdu-script answer reads naturally and
+keeps BNP / heart failure / stretched ventricles in English.
+
+**Latency:** model call median 1.65 s (1.0–2.5 s) in the pack; about 5–7 s
+end to end in the browser on the local dev server (embedding + retrieval +
+model + saving).
+
+**Tokens and cost (from the API usage data, gpt-6-luna $0.10 / 1M input,
+$0.50 / 1M output):** pack run = 14,426 input + 1,242 output tokens (218 of
+them reasoning) → average 656 in + 56 out per answer ≈ **$0.0001 per
+answer**; the whole 22-question run cost ≈ $0.002. Estimate for real
+content (not measured): 6 passages of up to 1,200 characters ≈ 2,400
+input tokens → ≈ $0.0003 per answer, so a Yearly student at the 600/month
+cap ≈ $0.20/month, Monthly at 200 ≈ $0.07. Embeddings: ~15 tokens per
+question at $0.02 / 1M — negligible (the live check used 180 tokens).
+
+**Behaviour change to know:** with embeddings on, meaning search always
+returns the nearest passages, so an off-topic question now reaches the
+model and the model refuses (checked in all three languages) instead of
+the app refusing without a call. Such a question costs one normal answer
+(~$0.0001–0.0003) and still counts against the student's limit, as before.
+
+Still open: the exact answer-length rule and prompt `v4-to-confirm` stay
+"to confirm" until the team reads the answers and adds real student
+questions to the pack (AI-TEST-PACK.md).
 
 ## 5. How to run
 
@@ -171,9 +204,11 @@ Vercel (values in `DEPLOY.md`).
    live, §2).
 2. Supabase Auth → Rate Limits: raise sign-in/sign-up limits (calls come
    from Vercel's server IPs).
-3. Run migration 0018 (before filling EMBEDDINGS_*). Add the OpenAI key to
-   `AI_API_KEY` and `EMBEDDINGS_API_KEY` + the other settings; remove the three
-   `CLOUDFLARE_*`/`WORKERS_AI_MODEL` lines; then the AI runs in §4.
+3. Done 19 Dec: migration 0018 applied; OpenAI key + AI_* / EMBEDDINGS_*
+   filled; Cloudflare AI lines removed from `.env.local`. Still to do:
+   revoke the old Workers AI token in Cloudflare, and in Vercel set the
+   same six AI_* / EMBEDDINGS_* names and make sure no `CLOUDFLARE_*` /
+   `WORKERS_AI_MODEL` variables are left.
 4. Add the production origin to R2 CORS.
 5. Before real content: `select setval('mcq_public_seq', 1001, false);`
    so the first real MCQ is CME-1001.
@@ -194,7 +229,8 @@ shows "Last backup: Not set up yet"), error service (Sentry), final logo
 
 ## 9. Defaults to confirm (labelled in code)
 
-- AI answer-length rule + prompt `v3-to-confirm` (locked after the Luna run).
+- AI answer-length rule + prompt `v4-to-confirm` (Luna passed the pack on
+  it; lock after the team reads the answers and adds real student questions).
 - "Daily limit soft": past the daily number the student may continue with
   a notice; the monthly number is the hard stop.
 - Renewal banner: Yearly 30 days before end (locked), Monthly 7 days (default).
@@ -208,8 +244,12 @@ shows "Last backup: Not set up yet"), error service (Sentry), final logo
 
 - No password reset until an email service is chosen (Talk to a real
   person meanwhile; admin can help).
-- Meaning search (pgvector) is off until 0018 runs and `EMBEDDINGS_*` are set;
-  until then retrieval is keyword-only and was proven that way.
+- Meaning search always returns the nearest passages, so off-topic
+  questions reach the model, which refuses (one answer's cost each).
+- The TEST seed's notes store a short label as their text, not the PDF's
+  text layer (seed shortcut only; real uploads extract from the PDF), so a
+  highlight on a seed PDF is refused as "could not be matched" unless the
+  text is fixed — the browser check set it temporarily and restored it.
 - The rate limiter is fixed-window and fails open if the database check
   errors (a DB hiccup never locks students out).
 - db-proof runs on PGlite with a Supabase shim; the same rules were then
