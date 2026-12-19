@@ -109,11 +109,13 @@ export async function replaceFile(_: FileMsg, fd: FormData): Promise<FileMsg> {
   await r2Put(key, up.bytes, "application/pdf");
   const fields = { r2_key: key, page_count: up.info.pageCount, extracted_text: up.info.text, text_status: "ready", text_error: null };
   if (cur.status === "draft") {
-    await db.from(table).update(fields).eq("id", id);
+    const { error } = await db.from(table).update(fields).eq("id", id);
+    if (error) { await r2Delete(key); return { error: "Could not replace the file. Nothing was changed." }; }
     if (cur.r2_key) await r2Delete(cur.r2_key);
     if (table === "textbook_chapters") await purgeDerived(id);
   } else if (cur.status === "published" || cur.status === "hidden") {
-    await db.from("content_edits").insert({ target_kind: table === "notes" ? "note" : "chapter", target_id: id, author_id: me.id, payload: { ...fields, title: String(fd.get("title") ?? "") || undefined } });
+    const { error } = await db.from("content_edits").insert({ target_kind: table === "notes" ? "note" : "chapter", target_id: id, author_id: me.id, payload: { ...fields, title: String(fd.get("title") ?? "") || undefined } });
+    if (error) { await r2Delete(key); return { error: "Could not save the change." }; }
   } else { await r2Delete(key); return { error: "This item cannot be changed right now." }; }
   await audit(me.id, "file.replaced", table, id);
   redirect(`/admin/content/${table === "notes" ? "notes" : "chapters"}/${id}?saved=1`);

@@ -102,3 +102,15 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
   `/read/chapter/[id]?topic=` — the reader is Step 7 (needs R2).
 - NEEDS FAIZAN: paste `supabase/paste-0009-to-0011.sql` into Supabase SQL Editor (0009 audit FK, 0010 catalog
   functions, 0011 progress counters), then fill the R2_* values in `.env.local` (see CONNECTIONS.md).
+
+## Step 4 R2 live proof (19 Dec 2026)
+- `scripts/live-r2-raw.mjs`: 7/7 PASS (bucket reachable, unsigned URL refused, signed URL works then expires
+  after 2s with 403, tampered expiry refused, delete removes object).
+- `scripts/live-step4b.mjs`: 9/12 PASS — upload -> R2 object + row + text extracted; image-only PDF flagged
+  (no OCR); chapter range beyond page count refused; chapter ticked with page range; MCQ picture stored as
+  compressed webp and replaced picture's old object deleted; Admin Home shows R2 Connected.
+  3 FAIL, root cause found: the live `enforce_publish_rules` trigger is an older draft that reads
+  `old.public_id` on notes/chapters, so any UPDATE of notes/textbook_chapters fails live.
+  Fix: `supabase/migrations/0012_publish_rules_fix.sql` (needs running in SQL Editor). Also hardened
+  `replaceFile` so a failed DB update no longer deletes the old object (would have left a dangling key).
+- `.env.local` has no `CRON_SECRET` line yet (all R2 names present and non-empty).
