@@ -114,6 +114,17 @@ Cloudflare Workers AI is removed from the AI layer and test scripts (R2
 stays); the earlier Workers AI results stay in `ai-test-results/` as a
 superseded record. The Gemma test and the Qwen pick are dropped.
 
+Embeddings (19 Dec 2026): OpenAI `text-embedding-3-small` via the same key.
+OpenAI's default size for it is 1536; the database column had no fixed size,
+so migration 0018 locks it to `vector(1536)` (live check: 4 TEST passages,
+0 embeddings stored, nothing to convert), adds an HNSW cosine index and a
+topic index, and lets meaning search use the index. A query vector of
+another size is ignored (keyword search still answers). Passages indexed
+before embeddings were set up get them from the nightly clean-up (or Admin
+Home → Run clean-up now); a failure shows as a clean-up problem. db-proof
+103/103 covers the new retrieval paths on the local stand-in; real pgvector
+distances and the HNSW index are checked live after 0018 + the key.
+
 Still to run once the key is in `.env.local`:
 1. `node scripts/ai-test-pack.mjs` — 20 questions + 2 language checks on
    gpt-6-luna (judged on staying inside the material, refusals, traps,
@@ -160,7 +171,8 @@ Vercel (values in `DEPLOY.md`).
    live, §2).
 2. Supabase Auth → Rate Limits: raise sign-in/sign-up limits (calls come
    from Vercel's server IPs).
-3. Add the OpenAI key + the two other AI settings; remove the three
+3. Run migration 0018 (before filling EMBEDDINGS_*). Add the OpenAI key to
+   `AI_API_KEY` and `EMBEDDINGS_API_KEY` + the other settings; remove the three
    `CLOUDFLARE_*`/`WORKERS_AI_MODEL` lines; then the AI runs in §4.
 4. Add the production origin to R2 CORS.
 5. Before real content: `select setval('mcq_public_seq', 1001, false);`
@@ -196,8 +208,8 @@ shows "Last backup: Not set up yet"), error service (Sentry), final logo
 
 - No password reset until an email service is chosen (Talk to a real
   person meanwhile; admin can help).
-- pgvector meaning search is off until `EMBEDDINGS_*` are set; retrieval is
-  keyword-only and was proven that way.
+- Meaning search (pgvector) is off until 0018 runs and `EMBEDDINGS_*` are set;
+  until then retrieval is keyword-only and was proven that way.
 - The rate limiter is fixed-window and fails open if the database check
   errors (a DB hiccup never locks students out).
 - db-proof runs on PGlite with a Supabase shim; the same rules were then

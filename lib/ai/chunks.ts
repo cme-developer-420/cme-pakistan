@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { embed } from "@/lib/ai/provider";
+import { embed, embeddingsConfigured } from "@/lib/ai/provider";
 
 const MAX_CHUNK = 1200;
 
@@ -61,10 +61,37 @@ export async function indexSource(kind: "note" | "chapter", id: string): Promise
   }
   await db.from("content_chunks").delete().eq("source_type", kind).eq("source_id", id);
   for (let i = 0; i < rows.length; i += 200) {
-    const { error } = await db.from("content_chunks").insert(rows.slice(i, i + 200));
+    const part = rows.slice(i, i + 200);
+    let { error } = await db.from("content_chunks").insert(part);
+    // A vector the database refuses (e.g. wrong size for the column) must not cost the keyword index:
+    // save the passages without it; the nightly backfill retries the embedding and reports the failure.
+    if (error && part.some((r) => r.embedding)) ({ error } = await db.from("content_chunks").insert(part.map(({ embedding: _e, ...r }) => r)));
     if (error) throw new Error("Could not save AI passages.");
   }
   return rows.length;
+}
+
+/**
+ * Backfill: passages saved without an embedding (indexed before EMBEDDINGS_* was set, or a failed call)
+ * get one. Runs from the nightly cleanup; errors are thrown so they show as clean-up problems.
+ */
+export async function embedMissing(limit = 512): Promise<number> {
+  if (!embeddingsConfigured()) return 0;
+  const db = createAdminClient();
+  const { data, error } = await db.from("content_chunks").select("id, chunk_text").is("embedding", null).order("created_at").limit(limit);
+  if (error) throw new Error(`Could not read passages: ${error.message}`);
+  let done = 0;
+  for (let i = 0; i < (data ?? []).length; i += 64) {
+    const batch = data!.slice(i, i + 64);
+    const vecs = await embed(batch.map((r) => r.chunk_text));
+    if (!vecs) break;
+    for (let j = 0; j < batch.length; j++) {
+      const { error: e } = await db.from("content_chunks").update({ embedding: `[${vecs[j].join(",")}]` }).eq("id", batch[j].id);
+      if (e) throw new Error(`Could not save an embedding (${vecs[j].length} numbers): ${e.message}`);
+      done++;
+    }
+  }
+  return done;
 }
 
 /** Self-heal: index published sources whose passages are missing or from an older version (runs from cron). */

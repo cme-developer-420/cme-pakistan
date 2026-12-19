@@ -6,9 +6,10 @@ git, docs or chat.
 
 ## 1. Database (Supabase)
 
-1. Run every file in `supabase/migrations/` in order (0001 → 0017) in the
-   Supabase SQL editor. 0017 (rate limits) is the only one not yet applied
-   live as of 19 Dec 2026.
+1. Run every file in `supabase/migrations/` in order (0001 → 0018) in the
+   Supabase SQL editor. 0018 (embedding size 1536 + vector index) must run
+   BEFORE the EMBEDDINGS_* settings are filled. Live status 19 Dec 2026:
+   0001–0017 applied; 0018 not yet.
 2. Auth → Providers → Email: **Confirm email OFF** (direct signup; email
    service deferred).
 3. Auth → Rate Limits: sign-in/sign-up calls reach Supabase from Vercel's
@@ -41,7 +42,7 @@ git, docs or chat.
 | `CRON_SECRET` | any long random string; Vercel Cron sends it |
 | `NEXT_PUBLIC_SITE_URL` | set when the domain is attached |
 | `NEXT_PUBLIC_CME_CONTACT_NUMBER` | Talk to a real person (or set it in Admin → Settings) |
-| `EMBEDDINGS_*` | optional; empty = keyword retrieval only |
+| `EMBEDDINGS_API_KEY`, `EMBEDDINGS_BASE_URL`, `EMBEDDINGS_MODEL` | OpenAI: same key as `AI_API_KEY`, `https://api.openai.com/v1`, `text-embedding-3-small` (1536 numbers per passage = the 0018 column size). Empty = keyword retrieval only |
 | `SMTP_*`, `EMAIL_FROM` | deferred — leave empty |
 
 AI — GPT Luna via OpenAI direct (decided by Faizan, 19 Dec 2026):
@@ -76,9 +77,10 @@ AI — GPT Luna via OpenAI direct (decided by Faizan, 19 Dec 2026):
 
 ## 5. Pilot checklist
 
-- [ ] Migrations 0001–0017 applied; Confirm email OFF; auth rate limits raised.
+- [ ] Migrations 0001–0018 applied; Confirm email OFF; auth rate limits raised.
+- [ ] No `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `WORKERS_AI_MODEL` in `.env.local` or Vercel (Workers AI dropped; R2 uses `R2_*`); the unused Workers AI token revoked in Cloudflare.
 - [ ] R2 CORS includes the production origin; a lecture note opens on a phone.
-- [ ] Three AI settings set in Vercel; one real question answered with a source.
+- [ ] Three AI settings + three EMBEDDINGS settings set in Vercel; Admin Home → Run clean-up now gives existing passages their embeddings; one real question answered with a source.
 - [ ] Admin MFA set for every team admin; author and reviewer are different people.
 - [ ] Bank + Easypaisa details and the contact number entered in Admin → Settings.
 - [ ] Free preview set (10 MCQs + 2 notes) in Admin → Content → Free preview.

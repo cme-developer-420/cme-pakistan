@@ -32,7 +32,10 @@ await db.exec(`
 `);
 
 for (const f of readdirSync("supabase/migrations").sort()) {
-  try { await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists vector;", "")); ok(`migration ${f} applies`, true); }
+  // Local stand-in for pgvector: no sized vectors and no HNSW here (both verified on Supabase itself).
+  const sql = readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists vector;", "")
+    .replace(/vector\(1536\)/g, "vector").replace(/create index if not exists \w+ on [\w.]+ using hnsw \([^)]*\);/g, "");
+  try { await db.exec(sql); ok(`migration ${f} applies`, true); }
   catch (e) { ok(`migration ${f} applies`, false, e.message); process.exit(1); }
 }
 await db.exec(`grant all on all tables in schema public to service_role;
@@ -282,6 +285,20 @@ ok("reject with reason; cannot verify after", (await su(`select reject_payment($
 ok("payment decisions audited", (await su(`select count(*)::int n from audit_log where action in ('payment.verified','payment.rejected','plan.activated')`))[0].n >= 4);
 r = await as(U.paid, "authenticated", `select screenshot_r2_key from payments`);
 ok("students cannot read screenshot keys (column grant)", !!r.error, r.error);
+
+// ---- retrieval after 0018 (keyword + meaning, visibility rules, wrong-size query vector ignored) ----
+await su(`insert into content_chunks (source_type, source_id, topic_id, page_from, page_to, chunk_index, chunk_text, content_version, embedding)
+  values ('note', $1, $2, 1, 1, 0, 'TEST BNP rises in heart failure', 1, array_fill(0.1::real, array[1536])::vector),
+         ('note', $3, $2, 1, 1, 0, 'TEST hidden draft passage about BNP', 1, array_fill(0.1::real, array[1536])::vector)`, [noteIds[0], topic, m0]);
+const ret = async (emb, t) => (await su(`select chunk_text from ai_retrieve('bnp', ${emb}, $1, 6)`, [t])).map((x) => x.chunk_text);
+let got = await ret("array_fill(0.2::real, array[1536])::vector", topic);
+ok("ai_retrieve (0018): topic question with a 1536-size vector returns the published passage only", got.length === 1 && got[0].includes("rises"), JSON.stringify(got));
+got = await ret("array_fill(0.2::real, array[1536])::vector", null);
+ok("ai_retrieve (0018): all-topics question uses the nearest-passages path, same visibility", got.length === 1 && got[0].includes("rises"), JSON.stringify(got));
+got = await ret("array_fill(0.2::real, array[3])::vector", topic);
+ok("ai_retrieve (0018): a query vector of another size is ignored, keyword search still answers", got.length === 1, JSON.stringify(got));
+got = await ret("null", topic);
+ok("ai_retrieve (0018): no embeddings configured → keyword only", got.length === 1, JSON.stringify(got));
 
 // ---- rate limits (0017) ----
 const hits = [];

@@ -1,10 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { purgeFile } from "@/lib/admin/purge";
-import { indexMissing } from "@/lib/ai/chunks";
+import { embedMissing, indexMissing } from "@/lib/ai/chunks";
 import { addDays, pktDate } from "@/lib/time";
 
-export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; aiIndexed: number; remindersDue: number; failures: string[] };
+export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; aiIndexed: number; aiEmbedded: number; remindersDue: number; failures: string[] };
 
 /**
  * Scheduled, idempotent clean-up: removed items past their grace period (R2 file + text + AI chunks),
@@ -14,7 +14,7 @@ export type CleanupReport = { purgedNotes: number; purgedChapters: number; purge
 export async function runCleanup(): Promise<CleanupReport> {
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, remindersDue: 0, failures: [] };
+  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, aiEmbedded: 0, remindersDue: 0, failures: [] };
   if (!r2Configured()) {
     rep.failures.push("File storage (R2) is not set up, nothing could be cleaned.");
   } else {
@@ -50,6 +50,7 @@ export async function runCleanup(): Promise<CleanupReport> {
     rep.remindersDue += count ?? 0;
   }
   try { rep.aiIndexed = await indexMissing(); } catch (e) { rep.failures.push(`AI index: ${(e as Error).message}`); } // self-heal AI passages
+  try { rep.aiEmbedded = await embedMissing(); } catch (e) { rep.failures.push(`AI embeddings: ${(e as Error).message}`); } // passages indexed before EMBEDDINGS_* was set
   await db.from("ops_log").delete().lt("created_at", new Date(Date.now() - 30 * 864e5).toISOString()); // prune operational logs only
   await db.from("devices").delete().lt("revoked_at", new Date(Date.now() - 90 * 864e5).toISOString()); // signed-out devices after 90 days
   await db.from("rate_hits").delete().lt("window_start", new Date(Date.now() - 864e5).toISOString()); // rate-limit windows older than a day
