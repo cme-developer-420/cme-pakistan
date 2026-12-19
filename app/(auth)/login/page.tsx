@@ -10,7 +10,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <>
-      <h1>Log in</h1>
+      <h1>Welcome back</h1>
+      <p className="muted">Log in to pick up where you left off.</p>
       {error && NOTICES[error] && <p className="notice" role="status">{NOTICES[error]}</p>}
       <LoginForm />
       <p className="muted">New to CME? <Link href="/signup"><b>Create an account</b></Link></p>

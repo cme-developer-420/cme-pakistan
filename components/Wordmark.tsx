@@ -1,16 +1,12 @@
-import { Icon } from "./Icon";
+import Image from "next/image";
+import logo from "@/public/brand/logo.png";
+import logoWhite from "@/public/brand/logo-white.png";
 
-/** Text wordmark placeholder — final logo undecided; swap here only. */
-export function Wordmark() {
+/** CME logo. "navy" = on the navy sidebars (white letters), "light" = on white/cream backgrounds. */
+export function Wordmark({ tone = "navy", width = 132, priority = false }: { tone?: "navy" | "light"; width?: number; priority?: boolean }) {
   return (
     <div className="wordmark">
-      <div className="wordmark-tile">
-        <Icon name="stethoscope" />
-      </div>
-      <div className="wordmark-text">
-        <b>CME</b>
-        <span>Pakistan</span>
-      </div>
+      <Image src={tone === "navy" ? logoWhite : logo} alt="CME Pakistan" width={width} priority={priority} />
     </div>
   );
 }

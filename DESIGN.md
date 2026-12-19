@@ -58,8 +58,10 @@ decisions win**. Corrections that override the wireframes:
 - Few, clean, correct diagrams only. **No large decorative AI anatomy
   images on every card** — they slow pages on student phones/slow internet
   and can be medically wrong. Icon + colour is enough for navigation cards.
-- Logo is not final: use a clean text wordmark placeholder ("CME Pakistan")
-  that is trivial to swap. Do not invent a final logo.
+- Logo (supplied by the team, 19 Dec 2026): open book with "CME". Files in
+  `public/brand/` — `logo.png` for light backgrounds, `logo-white.png` for
+  the navy sidebars; favicon `app/icon.png`, `app/apple-icon.png`. Shown only
+  through `components/Wordmark.tsx`.
 - Fast on slow internet: lazy-load images/PDF pages, cache static assets,
   avoid heavy client bundles on student screens.
 

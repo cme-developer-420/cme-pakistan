@@ -12,7 +12,7 @@ export function StudentShell({ children, name, year, planLabel, plan, endsAt }: 
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
-        <Wordmark />
+        <Wordmark priority />
         <nav aria-label="Main">
           <NavLinks items={mainNav} />
           <div className="nav-group">MY LIBRARY</div>
@@ -37,7 +37,7 @@ export function StudentShell({ children, name, year, planLabel, plan, endsAt }: 
           </form>
         </header>
         <header className="mobile-header">
-          <Wordmark />
+          <Wordmark tone="light" width={92} />
           <Link href="/search" className="icon-btn" aria-label="Search"><Icon name="search" /></Link>
         </header>
         {plan === "free" && <div className="free-banner"><Icon name="lock" size={15} /> <b>Free preview</b> · {FREE_PREVIEW.mcqs} MCQs + {FREE_PREVIEW.notes} notes <Link href="/plans">Upgrade</Link></div>}
