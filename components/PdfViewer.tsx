@@ -71,13 +71,16 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
 
 function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: number; label: number; ratio: number; onExpired: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [done, setDone] = useState(false);
+  const expired = useRef(onExpired); // stable: a new parent callback must not restart rendering
+  useEffect(() => { expired.current = onExpired; }, [onExpired]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const el = ref.current; if (!el || done) return;
-    let cancelled = false;
+    const el = ref.current; if (!el) return;
+    // One render per element (guards React's double effect run in development and re-renders).
     const io = new IntersectionObserver(async ([entry]) => {
-      if (!entry.isIntersecting) return;
-      io.disconnect();
+      if (!entry.isIntersecting || el.dataset.state) return;
+      el.dataset.state = "rendering"; io.disconnect();
       try {
         const { TextLayer } = await import("pdfjs-dist");
         const page = await doc.getPage(n);
@@ -88,20 +91,25 @@ function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: n
         canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
         canvas.style.width = "100%"; canvas.style.height = "100%";
         await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
-        if (cancelled) return;
+        if (!el.isConnected) return;
         const text = document.createElement("div"); text.className = "textLayer";
         el.style.setProperty("--total-scale-factor", String(vp.scale));
         el.replaceChildren(canvas, text);
         await new TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
-        setDone(true);
-      } catch (e) { if (/403|Unexpected server response/i.test(String(e))) onExpired(); }
+        el.dataset.state = "done";
+      } catch (e) {
+        delete el.dataset.state;
+        if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true);
+      }
     }, { rootMargin: "800px 0px" });
     io.observe(el);
-    return () => { cancelled = true; io.disconnect(); };
-  }, [doc, n, done, onExpired]);
+    return () => io.disconnect();
+  }, [doc, n, attempt]);
   return (
     <figure className="pdf-wrap">
-      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`} />
+      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`}>
+        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>Page {label} did not load — try again</button>}
+      </div>
       <figcaption>Page {label}</figcaption>
     </figure>
   );

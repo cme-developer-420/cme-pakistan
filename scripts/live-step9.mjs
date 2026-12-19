@@ -12,6 +12,8 @@ const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://
 const exists = async (Key) => { try { await s3.send(new HeadObjectCommand({ Bucket: env.R2_BUCKET, Key })); return true; } catch { return false; } };
 const listCount = async (Prefix) => (await s3.send(new ListObjectsV2Command({ Bucket: env.R2_BUCKET, Prefix }))).KeyCount ?? 0;
 const png = async () => new File([await sharp({ create: { width: 640, height: 400, channels: 3, background: "#e8edfb" } }).png().toBuffer()], "TEST-receipt.png", { type: "image/png" });
+// React separates adjacent text nodes with <!-- --> in server HTML; compare visible text.
+const T = (r) => r.text.replaceAll("<!-- -->", "");
 const rnd = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
 const { data: orig } = await svc.from("site_settings").select("key, value").in("key", ["bank_details", "easypaisa_details"]);
@@ -27,7 +29,7 @@ try {
   await svc.from("site_settings").update({ value: "TEST Easypaisa placeholder — not a real account" }).eq("key", "easypaisa_details");
   await svc.from("site_settings").update({ value: "TEST Bank placeholder — not a real account" }).eq("key", "bank_details");
   r = await S.get("/plans/pay?plan=yearly");
-  ok("pay page shows amount + both account details from settings", r.text.includes("Rs 1,500") && r.text.includes("TEST Easypaisa placeholder") && r.text.includes("TEST Bank placeholder"));
+  ok("pay page shows amount + both account details from settings", T(r).includes("Rs 1,500") && T(r).includes("TEST Easypaisa placeholder") && T(r).includes("TEST Bank placeholder"));
 
   const txn = `TEST-${rnd()}`;
   r = await S.submit("/plans/pay?plan=yearly", "Send for verification", { method: "easypaisa", transaction_id: "x!", screenshot: await png() });
@@ -66,7 +68,7 @@ try {
   ok("admin queue lists the waiting payment with transaction ID", r.status === 200 && r.text.includes(txn));
   r = await A.get(`/admin/students/payments/${pay.id}`);
   const shot = /src="(https:[^"]+X-Amz-Signature[^"]+)"/.exec(r.text)?.[1]?.replaceAll("&amp;", "&");
-  ok("admin sees screenshot via short-lived signed link, side by side with amount + transaction ID", !!shot && r.text.includes("Rs 1,500") && r.text.includes(txn) && /X-Amz-Expires=300/.test(shot ?? ""));
+  ok("admin sees screenshot via short-lived signed link, side by side with amount + transaction ID", !!shot && T(r).includes("Rs 1,500") && T(r).includes(txn) && /X-Amz-Expires=300/.test(shot ?? ""));
   ok("signed screenshot link works for the admin", shot ? (await fetch(shot)).status === 200 : false);
   r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified — activate plan", {});
   ok("verify without ticking 'checked the receiving account' is refused", decodeURIComponent(r.loc ?? "").includes("Tick that you checked"));
@@ -83,7 +85,7 @@ try {
   const again = await svc.rpc("verify_payment", { p_payment: pay.id, p_admin: ops.id, p_retention_days: 30 });
   ok("verifying again cannot activate twice", again.data === "already_verified" && (await svc.from("subscriptions").select("id").eq("payment_id", pay.id)).data.length === 1);
   r = await S.get("/plans");
-  ok("student now sees Yearly active until date", r.text.includes("Yearly plan is active until"));
+  ok("student now sees Yearly active until date", T(r).includes("Yearly plan is active until"));
 
   // Reject with reason → student sees reason + retry.
   const txn2 = `TEST-${rnd()}`;

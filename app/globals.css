@@ -571,3 +571,5 @@ button.robot { cursor: pointer; padding: 0; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .renew-banner { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 9px 16px; background: var(--blue-50); color: var(--navy-800); border-bottom: 1px solid #c7d5f6; font-size: 14px; }
 .renew-banner a { font-weight: 700; text-decoration: underline; }
+.pdf-page { position: relative; }
+.pdf-retry { position: absolute; inset: 0; margin: auto; width: max-content; height: 44px; }
