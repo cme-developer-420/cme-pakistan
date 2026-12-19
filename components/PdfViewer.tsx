@@ -63,8 +63,8 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
       {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
       {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} />)}
       {ask && (aiLocked
-        ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans"><Icon name="lock" size={15} /> Ask AI — paid plans</a>
-        : <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href={`/tutor?ask=${encodeURIComponent(ask.text)}&from=${encodeURIComponent(source)}`}><Icon name="bot" size={15} /> Ask AI about this</a>)}
+        ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans" target={compact ? "_blank" : undefined}><Icon name="lock" size={15} /> Ask AI — paid plans</a>
+        : <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href={`/tutor?ask=${encodeURIComponent(ask.text)}&from=${encodeURIComponent(source)}`} target={compact ? "_blank" : undefined}><Icon name="bot" size={15} /> Ask AI about this</a>)}
     </div>
   );
 }

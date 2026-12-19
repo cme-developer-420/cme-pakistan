@@ -13,6 +13,7 @@ const root = ${JSON.stringify(root)};
 const stubs = {
   react: "export const cache = (f) => f;",
   "@/lib/supabase/server": "export const createClient = () => { throw new Error('not used in logic tests'); };",
+  "@/lib/supabase/admin": "export const createAdminClient = () => { throw new Error('not used in logic tests'); };",
 };
 export async function resolve(spec, ctx, next) {
   if (stubs[spec] !== undefined) return { url: "data:text/javascript," + encodeURIComponent(stubs[spec]), shortCircuit: true };
@@ -23,6 +24,8 @@ register("data:text/javascript," + encodeURIComponent(hooks));
 
 const P = await import(root + "lib/student/progress.ts");
 const T = await import(root + "lib/time.ts");
+const A = await import(root + "lib/ai/prompt.ts");
+const C = await import(root + "lib/ai/chunks.ts");
 
 // Minimal catalog: one block → module → subject → three topics with different published resources.
 const counts = { t1: { lectures: 1, textbooks: 0, mcqs: 5 }, t2: { lectures: 0, textbooks: 0, mcqs: 3 }, t3: { lectures: 0, textbooks: 0, mcqs: 0 } };
@@ -32,7 +35,7 @@ const cat = {
   topics: ["t1", "t2", "t3"].map((id) => ({ id, subject_id: "s", title: id })),
   countOf: (id) => counts[id],
 };
-const row = (topic_id, o = {}) => [topic_id, { topic_id, notes_done: false, mcqs_done: false, mcqs_attempted: 0, completed_at: null, ...o }];
+const row = (topic_id, o = {}) => [topic_id, { topic_id, notes_done: false, mcqs_done: false, mcqs_attempted: 0, attempts_total: 0, attempts_correct: 0, completed_at: null, ...o }];
 
 test("topic done needs notes AND MCQs", () => {
   assert.equal(P.topicState(cat, new Map([row("t1", { mcqs_done: true, mcqs_attempted: 5 })]), "t1"), "in_progress");
@@ -64,13 +67,67 @@ test("streak: today not yet active keeps yesterday's run; a gap breaks it", () =
   const b = P.computeStreak(new Set(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-18", "2026-12-19"]), "2026-12-19");
   assert.equal(b.current, 2); assert.equal(b.best, 4); assert.equal(b.week.length, 7);
 });
-test("weak topics: ≥5 distinct questions and <60% on latest attempt", () => {
-  const a = (mcq_id, topic_id, is_correct, assisted = false) => ({ mcq_id, topic_id, is_correct, assisted, created_at: "" });
-  // newest first: q1 latest is right, earlier wrong — latest counts for topic accuracy, all count for totals.
-  const rows = [a("q1", "w", true), a("q1", "w", false), a("q2", "w", false), a("q3", "w", false), a("q4", "w", false), a("q5", "w", true, true),
-    a("q6", "few", false), a("q7", "few", false)];
-  const s = P.aggregateAttempts(rows);
-  assert.equal(s.attempts, 8); assert.equal(s.correct, 2); assert.equal(s.assisted, 1); assert.equal(s.distinct, 7);
-  assert.deepEqual(s.weak.map((w) => [w.topicId, w.n, w.right, w.pct]), [["w", 5, 2, 40]]); // "few" has only 2 questions
-  assert.equal(P.aggregateAttempts([]).accuracy, 0);
+test("weak topics: ≥5 distinct questions and <60% of attempts right (precomputed counters)", () => {
+  const rows = new Map([
+    row("w", { mcqs_attempted: 5, attempts_total: 6, attempts_correct: 2 }),
+    row("few", { mcqs_attempted: 2, attempts_total: 2, attempts_correct: 0 }),
+    row("ok", { mcqs_attempted: 5, attempts_total: 5, attempts_correct: 3 }),
+    row("none", {}),
+  ]);
+  const s = P.attemptStats(rows);
+  assert.equal(s.attempts, 13); assert.equal(s.correct, 5); assert.equal(s.wrong, 8); assert.equal(s.distinct, 12); assert.equal(s.accuracy, 38);
+  assert.deepEqual(s.weak.map((w) => [w.topicId, w.pct]), [["w", 33]]); // "few" < 5 questions; "ok" = 60% is not weak
+  assert.equal(P.attemptStats(new Map()).accuracy, 0);
+});
+
+// ---- AI rules (lib/ai/prompt.ts, lib/ai/chunks.ts) ----
+const key = (question, o = {}) => A.cacheKey({ feature: "chat", question, mode: "normal", context: "all", sources: ["note:a:t:1:1"], model: "m", scope: "paid", ...o });
+test("exact-match cache: hyper vs hypo never share a key; only case/spacing/trailing ? are normalised", () => {
+  assert.notEqual(key("What causes hyperkalemia?"), key("What causes hypokalemia?"));
+  assert.notEqual(key("hypertension kya hai"), key("hypotension kya hai"));
+  assert.equal(key("What causes  Hyperkalemia?"), key("what causes hyperkalemia"));
+  assert.notEqual(key("causes of anaemia"), key("anaemia causes")); // word order kept — no fuzzy matching
+});
+test("cache key changes with sources/version, model, prompt mode and entitlement scope", () => {
+  const base = key("q1");
+  assert.notEqual(base, key("q1", { sources: ["note:a:t:2:1"] }));
+  assert.notEqual(base, key("q1", { model: "other" }));
+  assert.notEqual(base, key("q1", { mode: "short" }));
+  assert.notEqual(base, key("q1", { scope: "free" }));
+  assert.equal(key("q1", { sources: ["x", "y"] }), key("q1", { sources: ["y", "x"] }));
+});
+test("keyword terms are tsquery-safe (no operators/injection), stopwords dropped", () => {
+  const t = A.keywordTerms("What is the role of BNP? ) | ! & :* drop table; hyper-kalemia");
+  assert.match(t, /^[a-z0-9:* |]+$/);
+  assert.ok(t.includes("role") && t.includes("bnp") && t.includes("hyper") && t.includes("kalemia:*"));
+  assert.ok(!/\bwhat\b|\bthe\b/.test(t));
+  assert.equal(A.keywordTerms("?? !!"), "");
+});
+test("language detection: Roman Urdu vs English", () => {
+  assert.equal(A.detectLanguage("nephrotic aur nephritic mein farq batao"), "roman-urdu");
+  assert.equal(A.detectLanguage("What is orthopnoea?"), "en");
+});
+test("answer parsing: SOURCES line stripped and validated; refusal detected", () => {
+  const p = A.parseAnswer("BNP rises in heart failure.\nIt comes from stretched ventricles.\nSOURCES: 2, 9, 2", 3);
+  assert.equal(p.answer, "BNP rises in heart failure.\nIt comes from stretched ventricles.");
+  assert.deepEqual(p.used, [2]); assert.equal(p.refused, false);
+  const r = A.parseAnswer("Ye CME material mein nahi mila.\nSOURCES: none", 3);
+  assert.equal(r.refused, true); assert.equal(r.answer, A.REFUSAL); assert.deepEqual(r.used, []);
+  assert.equal(A.parseAnswer("No sources line here.", 2).used, null);
+});
+test("prompt carries the material-only rule, refusal sentence and mode line", () => {
+  const m = A.buildMessages({ question: "Short mein batao", mode: "short", passages: [{ n: 1, text: "Passage text" }] });
+  assert.ok(m[0].content.includes(A.REFUSAL) && m[0].content.includes("ONLY from") && m[0].content.includes("Never diagnose"));
+  assert.ok(m[1].content.includes("[1] Passage text") && m[1].content.includes("2 sentences maximum"));
+});
+test("highlight match ignores spacing/case/soft hyphens but not different words", () => {
+  assert.ok(A.squash("BNP is released from\nstretched  ventricles").includes(A.squash("bnp is released from stretched ventricles")));
+  assert.ok(!A.squash("BNP is released from stretched ventricles").includes(A.squash("ANP is released")));
+});
+test("chunking: pages split at sentence ends under 1200 chars, tiny pages skipped", () => {
+  assert.deepEqual(C.splitPage("short"), []);
+  const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} about cardiac physiology.`).join(" ");
+  const parts = C.splitPage(long);
+  assert.ok(parts.length >= 2 && parts.every((x) => x.length <= 1200) && parts.join(" ") === long);
+  assert.deepEqual(C.pagesOf("p1 text\n\np2 text"), ["p1 text", "p2 text"]);
 });

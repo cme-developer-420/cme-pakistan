@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2Delete, r2DeletePrefix } from "@/lib/r2";
+import { indexSource } from "@/lib/ai/chunks";
 
 type Opt = { label: string; text: string; explanation: string; is_correct: boolean };
 
@@ -45,6 +46,7 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
       if (ticks.length) await db.from("chapter_topics").insert(ticks.map((t) => ({ ...t, chapter_id: e.target_id })));
       if (r2Configured()) await r2DeletePrefix(`derived/${e.target_id}/`);
     }
+    await indexSource(e.target_kind, e.target_id).catch(() => null); // rebuild AI passages for the new text/ticks; cron retries on failure
   }
   return null;
 }

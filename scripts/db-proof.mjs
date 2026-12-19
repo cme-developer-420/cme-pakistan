@@ -16,6 +16,9 @@ await db.exec(`
   -- pgvector is not bundled with this local engine: stand-in type so the schema loads.
   -- (create extension vector is stripped below; verify it on Supabase.)
   create domain public.vector as real[];
+  create function public.vector_dims(v public.vector) returns int language sql immutable as 'select array_length(v, 1)';
+  create function public.vec_cos_stub(a public.vector, b public.vector) returns float8 language sql immutable as 'select 0::float8';
+  create operator public.<=> (leftarg = public.vector, rightarg = public.vector, function = public.vec_cos_stub);
   create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -241,6 +244,23 @@ await su(`update notes set status='published' where id=$1`, [noteIds[2]]);
 ok("removed note can be restored in grace", (await su(`select purge_after from notes where id=$1`, [noteIds[2]]))[0].purge_after === null);
 await su(`update profiles set account_status='suspended' where id=$1`, [U.paid]);
 ok("suspended paid account drops to free access", (await su(`select current_plan($1) p`, [U.paid]))[0].p === "free");
+
+// ---- AI accounting + counters (service role only) ----
+for (const fn of ["ai_take(uuid,text,int)", "ai_refund(uuid,text)", "ai_retrieve(text,vector,uuid,int)", "bump_topic_attempts(uuid,uuid,int,int,int)"]) {
+  r = await as(U.paid, "authenticated", `select has_function_privilege('authenticated', 'public.${fn}', 'execute') x`);
+  ok(`students cannot execute ${fn.split("(")[0]}`, r.rows?.[0]?.x === false, JSON.stringify(r.rows ?? r.error));
+}
+let takes = [];
+for (let i = 0; i < 4; i++) takes.push((await su(`select * from ai_take($1,'chat',3)`, [U.free]))[0]);
+ok("monthly AI cap is hard (3 allowed, 4th refused)", takes.map((t) => t.allowed).join() === "true,true,true,false", JSON.stringify(takes));
+await su(`select ai_refund($1,'chat')`, [U.free]);
+ok("refund gives one back", (await su(`select * from ai_take($1,'highlight',3)`, [U.free]))[0].allowed === true);
+r = await as(U.paid, "authenticated", `select count(*)::int n from ai_usage`);
+ok("students see only their own AI usage", r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
+await su(`select bump_topic_attempts($1,$2,2,3,1)`, [U.free, topic]);
+await su(`select bump_topic_attempts($1,$2,1,1,1)`, [U.free, topic]);
+const tpc = (await su(`select mcqs_attempted, attempts_total, attempts_correct from topic_progress where student_id=$1 and topic_id=$2`, [U.free, topic]))[0];
+ok("topic attempt counters increment atomically", tpc.mcqs_attempted === 3 && tpc.attempts_total === 4 && tpc.attempts_correct === 2, JSON.stringify(tpc));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

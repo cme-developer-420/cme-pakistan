@@ -5,12 +5,15 @@ import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
 import { Icon } from "@/components/Icon";
+import { explainAction } from "@/lib/ai/actions";
+import { Answer } from "@/components/TutorChat";
+import type { Source } from "@/lib/ai/tutor";
 
 type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
 export type RunnerProps = {
   sessionId: string; mode: Mode; items: QItem[]; initial: Record<string, AnswerState>; revealed: Revealed;
-  bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; exitHref: string;
+  bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; exitHref: string; aiLocked?: boolean;
 };
 
 const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ":" : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`; };
@@ -30,6 +33,7 @@ export function Runner(p: RunnerProps) {
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [reporting, setReporting] = useState(false);
+  const [explained, setExplained] = useState<Record<string, { a?: string; refused?: boolean; sources?: Source[]; error?: string; loading?: boolean }>>({});
   const [pending, start] = useTransition();
   const t0 = useRef(0), qStart = useRef(0);
   const [now, setNow] = useState(0);
@@ -157,6 +161,16 @@ export function Runner(p: RunnerProps) {
           })}
         </div>
         {rev && <p className={`notice${rev.chosen === rev.key.correctId ? " ok" : ""}`} style={{ marginTop: 16 }} role="status">{rev.chosen === rev.key.correctId ? "Correct — well done." : `Your answer: ${q.options.find((o) => o.id === rev.chosen)?.label ?? "—"} · Correct answer: ${q.options.find((o) => o.id === rev.key.correctId)?.label ?? "—"}`}</p>}
+        {isTutor && rev && rev.chosen !== rev.key.correctId && (
+          p.aiLocked
+            ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} /> Explain with AI — paid plans</a>
+            : explained[q.id] && !explained[q.id].loading
+              ? <div className="explain-ai"><Answer m={{ q: "", ...explained[q.id] }} /></div>
+              : <button className="btn-ghost explain-btn" disabled={!!explained[q.id]?.loading} onClick={() => {
+                  const id = q.id; setExplained((x) => ({ ...x, [id]: { loading: true } }));
+                  explainAction(p.sessionId, id).then((r) => setExplained((x) => ({ ...x, [id]: r.ok ? { a: r.answer, refused: r.refused, sources: r.sources } : { error: r.error } })));
+                }}><Icon name="bot" size={16} /> {explained[q.id]?.loading ? "Explaining…" : "Explain my mistake with AI"}<span className="muted small"> · uses 1 AI question</span></button>
+        )}
         {msg && <p className="error" role="alert">{msg}</p>}
         <div className="q-actions">
           <button className="btn-ghost" disabled={idx === 0} onClick={() => go(idx - 1)}><Icon name="back" size={16} /> Previous</button>

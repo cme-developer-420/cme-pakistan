@@ -18,12 +18,17 @@ export async function recordAttempts(rows: AttemptInput[]) {
     student_id: r.studentId, mcq_id: r.mcqId, topic_id: r.topicId, chosen_option_id: r.chosenOptionId, is_correct: r.isCorrect,
     seconds: r.seconds, confidence: r.confidence, assisted: r.assisted, mode: r.mode, area: r.area, session_id: r.sessionId,
   })));
-  // distinct MCQs newly attempted per topic
-  const fresh = new Map<string, number>();
-  for (const r of rows) if (!seen.has(r.mcqId)) { seen.add(r.mcqId); fresh.set(r.topicId, (fresh.get(r.topicId) ?? 0) + 1); }
-  for (const [topicId, n] of fresh) {
-    const { data: cur } = await db.from("topic_progress").select("mcqs_attempted").eq("student_id", student).eq("topic_id", topicId).maybeSingle();
-    await db.from("topic_progress").upsert({ student_id: student, topic_id: topicId, mcqs_attempted: (cur?.mcqs_attempted ?? 0) + n, updated_at: new Date().toISOString() }, { onConflict: "student_id,topic_id" });
+  // per topic: distinct MCQs newly attempted + all attempts / correct (atomic increments, no scans later)
+  const per = new Map<string, { fresh: number; total: number; correct: number }>();
+  for (const r of rows) {
+    const p = per.get(r.topicId) ?? { fresh: 0, total: 0, correct: 0 };
+    p.total++; if (r.isCorrect) p.correct++;
+    if (!seen.has(r.mcqId)) { seen.add(r.mcqId); p.fresh++; }
+    per.set(r.topicId, p);
+  }
+  for (const [topicId, p] of per) {
+    const { error } = await db.rpc("bump_topic_attempts", { p_student: student, p_topic: topicId, p_fresh: p.fresh, p_total: p.total, p_correct: p.correct });
+    if (error) throw new Error("Could not update progress counters.");
   }
   for (const topicId of new Set(rows.map((r) => r.topicId))) await recomputeTopic(student, topicId);
   await bumpActivity(student, "mcqs_answered", rows.length);

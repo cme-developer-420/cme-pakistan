@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { indexSource } from "@/lib/ai/chunks";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -25,6 +26,7 @@ export async function publishItem(fd: FormData) {
     else {
       const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null }).eq("id", id).eq("status", "waiting_for_checking");
       if (error) err = error.message.replace(/^.*?: /, "");
+      else if (kind === "note" || kind === "chapter") await indexSource(kind, id).catch(() => null); // AI passages; cron retries on failure
     }
   }
   revalidatePath("/admin/check");

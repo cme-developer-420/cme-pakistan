@@ -4,11 +4,11 @@ import { addDays, pktDate } from "@/lib/time";
 import type { Catalog } from "@/lib/student/catalog";
 
 export type TopicState = "not_started" | "in_progress" | "done";
-type Row = { topic_id: string; notes_done: boolean; mcqs_done: boolean; mcqs_attempted: number; completed_at: string | null };
+type Row = { topic_id: string; notes_done: boolean; mcqs_done: boolean; mcqs_attempted: number; attempts_total: number; attempts_correct: number; completed_at: string | null };
 
 export const getProgressRows = cache(async (): Promise<Map<string, Row>> => {
   const sb = await createClient();
-  const { data } = await sb.from("topic_progress").select("topic_id,notes_done,mcqs_done,mcqs_attempted,completed_at").limit(5000);
+  const { data } = await sb.from("topic_progress").select("topic_id,notes_done,mcqs_done,mcqs_attempted,attempts_total,attempts_correct,completed_at").limit(5000);
   return new Map(((data ?? []) as Row[]).map((r) => [r.topic_id, r]));
 });
 
@@ -62,34 +62,27 @@ export function computeStreak(days: Set<string>, today: string) {
   return { current: cur, best, week, activeToday: days.has(today) };
 }
 
-type AttemptRow = { mcq_id: string; topic_id: string; is_correct: boolean; assisted: boolean; created_at: string };
 export const WEAK_MIN_QUESTIONS = 5, WEAK_BELOW_PCT = 60;
 
 /**
- * Basic progress from the student's own attempts (newest first). Accuracy per topic uses each question's latest
- * attempt; a topic is "weak" once at least WEAK_MIN_QUESTIONS distinct questions were tried and under
- * WEAK_BELOW_PCT% of them are right.
+ * Basic progress from the precomputed per-topic counters (OPTIMIZATION.md §5 — no attempt scans).
+ * A topic is "weak" once at least WEAK_MIN_QUESTIONS distinct questions were tried and under
+ * WEAK_BELOW_PCT% of its attempts are right.
  */
-export function aggregateAttempts(rows: AttemptRow[]) {
-  const latest = new Map<string, AttemptRow>();
-  for (const r of rows) if (!latest.has(r.mcq_id)) latest.set(r.mcq_id, r);
-  const byTopic = new Map<string, { n: number; right: number }>();
-  for (const r of latest.values()) { const t = byTopic.get(r.topic_id) ?? { n: 0, right: 0 }; t.n++; if (r.is_correct) t.right++; byTopic.set(r.topic_id, t); }
-  const topics = [...byTopic].map(([topicId, t]) => ({ topicId, n: t.n, right: t.right, pct: Math.round((t.right / t.n) * 100) }));
-  const correct = rows.filter((r) => r.is_correct).length;
+export function attemptStats(rows: Map<string, Row>) {
+  const topics = [...rows.values()].filter((r) => r.attempts_total > 0)
+    .map((r) => ({ topicId: r.topic_id, n: r.mcqs_attempted, total: r.attempts_total, right: r.attempts_correct, pct: Math.round((r.attempts_correct / r.attempts_total) * 100) }));
+  const attempts = topics.reduce((a, t) => a + t.total, 0), correct = topics.reduce((a, t) => a + t.right, 0);
   return {
-    attempts: rows.length, correct, wrong: rows.length - correct, assisted: rows.filter((r) => r.assisted).length,
-    accuracy: rows.length ? Math.round((correct / rows.length) * 100) : 0, distinct: latest.size,
+    attempts, correct, wrong: attempts - correct, accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
+    distinct: topics.reduce((a, t) => a + t.n, 0),
     weak: topics.filter((t) => t.n >= WEAK_MIN_QUESTIONS && t.pct < WEAK_BELOW_PCT).sort((a, b) => a.pct - b.pct),
     topics,
   };
 }
 
-export const getAttemptStats = cache(async () => {
+export const getTodayActivity = cache(async () => {
   const sb = await createClient();
-  const [{ data }, { data: today }] = await Promise.all([
-    sb.from("attempts").select("mcq_id,topic_id,is_correct,assisted,created_at").order("created_at", { ascending: false }).limit(20000),
-    sb.from("daily_activity").select("mcqs_answered,notes_opened,notes_done").eq("day", pktDate()).maybeSingle(),
-  ]);
-  return { ...aggregateAttempts((data ?? []) as AttemptRow[]), today: today ?? { mcqs_answered: 0, notes_opened: 0, notes_done: 0 } };
+  const { data } = await sb.from("daily_activity").select("mcqs_answered,notes_opened,notes_done").eq("day", pktDate()).maybeSingle();
+  return data ?? { mcqs_answered: 0, notes_opened: 0, notes_done: 0 };
 });

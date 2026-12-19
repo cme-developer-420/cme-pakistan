@@ -28,6 +28,6 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   return (
     <Runner sessionId={id} mode={s.mode} items={items} initial={safeAnswers} revealed={revealed}
       bookmarked={(bm ?? []).map((b) => b.target_id)} flagged={Object.entries(answers).filter(([, a]) => a.f).map(([k]) => k)}
-      startedAgoMs={nowMs() - new Date(s.started_at).getTime()} remainingMs={null} exitHref="/qbank" />
+      startedAgoMs={nowMs() - new Date(s.started_at).getTime()} remainingMs={null} exitHref="/qbank" aiLocked={v.plan === "free"} />
   );
 }
