@@ -29,3 +29,4 @@ yarn-error.log*
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+*.tmp.log
