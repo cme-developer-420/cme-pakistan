@@ -1,6 +1,7 @@
 import { Montserrat } from "next/font/google";
 import { Icon } from "@/components/Icon";
 import { Wordmark } from "@/components/Wordmark";
+import { WarmUp } from "./WarmUp";
 
 const brand = Montserrat({ subsets: ["latin"], weight: ["300", "400"], display: "swap", variable: "--font-brand" });
 
@@ -35,6 +36,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <span className="auth-rule" aria-hidden="true" />
       </header>
 
+      <WarmUp />
       <main className="auth-card">
         {children}
         <p className="auth-secure"><Icon name="shield" size={16} /> Secure access to your notes and practice</p>

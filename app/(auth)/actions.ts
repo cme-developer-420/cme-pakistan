@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { registerDevice } from "@/lib/auth/device";
 import { readSignup, validateSignup } from "@/lib/auth/validate";
 import { allowRate, clientIp } from "@/lib/auth/session";
@@ -65,6 +66,20 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const fail = await finishLogin(data.user.id, replace, email);
   if (fail) return fail;
   redirect("/");
+}
+
+let warmedAt = 0;
+
+/**
+ * Cold-start warm-up, fired in the background when the login/signup page opens. Server actions
+ * run in the function of the page they are posted to, so this wakes the same function (and its
+ * Supabase connection) that the login click uses. Returns nothing; touches the database at most
+ * once a minute per instance, so repeated calls cost no extra queries.
+ */
+export async function warmUp(): Promise<void> {
+  if (Date.now() - warmedAt < 60_000) return;
+  warmedAt = Date.now();
+  await createAdminClient().from("rate_hits").select("key", { head: true }).limit(1);
 }
 
 export async function logout() {
