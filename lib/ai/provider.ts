@@ -60,7 +60,8 @@ export async function chat(messages: ChatMessage[], opts: { maxTokens: number; p
       }
       if (res.ok) {
         const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-        const text = j.choices?.[0]?.message?.content?.trim();
+        // Reasoning models may return their thinking inline; students only ever see the answer.
+        const text = j.choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
         if (!text) throw new AiError("failed", "The AI returned an empty answer. Please try again.");
         return text;
       }
