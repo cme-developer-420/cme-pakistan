@@ -14,7 +14,7 @@ export function Wordmark({ tone = "navy", width = 132, priority = false }: { ton
         width={width}
         priority={priority}
         // the sign-in logo is shown 300–446px wide on desktop and up to 260px on phones (globals.css .auth-head)
-        sizes={tone === "cover" ? "(max-width: 640px) min(260px, 72vw), 446px" : undefined}
+        sizes={tone === "cover" ? "(max-width: 640px) 260px, 446px" : undefined}
       />
     </div>
   );
