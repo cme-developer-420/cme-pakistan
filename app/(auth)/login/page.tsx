@@ -11,10 +11,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Welcome back</h1>
-      <p className="muted">Log in to pick up where you left off.</p>
+      <p className="auth-sub">Log in to continue learning.</p>
       {error && NOTICES[error] && <p className="notice" role="status">{NOTICES[error]}</p>}
       <LoginForm />
-      <p className="muted">New to CME? <Link href="/signup"><b>Create an account</b></Link></p>
+      <p className="auth-switch"><span>New to Clinicals Made Easy? <Link href="/signup">Create an account</Link></span></p>
     </>
   );
 }

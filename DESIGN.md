@@ -60,7 +60,8 @@ decisions win**. Corrections that override the wireframes:
   and can be medically wrong. Icon + colour is enough for navigation cards.
 - Logo (supplied by the team, 19 Dec 2026): open book with "CME". Files in
   `public/brand/` — `logo.png` for light backgrounds, `logo-white.png` for
-  the navy sidebars; favicon `app/icon.png`, `app/apple-icon.png`. Shown only
+  the navy sidebars, `logo-navy.png` (white pages kept) for the sign-in
+  screen; favicon `app/icon.png`, `app/apple-icon.png`. Shown only
   through `components/Wordmark.tsx`.
 - Fast on slow internet: lazy-load images/PDF pages, cache static assets,
   avoid heavy client bundles on student screens.

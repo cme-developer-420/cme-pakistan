@@ -1,14 +1,26 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { Icon } from "@/components/Icon";
 import { login, type FormState } from "../actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(login, {});
+  const [show, setShow] = useState(false);
   return (
     <form action={action} className="form">
-      <label>Email<input name="email" type="email" autoComplete="email" required defaultValue={state.email} /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+      <label>Email address
+        <span className="field"><Icon name="mail" size={20} /><input name="email" type="email" autoComplete="email" required placeholder="Enter your email" defaultValue={state.email} /></span>
+      </label>
+      <label>Password
+        <span className="field">
+          <Icon name="lock" size={20} />
+          <input name="password" type={show ? "text" : "password"} autoComplete="current-password" required placeholder="Enter your password" />
+          <button type="button" className="reveal" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow((s) => !s)}>
+            <Icon name={show ? "eye-off" : "eye"} size={20} />
+          </button>
+        </span>
+      </label>
       {state.deviceClass && (
         <label className="check">
           <input type="checkbox" name="replace" />
@@ -16,7 +28,7 @@ export function LoginForm() {
         </label>
       )}
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>
+      <button className="btn-primary" disabled={pending}>{pending ? "Logging in…" : <>Log in <Icon name="arrow" size={20} /></>}</button>
     </form>
   );
 }
