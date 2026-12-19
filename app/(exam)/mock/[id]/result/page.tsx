@@ -18,11 +18,12 @@ export default async function MockResult({ params }: { params: Promise<{ id: str
   const mins = Math.floor(taken / 60000), secs = Math.floor((taken % 60000) / 1000);
   return (
     <main className="content" style={{ maxWidth: 900, margin: "0 auto" }}>
-      <h1>Mock exam results</h1>
+      <h1 className="page-title">Mock exam results</h1>
       <div className="result-grid" style={{ margin: "16px 0" }}>
-        <div className="card stat"><b>{s.score} / {s.total}</b>Score ({Math.round(((s.score ?? 0) / (s.total || 1)) * 100)}%)</div>
-        <div className="card stat"><b>{s.score}</b> correct · <b>{wrong}</b> wrong · <b>{(s.total ?? 0) - (s.score ?? 0) - wrong}</b> blank</div>
-        <div className="card stat"><b>{mins}:{String(secs).padStart(2, "0")}</b>Time taken</div>
+        <div className="card stat"><b>{s.score} / {s.total}</b><span>Score · {Math.round(((s.score ?? 0) / (s.total || 1)) * 100)}%</span></div>
+        <div className="card stat ok"><b>{s.score}</b><span>Correct</span></div>
+        <div className="card stat bad"><b>{wrong}</b><span>Wrong · {(s.total ?? 0) - (s.score ?? 0) - wrong} blank</span></div>
+        <div className="card stat"><b>{mins}:{String(secs).padStart(2, "0")}</b><span>Time taken</span></div>
       </div>
       <p><Link className="btn-link" href="/mocks">Back to Mock Exams</Link></p>
       <section className="card" style={{ marginTop: 16 }}><h2 style={{ fontSize: 20 }}>Review</h2>

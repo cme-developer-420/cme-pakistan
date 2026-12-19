@@ -132,3 +132,25 @@ SUPABASE_SERVICE_ROLE_KEY, plus DB password/CLI link or SQL-editor paste; turn "
   option only after selecting, wrong red/right green, palette cell turns red; mock: answer autosaved,
   reload restores answer + server remaining time and resumes at next question; deadline passes -> auto
   submitted and graded server-side with review.
+
+## Design pass vs V4 (19 Dec 2026) — no backend logic changed
+- Inter via next/font (built in, no new dependency); rebuilt tokens: card depth (shadow + hover lift), blue
+  primary action, teal progress, ok/danger/warn colour meaning, subject colours, sticky blurred top bar.
+- Student: real top-bar search form; sidebar plan card (AI/day from PLAN_CONFIG) + avatar block; Free
+  preview strip; illustrated doctor robot (lock badge on Free -> Plans; not rendered in exam layout).
+  Dashboard: date eyebrow, greeting, hero (path, counts, Resume, ECG line, ring with syllabus %), streak
+  days with checks + Today ring, tracker, Browse-by-subject for the current module. "Start here" now picks
+  curriculum order (Free: topic of the first preview MCQ). Topic hub: V4 two-column (Notes groups with icon
+  tiles | Topic MCQs + Completion checklist). Curriculum, block, MCQ Bank, Plans (V4 cards, AI limit bars,
+  how-payment-works steps; no undecided promises), results stat cards, mocks.
+- Runner (corrected tutor reference): sticky 60px bar (mode tag, timer pill, low-time red in mocks),
+  palette header + progress + legend + tally, question card with chip + ID, lettered options, ✓/✗ icons,
+  outcome banner; Notes panel empty state. Mobile: Previous/Next on one row; Question/Palette/Notes tabs.
+  Fixed mock header that stretched to 176px (grid rows).
+- Admin: KPI cards with icon tiles, status strip with dots, teal active nav + icons, avatar block.
+- Bug found + fixed during pass: admin MFA page failed for anyone who reloaded it before finishing
+  (listFactors().totp omits unverified factors, so stale ones were never removed) and dev double effects
+  raced; now cleans `all` unverified TOTP factors and enrols once per page load.
+- Checked desktop 1440 + mobile 375: dashboard (paid/free), topic hub, runner (question/palette/answered),
+  plans, curriculum, MCQ bank, notes, mocks, quiz builder, admin home/content/students. Step 5/6 suite 33/33
+  after the pass. Build/lint/typecheck pass.

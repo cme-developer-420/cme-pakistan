@@ -42,7 +42,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <AdminNav items={items} />
         <div className="nav-spacer" />
         <Link href="/" className="nav-link">Back to student site</Link>
-        <div className="plan-chip"><b>{viewer.name}</b>{viewer.role}</div>
+        <div className="side-user"><span className="avatar" aria-hidden="true">{viewer.name.trim().charAt(0).toUpperCase() || "?"}</span><div><b>{viewer.name}</b><span style={{ textTransform: "capitalize" }}>{viewer.role}</span></div></div>
       </aside>
       <div className="main">
         <nav className="admin-top" aria-label="Admin sections">

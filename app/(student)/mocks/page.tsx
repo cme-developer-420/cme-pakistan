@@ -22,7 +22,7 @@ export default async function Mocks() {
           return (
             <section key={m.id} className="card"><div className="row" style={{ margin: 0 }}><h2 style={{ fontSize: 20 }}>{m.title}</h2>
               {v.plan === "free" ? <LockedLink /> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><button className="btn-primary" style={{ padding: "0 20px" }}>{open ? "Resume exam" : "Start exam"}</button></form>}</div>
-              <p className="muted">{(m.scope as { label?: string }).label} · {m.question_count} questions · {m.time_limit_minutes} minutes</p>
+              <p className="muted">{[(m.scope as { label?: string }).label, `${m.question_count} questions`, `${m.time_limit_minutes} minutes`].filter(Boolean).join(" · ")}</p>
               {past.length > 0 && <ul className="list">{past.slice(0, 3).map((x) => <li key={x.id}><Link href={`/mock/${x.id}/result`}>Score {x.score}/{x.total} — {new Date(x.submitted_at!).toLocaleDateString("en-GB")}</Link></li>)}</ul>}
             </section>);
         })}</div>)}

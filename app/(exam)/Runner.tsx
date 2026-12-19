@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
+import { Icon } from "@/components/Icon";
 
 type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
@@ -88,10 +89,11 @@ export function Runner(p: RunnerProps) {
     <div className="runner" data-mode={p.mode} data-view={view} data-notes={notesOpen ? "1" : "0"}>
       <header className="runner-bar">
         <a className="btn-ghost" href={p.exitHref} onClick={(e) => { if (!confirm(isMock ? "Leave this exam? Your answers are saved and the timer keeps running." : "Leave this session? Your progress is saved.")) e.preventDefault(); }}>Leave</a>
-        <strong>{answeredCount} of {p.items.length} answered</strong>
-        <span className="runner-timer" aria-live="off">{isMock && remaining !== null ? <>⏱ {fmt(remaining)} left</> : <>⏱ {fmt(p.startedAgoMs + now)}</>}</span>
-        {isMock && <span className="muted" aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "Saved ✓" : saving === "error" ? "Not saved — check connection" : ""}</span>}
-        <button className="btn-primary" style={{ padding: "0 18px", marginLeft: "auto" }} disabled={pending} onClick={() => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions are unanswered.` : "Finish this session and see your results?")) finish(); }}>{isMock ? "Submit exam" : "Finish"}</button>
+        <span className="mode-tag hide-m">{isMock ? "Mock exam" : isTutor ? "Tutor mode" : "Practice mode"}</span>
+        <span className="grow" />
+        {isMock && <span className="muted small hide-m" aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "Saved ✓" : saving === "error" ? "Not saved — check connection" : ""}</span>}
+        <span className={`runner-timer${isMock && remaining !== null && remaining < 60000 ? " low" : ""}`} aria-live="off"><Icon name="clock" size={16} />{isMock && remaining !== null ? <>{fmt(remaining)} left</> : fmt(p.startedAgoMs + now)}</span>
+        <button className="btn-primary" style={{ padding: "0 18px" }} disabled={pending} onClick={() => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions are unanswered.` : "Finish this session and see your results?")) finish(); }}>{isMock ? "Submit exam" : "Finish"}</button>
       </header>
       <div className="runner-views" role="tablist" aria-label="Views">
         <button role="tab" aria-selected={view === "q"} onClick={() => setView("q")}>Question</button>
@@ -100,24 +102,42 @@ export function Runner(p: RunnerProps) {
       </div>
 
       <aside className="runner-palette" aria-label="Question palette">
+        <h2>Question palette</h2>
+        <p className="sub">Attempts navigator</p>
+        <div className="pal-progress">
+          <div className="row"><span><b style={{ fontSize: 20 }}>{answeredCount}</b> of {p.items.length} questions</span><b style={{ color: "var(--teal-600)" }}>{Math.round((answeredCount / p.items.length) * 100)}%</b></div>
+          <div className="bar"><i style={{ width: `${(answeredCount / p.items.length) * 100}%` }} /></div>
+        </div>
+        <ul className="legend">
+          {isTutor && <><li><i className="pal correct" />Correct</li><li><i className="pal wrong" />Wrong</li></>}
+          {!isTutor && <li><i className="pal answered" />Answered</li>}
+          <li><i className="pal current" />Current</li><li><i className="pal unanswered" />Not answered</li>
+          <li>⚑ Flagged</li>{!isMock && <li>★ Bookmarked</li>}
+        </ul>
         <div className="palette-grid">{palette.map((x) => (
           <button key={x.id} className={`pal ${status(x.id)}${x.id === q.id ? " current" : ""}${flags.has(x.id) ? " flagged" : ""}${marks.has(x.id) ? " marked" : ""}`} onClick={() => { go(x.n - 1); setView("q"); }} aria-label={`Question ${x.n}, ${status(x.id)}${flags.has(x.id) ? ", flagged" : ""}${marks.has(x.id) ? ", bookmarked" : ""}`} aria-current={x.id === q.id}>{x.n}</button>))}
         </div>
-        <ul className="legend">
-          <li><i className="pal answered" /> Answered</li>
-          {isTutor && <><li><i className="pal correct" /> Correct</li><li><i className="pal wrong" /> Wrong</li></>}
-          <li><i className="pal unanswered" /> Not answered</li><li><i className="pal flagged" /> Flagged (⚑)</li>{!isMock && <li><i className="pal marked" /> Bookmarked (★)</li>}
-        </ul>
+        <div className="pal-tally">
+          {isTutor ? (<>
+            <span><b style={{ color: "var(--ok)" }}>{p.items.filter((i) => status(i.id) === "correct").length}</b>Correct</span>
+            <span><b style={{ color: "var(--danger)" }}>{p.items.filter((i) => status(i.id) === "wrong").length}</b>Wrong</span>
+          </>) : (<>
+            <span><b>{answeredCount}</b>Answered</span>
+            <span><b>{flags.size}</b>Flagged</span>
+          </>)}
+          <span><b>{p.items.length - answeredCount}</b>Left</span>
+        </div>
+        {isTutor && <p className="muted small" style={{ marginTop: 12 }}>In Tutor mode, explanations show after each answer.</p>}
       </aside>
 
-      <main className="runner-main">
-        <div className="q-meta"><span>Question {idx + 1} of {p.items.length}</span><span className="mcq-id" title="Quote this ID when reporting a problem">{q.publicId}</span></div>
+      <main className="runner-main"><div className="q-card">
+        <div className="q-meta"><span className="q-chip">Question {idx + 1} of {p.items.length}</span><span className="mcq-id" title="Quote this ID when reporting a problem">ID: {q.publicId}</span></div>
         <p className="q-stem">{q.stem}</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {q.imageUrl && <img src={q.imageUrl} alt="Figure for this question" loading="lazy" style={{ maxWidth: "100%", borderRadius: 12 }} />}
         {!(isTutor && rev) && (
           <div className="conf" role="group" aria-label="How sure are you? (optional)">
-            <span className="muted">How sure are you?</span>
+            <span>How sure are you?</span>
             {[["Not sure", 1], ["Fairly sure", 2], ["Sure", 3]].map(([l, v]) => <button key={v} type="button" aria-pressed={(answers[q.id]?.c ?? conf) === v} className="chip" onClick={() => setConf(v as number)}>{l}</button>)}
           </div>)}
         <div role="radiogroup" aria-label="Options" className="opts">
@@ -128,32 +148,38 @@ export function Runner(p: RunnerProps) {
               <div key={o.id}>
                 <button role="radio" aria-checked={isChosen} className={cls} disabled={isTutor && !!rev} onClick={() => choose(o.id)}
                   onKeyDown={(e) => { if (e.key >= "1" && e.key <= "5") { const t = q.options[Number(e.key) - 1]; if (t) choose(t.id); } }}>
-                  <b>{o.label}.</b> <span>{o.text}</span>
+                  <b>{o.label}</b><span style={{ flex: 1 }}>{o.text}</span>
+                  {k && o.id === k.correctId && <Icon name="check" size={20} />}{k && isChosen && o.id !== k.correctId && <Icon name="x" size={20} />}
                 </button>
                 {k && <p className="why"><b>{o.id === k.correctId ? "Why this is correct: " : "Why not: "}</b>{k.explanations[o.id]}</p>}
                 {i === q.options.length - 1 && null}
               </div>);
           })}
         </div>
+        {rev && <p className={`notice${rev.chosen === rev.key.correctId ? " ok" : ""}`} style={{ marginTop: 16 }} role="status">{rev.chosen === rev.key.correctId ? "Correct — well done." : `Your answer: ${q.options.find((o) => o.id === rev.chosen)?.label ?? "—"} · Correct answer: ${q.options.find((o) => o.id === rev.key.correctId)?.label ?? "—"}`}</p>}
         {msg && <p className="error" role="alert">{msg}</p>}
         <div className="q-actions">
-          <button className="btn-ghost" disabled={idx === 0} onClick={() => go(idx - 1)}>Previous</button>
-          <button className="btn-ghost" aria-pressed={flags.has(q.id)} onClick={toggleFlag}>⚑ {flags.has(q.id) ? "Flagged" : "Flag"}</button>
-          {!isMock && <button className="btn-ghost" aria-pressed={marks.has(q.id)} onClick={toggleMark}>★ {marks.has(q.id) ? "Bookmarked" : "Bookmark"}</button>}
-          {!isMock && <button className="btn-ghost" onClick={() => setReporting(!reporting)}>Report a problem</button>}
-          <button className="btn-primary" style={{ padding: "0 22px", marginLeft: "auto" }} disabled={idx === p.items.length - 1} onClick={() => go(idx + 1)}>Next</button>
+          <button className="btn-ghost" disabled={idx === 0} onClick={() => go(idx - 1)}><Icon name="back" size={16} /> Previous</button>
+          <button className="btn-ghost" aria-pressed={flags.has(q.id)} onClick={toggleFlag}><Icon name="flag" size={16} /> {flags.has(q.id) ? "Flagged" : "Flag"}</button>
+          {!isMock && <button className="btn-ghost" aria-pressed={marks.has(q.id)} onClick={toggleMark}><Icon name="bookmark" size={16} /> {marks.has(q.id) ? "Bookmarked" : "Bookmark"}</button>}
+          {!isMock && <button className="btn-ghost" onClick={() => setReporting(!reporting)}><Icon name="alert" size={16} /> Report</button>}
+          <span className="grow" />
+          <button className="btn-primary" disabled={idx === p.items.length - 1} onClick={() => go(idx + 1)}>Next <Icon name="arrow" size={16} /></button>
         </div>
         {reporting && (
           <form className="form card" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.ok ? `Thank you — reported ${q.publicId}.` : r.error ?? ""); if (r.ok) setReporting(false); }); }}>
             <label>What is wrong with {q.publicId}?<textarea name="reason" required maxLength={1000} /></label><button className="btn-primary">Send report</button></form>)}
-        {isTutor && notesOpen === false && <button className="btn-ghost open-notes-m" onClick={openNotes}>Open notes</button>}
-      </main>
+        {isTutor && notesOpen === false && <button className="btn-ghost open-notes-m" onClick={openNotes}><Icon name="book" size={16} /> Open notes</button>}
+      </div></main>
 
       {isTutor && (
         <aside className="runner-notes" aria-label="Notes">
           {!notesOpen ? (
-            <div className="notes-closed"><button className="btn-primary" style={{ padding: "0 22px" }} onClick={openNotes}>Open notes</button>
-              <p className="muted">Notes stay closed until you ask for them. Opening them before you answer counts as help.</p></div>
+            <div className="notes-closed">
+              <span className="ill"><Icon name="book" size={28} /></span>
+              <h2 style={{ fontSize: 18 }}>Lecture and textbook notes</h2>
+              <p className="muted" style={{ margin: 0 }}>Notes for this question&apos;s topic stay closed until you ask for them. Opening them before you answer counts as help.</p>
+              <button className="btn-primary" onClick={openNotes}><Icon name="book" size={18} /> Open notes</button></div>
           ) : (
             <div className="notes-open">
               <div className="tabs" role="tablist"><button role="tab" aria-selected={notesTab === "lecture"} onClick={() => setNotesTab("lecture")} className="chip">Lecture notes</button><button role="tab" aria-selected={notesTab === "textbook"} onClick={() => setNotesTab("textbook")} className="chip">Textbook notes</button><button className="chip" onClick={() => { setNotesOpen(false); setView("q"); }}>Close</button></div>

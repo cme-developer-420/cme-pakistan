@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { FREE_PREVIEW, PLAN_CONFIG } from "@/lib/plans";
 import { Icon } from "./Icon";
 import { BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
 import { Robot } from "./Robot";
@@ -18,25 +20,27 @@ export function StudentShell({ children, name, year, planLabel, plan }: Props) {
         </nav>
         <div className="nav-spacer" />
         <div className="plan-chip">
-          <b>{planLabel} plan</b>
-          {planLabel === "Free" ? "Free preview only" : "Full access"}
+          <b><Icon name="crown" size={16} /> {planLabel} plan</b>
+          {plan === "free" ? <>Free preview only. <Link href="/plans">See plans</Link></> : `AI doctor: ${PLAN_CONFIG[plan].aiDaily} questions a day.`}
         </div>
-        <div className="plan-chip">
-          <b>{name}</b>
-          {year} MBBS
+        <div className="side-user">
+          <span className="avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || "?"}</span>
+          <div><b>{name}</b><span>{year} MBBS</span></div>
         </div>
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="search" role="search">
+          <form className="search" role="search" action="/search">
             <Icon name="search" size={18} />
-            <span>Search topics</span>
-          </div>
+            <label className="sr-only" htmlFor="top-q">Search topics</label>
+            <input id="top-q" name="q" type="search" placeholder="Search topics" autoComplete="off" />
+          </form>
         </header>
         <header className="mobile-header">
           <Wordmark />
-          <Icon name="search" />
+          <Link href="/search" className="icon-btn" aria-label="Search"><Icon name="search" /></Link>
         </header>
+        {plan === "free" && <div className="free-banner"><Icon name="lock" size={15} /> <b>Free preview</b> · {FREE_PREVIEW.mcqs} MCQs + {FREE_PREVIEW.notes} notes <Link href="/plans">Upgrade</Link></div>}
         <main className="content">{children}</main>
       </div>
       <Robot plan={plan} />

@@ -4,6 +4,20 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowser } from "@/lib/supabase/browser";
 
+type Setup = { factorId?: string; enroll?: { qr: string; secret: string }; error?: string };
+let setupOnce: Promise<Setup> | null = null; // one enrolment per page load (effects can run twice)
+const setup = () => (setupOnce ??= (async (): Promise<Setup> => {
+  const sb = createBrowser();
+  const { data } = await sb.auth.mfa.listFactors();
+  const verified = data?.totp.find((f) => f.status === "verified");
+  if (verified) return { factorId: verified.id };
+  // drop half-finished enrolments (listFactors().totp only lists verified ones; unverified are in .all)
+  for (const f of (data?.all ?? []).filter((x) => x.factor_type === "totp" && x.status !== "verified")) await sb.auth.mfa.unenroll({ factorId: f.id });
+  const { data: e, error: err } = await sb.auth.mfa.enroll({ factorType: "totp" });
+  if (err || !e) return { error: "Could not start the extra check. Make sure MFA (TOTP) is enabled in Supabase." };
+  return { factorId: e.id, enroll: { qr: e.totp.qr_code, secret: e.totp.secret } };
+})());
+
 export function MfaForm() {
   const router = useRouter();
   const [factorId, setFactorId] = useState<string>();
@@ -13,17 +27,9 @@ export function MfaForm() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const sb = createBrowser();
-      const { data } = await sb.auth.mfa.listFactors();
-      const verified = data?.totp.find((f) => f.status === "verified");
-      if (verified) return setFactorId(verified.id);
-      for (const f of data?.totp ?? []) await sb.auth.mfa.unenroll({ factorId: f.id }); // drop half-finished enrolments
-      const { data: e, error: err } = await sb.auth.mfa.enroll({ factorType: "totp" });
-      if (err || !e) return setError("Could not start the extra check. Make sure MFA (TOTP) is enabled in Supabase.");
-      setFactorId(e.id);
-      setEnroll({ qr: e.totp.qr_code, secret: e.totp.secret });
-    })();
+    let live = true;
+    setup().then((r) => { if (!live) return; setFactorId(r.factorId); setEnroll(r.enroll); if (r.error) setError(r.error); });
+    return () => { live = false; };
   }, []);
 
   async function submit(ev: React.FormEvent) {

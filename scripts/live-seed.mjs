@@ -7,7 +7,7 @@ import { svc, PASS } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const B = env.R2_BUCKET;
-export const SEED = { free: "cme.seed.free@gmail.com", monthly: "cme.seed.monthly@gmail.com", yearly: "cme.seed.yearly@gmail.com", author: "cme.seed.author@gmail.com", reviewer: "cme.seed.reviewer@gmail.com" };
+export const SEED = { free: "cme.seed.free@gmail.com", monthly: "cme.seed.monthly@gmail.com", yearly: "cme.seed.yearly@gmail.com", author: "cme.seed.author@gmail.com", reviewer: "cme.seed.reviewer@gmail.com", admin: "cme.seed.admin@gmail.com" };
 
 async function seedUsers() {
   const out = []; for (let page = 1; ; page++) { const { data } = await svc.auth.admin.listUsers({ page, perPage: 1000 }); out.push(...data.users); if (data.users.length < 1000) break; }
@@ -33,6 +33,7 @@ async function pdf(title, pages) {
 
 async function up() {
   const author = await user(SEED.author, "TEST Seed Author", "author"), reviewer = await user(SEED.reviewer, "TEST Seed Reviewer", "reviewer");
+  await user(SEED.admin, "TEST Seed Superadmin", "superadmin");
   const free = await user(SEED.free, "TEST Free Student"), monthly = await user(SEED.monthly, "TEST Monthly Student"), yearly = await user(SEED.yearly, "TEST Yearly Student");
   const sub = async (id, plan, days) => { if (!(await svc.from("subscriptions").select("id").eq("student_id", id).maybeSingle()).data) await svc.from("subscriptions").insert({ student_id: id, plan, ends_at: new Date(Date.now() + days * 864e5).toISOString(), reason: "TEST seed" }); };
   await sub(monthly, "monthly", 30); await sub(yearly, "yearly", 365);

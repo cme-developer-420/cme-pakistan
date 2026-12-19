@@ -20,7 +20,7 @@ try {
   const author = await mkUser("author", "author"), boss = await mkUser("boss", "superadmin"); users.push(author, boss);
   const A = await new Session(author).signIn({ mfa: true }), B = await new Session(boss).signIn({ mfa: true });
   const home = await B.get("/admin");
-  ok("Admin Home shows R2 connected", /File storage \(R2\):\s*<span class="[^"]*">Connected/.test(home.text.replace(/<!-- -->/g, "")), home.text.match(/File storage \(R2\):[^<]*<span[^>]*>[^<]*/)?.[0]);
+  ok("Admin Home shows R2 connected", /File storage \(R2\):<\/b>\s*<span class="status-ok">Connected/.test(home.text.replace(/<!-- -->/g, "")), home.text.match(/File storage \(R2\):[^<]*<span[^>]*>[^<]*/)?.[0]);
 
   const { data: subj } = await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single();
   topicId = (await svc.from("topics").insert({ subject_id: subj.id, title: "TEST topic R2 (delete me)", position: 99 }).select("id").single()).data.id;

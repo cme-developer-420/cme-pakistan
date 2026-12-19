@@ -19,9 +19,9 @@ export default async function SessionResult({ params }: { params: Promise<{ id: 
   const skipped = rows.length - correct - wrong;
   return (
     <main className="content" style={{ maxWidth: 900, margin: "0 auto" }}>
-      <h1>Results</h1>
+      <h1 className="page-title">Results</h1>
       <div className="result-grid" style={{ margin: "16px 0" }}>
-        <div className="card stat"><b className="status-ok">{correct}</b>Correct</div><div className="card stat"><b className="status-err">{wrong}</b>Wrong</div><div className="card stat"><b>{skipped}</b>Not answered</div>
+        <div className="card stat"><b>{correct + wrong ? Math.round((correct / (correct + wrong)) * 100) : 0}%</b><span>Score on answered</span></div><div className="card stat ok"><b>{correct}</b><span>Correct</span></div><div className="card stat bad"><b>{wrong}</b><span>Wrong</span></div><div className="card stat"><b>{skipped}</b><span>Not answered</span></div>
       </div>
       <p className="inline-form"><Link className="btn-link" href="/qbank">Back to MCQ Bank</Link>
         {wrong > 0 && <Link className="btn-link ghost" href="/qbank/review/retry?mode=tutor">Retry the wrong ones</Link>}</p>
