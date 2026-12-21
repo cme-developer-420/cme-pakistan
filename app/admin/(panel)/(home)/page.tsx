@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { cleanupNow } from "./actions";
+import { cleanupNow } from "../actions";
 import { connectionStatus, connLabel, type Conn } from "@/lib/admin/status";
 
 const cls = (c: Conn) => (c === "connected" ? "status-ok" : c === "error" ? "status-err" : "status-off");

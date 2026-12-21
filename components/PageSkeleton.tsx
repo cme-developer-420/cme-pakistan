@@ -1,4 +1,6 @@
-/** Shown instantly on navigation (loading.tsx) while the server prepares the page. */
+/** Shown instantly on navigation (loading.tsx) while the server prepares the page.
+ *  loading.tsx files sit BELOW the layouts that check access, so a refused page still answers HTTP 404:
+ *  once a skeleton has streamed, the status is fixed at 200. */
 export function PageSkeleton() {
   return (
     <div className="sk-page" role="status" aria-live="polite">
@@ -13,4 +15,8 @@ export function PageSkeleton() {
       <div className="sk sk-block" />
     </div>
   );
+}
+
+export function ExamSkeleton() {
+  return <div className="sk-exam"><PageSkeleton /></div>;
 }
