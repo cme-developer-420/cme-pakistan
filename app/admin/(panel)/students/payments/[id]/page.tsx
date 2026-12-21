@@ -15,9 +15,10 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
   const db = createAdminClient();
   const { data: p } = await db.from("payments").select("id, student_id, plan, amount_pkr, method, transaction_id, status, reject_reason, screenshot_r2_key, screenshot_purged_at, created_at, verified_at").eq("id", id).maybeSingle();
   if (!p) notFound();
-  const [{ data: s }, { data: bank }] = await Promise.all([
+  const [{ data: s }, { data: bank }, { data: promo }] = await Promise.all([
     db.from("profiles").select("display_name, whatsapp, college, university").eq("id", p.student_id).single(),
     db.from("site_settings").select("key, value").in("key", ["bank_details", "easypaisa_details"]),
+    db.from("promo_redemptions").select("code, discount_percent, list_price_pkr").eq("payment_id", p.id).maybeSingle(),
   ]);
   const shot = p.screenshot_r2_key && r2Configured() ? await r2SignedUrl(p.screenshot_r2_key, 300) : null;
   const account = (bank ?? []).find((b) => b.key === `${p.method}_details`)?.value ?? "";
@@ -36,7 +37,7 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
           <dl className="kv">
             <dt>Student</dt><dd><Link href={`/admin/students/${p.student_id}`}><b>{s?.display_name}</b></Link><br /><span className="muted">{s?.whatsapp} · {s?.college}, {s?.university}</span></dd>
             <dt>Plan</dt><dd>{p.plan === "yearly" ? "Yearly" : "Monthly"}</dd>
-            <dt>Amount</dt><dd><b>Rs {p.amount_pkr.toLocaleString("en-US")}</b></dd>
+            <dt>Amount</dt><dd><b>Rs {p.amount_pkr.toLocaleString("en-US")}</b>{promo && <><br /><span className="muted small">Promo code {promo.code}: {promo.discount_percent}% off Rs {promo.list_price_pkr.toLocaleString("en-US")}</span></>}</dd>
             <dt>Method</dt><dd>{p.method === "bank" ? "Bank transfer" : "Easypaisa"}{account && <><br /><span className="muted small" style={{ whiteSpace: "pre-wrap" }}>{account}</span></>}</dd>
             <dt>Transaction ID</dt><dd><code style={{ fontSize: 16 }}>{p.transaction_id}</code></dd>
             <dt>Sent</dt><dd>{new Date(p.created_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}</dd>

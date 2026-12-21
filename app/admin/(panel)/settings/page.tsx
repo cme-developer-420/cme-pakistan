@@ -27,7 +27,7 @@ export default async function SettingsPage() {
       <div className="stack">
         <form action={saveSettings} className="card form">
           <h2 style={{ fontSize: 20 }}>Contact and payment details</h2>
-          <p className="muted">Leave empty if not decided yet. Students see “coming soon” instead.</p>
+          <p className="muted">Shown to students on Plans → Pay and on “Talk to a real person” as soon as you save. Leave empty if not decided yet — students then see “coming soon”.</p>
           <label>“Talk to a real person” number<input name="contact_number" defaultValue={s.contact_number} /></label>
           <label>Bank account details<textarea name="bank_details" defaultValue={s.bank_details} /></label>
           <label>Easypaisa details<textarea name="easypaisa_details" defaultValue={s.easypaisa_details} /></label>

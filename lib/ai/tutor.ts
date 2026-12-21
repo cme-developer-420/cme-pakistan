@@ -12,6 +12,18 @@ export type AskResult =
   | { ok: true; answer: string; refused: boolean; sources: Source[]; usage: Usage; conversationId: string | null }
   | { ok: false; code: "locked" | "limit" | "unavailable" | "invalid" | "busy"; error: string; usage?: Usage };
 
+/** What the browser gets: plain words, never the limit numbers (those stay on the server). */
+export type Level = "plenty" | "low" | "done";
+export type UsageView = { plan: Viewer["plan"]; today: Level; month: Level };
+export type AskReply =
+  | (Omit<Extract<AskResult, { ok: true }>, "usage"> & { usage: UsageView })
+  | (Omit<Extract<AskResult, { ok: false }>, "usage"> & { usage?: UsageView });
+const level = (used: number, limit: number, lowShare: number): Level => (used >= limit ? "done" : (limit - used) / limit <= lowShare ? "low" : "plenty");
+export function usageView(u: Usage): UsageView {
+  return { plan: u.plan, today: u.dayLimit ? level(u.dayUsed, u.dayLimit, 0.3) : "done", month: u.monthLimit ? level(u.monthUsed, u.monthLimit, 0.15) : "done" };
+}
+export const toReply = (r: AskResult): AskReply => (r.usage ? { ...r, usage: usageView(r.usage) } : { ...r, usage: undefined }) as AskReply;
+
 type Feature = "chat" | "highlight" | "explain";
 type Ctx = { n: number; text: string; source: Source; key: string; id: string };
 
@@ -34,7 +46,7 @@ async function gate(v: Viewer, feature: Feature): Promise<{ ok: true } | Extract
   const { data, error } = await createAdminClient().rpc("ai_take", { p_student: v.id, p_feature: feature, p_monthly: PLAN_CONFIG[v.plan].aiMonthly });
   const row = (data as { allowed: boolean }[] | null)?.[0];
   if (error || !row) return { ok: false, code: "busy", error: "Could not check your AI limit. Please try again." };
-  if (!row.allowed) return { ok: false, code: "limit", error: `You have used all ${PLAN_CONFIG[v.plan].aiMonthly} AI questions for this month. They reset on ${monthName(nextMonthStart())} (Pakistan time).`, usage: await getUsage(v) };
+  if (!row.allowed) return { ok: false, code: "limit", error: `That's it for this month's AI Tutor — it will reset on ${monthName(nextMonthStart())} (Pakistan time).${v.plan === "monthly" ? " Yearly gives you more." : ""}`, usage: await getUsage(v) };
   return { ok: true };
 }
 const refund = (v: Viewer, feature: Feature) => createAdminClient().rpc("ai_refund", { p_student: v.id, p_feature: feature });

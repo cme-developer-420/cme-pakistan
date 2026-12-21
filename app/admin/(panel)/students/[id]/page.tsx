@@ -15,13 +15,19 @@ export default async function StudentDetail({ params, searchParams }: { params: 
   const { data: p } = await db.from("profiles").select("*").eq("id", id).maybeSingle();
   if (!p || p.role !== "student") notFound();
   const today = pkt(), month = today.slice(0, 7);
-  const [{ data: subs }, { data: devices }, { data: usage }, { data: notes }, { data: pays }] = await Promise.all([
+  const [{ data: subs }, { data: devices }, { data: usage }, { data: notes }, { data: pays }, { data: promos }] = await Promise.all([
     db.from("subscriptions").select("plan, starts_at, ends_at, reason").eq("student_id", id).order("ends_at", { ascending: false }).limit(5),
     db.from("devices").select("device_class, last_seen_at").eq("student_id", id).is("revoked_at", null),
     db.from("ai_usage").select("day, count").eq("student_id", id).gte("day", `${month}-01`),
     db.from("support_notes").select("note, created_at").eq("student_id", id).order("created_at", { ascending: false }).limit(20),
-    db.from("payments").select("id, plan, amount_pkr, status, created_at").eq("student_id", id).order("created_at", { ascending: false }).limit(10),
+    db.from("payments").select("id, plan, amount_pkr, method, status, created_at").eq("student_id", id).order("created_at", { ascending: false }).limit(10),
+    db.from("promo_redemptions").select("code, discount_percent, plan, amount_pkr, payment_id, status, created_at").eq("student_id", id).order("created_at", { ascending: false }).limit(20),
   ]);
+  const promoOf = new Map((promos ?? []).filter((r) => r.payment_id).map((r) => [r.payment_id, r]));
+  const history = [
+    ...(pays ?? []).map((x) => ({ at: x.created_at, text: `${x.plan} Rs ${x.amount_pkr} — ${x.method === "bank" ? "bank" : "Easypaisa"} — ${x.status}`, promo: promoOf.get(x.id) })),
+    ...(promos ?? []).filter((r) => !r.payment_id).map((r) => ({ at: r.created_at, text: `${r.plan} Rs 0 — no payment — ${r.status === "applied" ? "plan given" : r.status}`, promo: r })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   const aiToday = (usage ?? []).filter((u) => u.day === today).reduce((a, u) => a + u.count, 0);
   const aiMonth = (usage ?? []).reduce((a, u) => a + u.count, 0);
   const field = { minHeight: 44, padding: "0 10px", border: "1px solid var(--border)", borderRadius: 10 } as const;
@@ -53,8 +59,8 @@ export default async function StudentDetail({ params, searchParams }: { params: 
           <button className="btn-primary">Grant / extend plan</button>
         </form>
       </section>
-      <section className="card"><h3 style={{ fontSize: 18 }}>Payments</h3>
-        <ul className="list">{pays?.map((x) => <li key={x.id}>{new Date(x.created_at).toLocaleDateString("en-GB")} — {x.plan} Rs {x.amount_pkr} — {x.status}</li>)}{!pays?.length && <li className="muted">None</li>}</ul></section>
+      <section className="card"><h3 style={{ fontSize: 18 }}>Payment history</h3>
+        <ul className="list">{history.map((x, i) => <li key={i}>{new Date(x.at).toLocaleDateString("en-GB")} — {x.text}{x.promo ? ` — promo ${x.promo.code} (${x.promo.discount_percent}% off)` : ""}</li>)}{!history.length && <li className="muted">None</li>}</ul></section>
       <section className="card"><h3 style={{ fontSize: 18 }}>Support notes</h3>
         <ul className="list">{notes?.map((n, i) => <li key={i}>{new Date(n.created_at).toLocaleDateString("en-GB")} — {n.note}</li>)}</ul>
         <form action={addSupportNote} className="form"><input type="hidden" name="id" value={id} /><label>Add a note<textarea name="note" /></label><button className="btn-ghost">Save note</button></form></section>

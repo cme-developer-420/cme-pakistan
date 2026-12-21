@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
+import { isMissingFn, normalizePromo } from "@/lib/plans";
 
 const OPS = ["operations", "superadmin"] as const;
 
@@ -92,4 +93,41 @@ export async function rejectPayment(fd: FormData) {
   if (error || data !== "ok") redirect(`/admin/students/payments/${id}?error=${encodeURIComponent(DECISION[data as string] ?? "Could not reject. Nothing was changed.")}`);
   revalidatePath("/admin/students"); revalidatePath("/admin");
   redirect("/admin/students?tab=payments&done=rejected");
+}
+
+const promoBack = (q: string): never => redirect(`/admin/students?tab=promo&${q}`);
+
+/** New promo code. Discount 0–100%, plan(s), total uses, last valid day (Pakistan time). */
+export async function createPromo(fd: FormData) {
+  const me = await requireAdmin([...OPS]);
+  const code = normalizePromo(fd.get("code"));
+  const discount = Number(fd.get("discount")), maxUses = Number(fd.get("max_uses"));
+  const appliesTo = String(fd.get("applies_to"));
+  const until = String(fd.get("expires") ?? "");
+  const err = (m: string) => promoBack(`error=${encodeURIComponent(m)}`);
+  if (!code) err("Code: 3–32 letters, numbers, - or _ (no spaces).");
+  if (!Number.isInteger(discount) || discount < 0 || discount > 100) err("Discount must be a whole number from 0 to 100.");
+  if (!["monthly", "yearly", "both"].includes(appliesTo)) err("Choose which plan the code is for.");
+  if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100000) err("Maximum uses must be a whole number from 1 to 100,000.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) err("Choose the last day the code works.");
+  const expiresAt = new Date(`${until}T23:59:59+05:00`); // end of that day, Pakistan time
+  if (!(expiresAt.getTime() > Date.now())) err("The last day must be today or later.");
+  const { data, error } = await createAdminClient().from("promo_codes")
+    .insert({ code, discount_percent: discount, applies_to: appliesTo, max_uses: maxUses, expires_at: expiresAt.toISOString(), created_by: me.id }).select("id").single();
+  if (error || !data) err(error?.code === "23505" ? `The code ${code} already exists.` : isMissingFn(error) ? "Promo codes need database update 0019 first." : "Could not save the code. Nothing was changed.");
+  await audit(me.id, "promo.created", "promo_codes", data!.id, { code, discount_percent: discount, applies_to: appliesTo, max_uses: maxUses, expires_at: expiresAt.toISOString() });
+  revalidatePath("/admin/students");
+  promoBack(`done=${encodeURIComponent(`Promo code ${code} created.`)}`);
+}
+
+/** Disable (stops new redemptions at once) or enable again. Past redemptions are kept. */
+export async function setPromoDisabled(fd: FormData) {
+  const me = await requireAdmin([...OPS]);
+  const id = String(fd.get("id")), disable = fd.get("disable") === "1";
+  if (!/^[0-9a-f-]{36}$/.test(id)) return;
+  const { data } = await createAdminClient().from("promo_codes").update({ disabled_at: disable ? new Date().toISOString() : null }).eq("id", id).select("code").maybeSingle();
+  if (!data) promoBack(`error=${encodeURIComponent("That code no longer exists.")}`);
+  await audit(me.id, disable ? "promo.disabled" : "promo.enabled", "promo_codes", id, { code: data!.code });
+  revalidatePath("/admin/students");
+  promoBack(`done=${encodeURIComponent(`Promo code ${data!.code} ${disable ? "disabled" : "enabled"}.`)}`);
 }

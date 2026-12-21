@@ -53,6 +53,7 @@ export const RATE_LIMITS = {
   ai: { max: 8, windowSeconds: 60 },        // per student (burst guard; plan limits apply separately)
   session: { max: 60, windowSeconds: 3600 },// per student, new practice sessions
   payment: { max: 5, windowSeconds: 3600 }, // per student, payment submissions
+  promo: { max: 30, windowSeconds: 3600 },  // per student, promo code checks (stops code guessing)
 } as const;
 
 /**

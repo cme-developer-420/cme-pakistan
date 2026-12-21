@@ -3,8 +3,9 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
+import { openTutor } from "./TutorPanel";
 
-type Item = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"] };
+type Item = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"]; tutor?: true };
 
 export const mainNav: Item[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
@@ -13,7 +14,7 @@ export const mainNav: Item[] = [
   { href: "/quiz-builder", label: "Quiz Builder", icon: "sliders" },
   { href: "/notes", label: "Notes", icon: "book" },
   { href: "/analytics", label: "Analytics", icon: "chart" },
-  { href: "/tutor", label: "AI Tutor", icon: "bot" },
+  { href: "/plans", label: "AI Tutor", icon: "bot", tutor: true }, // opens the AI Tutor panel; Free goes to Plans
   { href: "/plans", label: "Plans", icon: "crown" },
 ];
 
@@ -38,11 +39,21 @@ export function LinkPending() {
   return <span className="link-pending" data-pending={pending || undefined} aria-hidden="true" />;
 }
 
-export function NavLinks({ items, size }: { items: Item[]; size?: number }) {
+export function NavLinks({ items, size, aiLocked = true }: { items: Item[]; size?: number; aiLocked?: boolean }) {
   const path = usePathname();
   return (
     <>
       {items.map((i) => {
+        if (i.tutor && !aiLocked) return (
+          <button key={i.label} type="button" className="nav-link" onClick={() => openTutor()}>
+            <Icon name={i.icon} size={size} /><span>{i.label}</span>
+          </button>
+        );
+        if (i.tutor) return (
+          <Link key={i.label} href="/plans" className="nav-link" title="AI Tutor is part of the paid plans">
+            <Icon name={i.icon} size={size} /><span>{i.label}</span><Icon name="lock" size={14} /><LinkPending />
+          </Link>
+        );
         const active = i.href === "/" ? path === "/" : path.startsWith(i.href);
         return (
           <Link

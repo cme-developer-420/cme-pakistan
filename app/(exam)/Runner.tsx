@@ -5,9 +5,7 @@ import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
 import { Icon } from "@/components/Icon";
-import { explainAction } from "@/lib/ai/actions";
-import { Answer } from "@/components/TutorChat";
-import type { Source } from "@/lib/ai/tutor";
+import { TutorPanel, openTutor } from "@/components/TutorPanel";
 
 type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
@@ -33,7 +31,7 @@ export function Runner(p: RunnerProps) {
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [reporting, setReporting] = useState(false);
-  const [explained, setExplained] = useState<Record<string, { a?: string; refused?: boolean; sources?: Source[]; error?: string; loading?: boolean }>>({});
+  const [explained, setExplained] = useState<Set<string>>(new Set()); // asked once: the answer is in the AI Tutor panel
   const [pending, start] = useTransition();
   const t0 = useRef(0), qStart = useRef(0);
   const [now, setNow] = useState(0);
@@ -164,12 +162,12 @@ export function Runner(p: RunnerProps) {
         {isTutor && rev && rev.chosen !== rev.key.correctId && (
           p.aiLocked
             ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} /> Explain with AI — paid plans</a>
-            : explained[q.id] && !explained[q.id].loading
-              ? <div className="explain-ai"><Answer m={{ q: "", ...explained[q.id] }} /></div>
-              : <button className="btn-ghost explain-btn" disabled={!!explained[q.id]?.loading} onClick={() => {
-                  const id = q.id; setExplained((x) => ({ ...x, [id]: { loading: true } }));
-                  explainAction(p.sessionId, id).then((r) => setExplained((x) => ({ ...x, [id]: r.ok ? { a: r.answer, refused: r.refused, sources: r.sources } : { error: r.error } })));
-                }}><Icon name="bot" size={16} /> {explained[q.id]?.loading ? "Explaining…" : "Explain my mistake with AI"}<span className="muted small"> · uses 1 AI question</span></button>
+            : explained.has(q.id)
+              ? <button className="btn-ghost explain-btn" onClick={() => openTutor()}><Icon name="bot" size={16} /> Show the explanation in AI Tutor</button>
+              : <button className="btn-ghost explain-btn" onClick={() => {
+                  setExplained((x) => new Set(x).add(q.id));
+                  openTutor({ explain: { sessionId: p.sessionId, mcqId: q.id, publicId: q.publicId } });
+                }}><Icon name="bot" size={16} /> Explain my mistake with AI<span className="muted small"> · uses 1 AI question</span></button>
         )}
         {msg && <p className="error" role="alert">{msg}</p>}
         <div className="q-actions">
@@ -200,6 +198,7 @@ export function Runner(p: RunnerProps) {
               <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" />
             </div>)}
         </aside>)}
+      {isTutor && !p.aiLocked && <TutorPanel showButton={false} />}
     </div>
   );
 }

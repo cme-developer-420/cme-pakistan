@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { FREE_PREVIEW, PLAN_CONFIG } from "@/lib/plans";
+import { AI_PITCH, FREE_PREVIEW } from "@/lib/plans";
 import { Icon } from "./Icon";
 import { BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
 import { Robot } from "./Robot";
@@ -14,14 +14,14 @@ export function StudentShell({ children, name, year, planLabel, plan, endsAt }: 
       <aside className="sidebar" aria-label="Sidebar">
         <Wordmark priority />
         <nav aria-label="Main">
-          <NavLinks items={mainNav} />
+          <NavLinks items={mainNav} aiLocked={plan === "free"} />
           <div className="nav-group">MY LIBRARY</div>
           <NavLinks items={libraryNav} />
         </nav>
         <div className="nav-spacer" />
         <div className="plan-chip">
           <b><Icon name="crown" size={16} /> {planLabel} plan</b>
-          {plan === "free" ? <>Free preview only. <Link href="/plans">See plans</Link></> : `AI doctor: ${PLAN_CONFIG[plan].aiDaily} questions a day.`}
+          {plan === "free" ? <>Free preview only. <Link href="/plans">See plans</Link></> : `${AI_PITCH[plan]}.`}
         </div>
         <div className="side-user">
           <span className="avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || "?"}</span>

@@ -19,7 +19,7 @@ await db.exec(`
   create function public.vector_dims(v public.vector) returns int language sql immutable as 'select array_length(v, 1)';
   create function public.vec_cos_stub(a public.vector, b public.vector) returns float8 language sql immutable as 'select 0::float8';
   create operator public.<=> (leftarg = public.vector, rightarg = public.vector, function = public.vec_cos_stub);
-  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role anon nologin; create role authenticated nologin;
@@ -299,6 +299,61 @@ got = await ret("array_fill(0.2::real, array[3])::vector", topic);
 ok("ai_retrieve (0018): a query vector of another size is ignored, keyword search still answers", got.length === 1, JSON.stringify(got));
 got = await ret("null", topic);
 ok("ai_retrieve (0018): no embeddings configured → keyword only", got.length === 1, JSON.stringify(got));
+
+// ---- promo codes + admin student list (0019) ----
+const P = { a: "a0000000-0000-0000-0000-0000000000a1", b: "a0000000-0000-0000-0000-0000000000a2", c: "a0000000-0000-0000-0000-0000000000a3" };
+for (const [k, id] of Object.entries(P)) await su(`insert into auth.users values ($1, $2, $3)`, [id, JSON.stringify({ name: `TEST promo ${k}`, whatsapp: "03001234567", college: "Test College", university: "Test Univ", year: "1st" }), `promo.${k}@test.local`]);
+for (const fn of ["promo_quote(uuid,text,text,int)", "promo_redeem_free(uuid,text,text,int)", "promo_submit_payment(uuid,text,text,int,text,text,text)", "admin_students(text,text,int,int)"]) {
+  r = await as(P.a, "authenticated", `select has_function_privilege('authenticated', 'public.${fn}', 'execute') x`);
+  ok(`students cannot execute ${fn.split("(")[0]}`, r.rows?.[0]?.x === false, JSON.stringify(r.rows ?? r.error));
+}
+await su(`insert into promo_codes (code, discount_percent, applies_to, max_uses, expires_at) values
+  ('TESTFREE', 100, 'yearly', 1, now() + interval '7 days'), ('TESTHALF', 40, 'both', 5, now() + interval '7 days'),
+  ('TESTOLD', 50, 'both', 5, now() - interval '1 minute'), ('TESTOFF', 50, 'both', 5, now() + interval '7 days')`);
+await su(`update promo_codes set disabled_at = now() where code = 'TESTOFF'`);
+r = await as(P.a, "authenticated", `select count(*)::int n from promo_codes`);
+ok("students cannot read promo codes", !!r.error || r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
+const free1 = (await su(`select * from promo_redeem_free($1, ' testfree ', 'yearly', 1500)`, [P.a]))[0];
+ok("100% single-use code (any case/spaces) gives Yearly at once", free1.result === "ok" && (await su(`select current_plan($1) p`, [P.a]))[0].p === "yearly"
+  && (await su(`select (ends_at - starts_at) > interval '364 days' x from subscriptions where id=$1`, [free1.subscription_id]))[0].x, JSON.stringify(free1));
+ok("same student cannot redeem the same code twice", (await su(`select result from promo_redeem_free($1, 'TESTFREE', 'yearly', 1500)`, [P.a]))[0].result === "already_used");
+ok("100% single-use code fails for a second student (used up)", (await su(`select result from promo_redeem_free($1, 'TESTFREE', 'yearly', 1500)`, [P.b]))[0].result === "used_up"
+  && (await su(`select current_plan($1) p`, [P.b]))[0].p === "free");
+r = await suTry(`update promo_codes set used_count = max_uses + 1 where code = 'TESTFREE'`);
+ok("database refuses used_count above max_uses (limit holds even under a race)", !!r.error, r.error);
+const red = (await su(`select code, discount_percent, plan, amount_pkr, status, subscription_id is not null s from promo_redemptions where student_id=$1`, [P.a]))[0];
+ok("redemption recorded: student, code, discount, plan, amount 0, applied", red.code === "TESTFREE" && red.discount_percent === 100 && red.plan === "yearly" && red.amount_pkr === 0 && red.status === "applied" && red.s, JSON.stringify(red));
+ok("plan-restricted code fails on the other plan", (await su(`select result from promo_quote($1, 'TESTFREE', 'monthly', 500)`, [P.c]))[0].result === "wrong_plan");
+ok("expired code fails", (await su(`select result from promo_quote($1, 'TESTOLD', 'monthly', 500)`, [P.c]))[0].result === "expired"
+  && (await su(`select result from promo_submit_payment($1, 'TESTOLD', 'monthly', 500, 'bank', 'TXN-PROMO-0', null)`, [P.c]))[0].result === "expired");
+ok("disabled code fails", (await su(`select result from promo_quote($1, 'TESTOFF', 'yearly', 1500)`, [P.c]))[0].result === "disabled");
+ok("unknown code fails", (await su(`select result from promo_quote($1, 'NOPE123', 'yearly', 1500)`, [P.c]))[0].result === "not_found");
+ok("partial code is not accepted as a free activation", (await su(`select result from promo_redeem_free($1, 'TESTHALF', 'yearly', 1500)`, [P.c]))[0].result === "not_free");
+const q40 = (await su(`select * from promo_quote($1, 'TESTHALF', 'yearly', 1500)`, [P.c]))[0];
+ok("40% quote: Rs 1500 → Rs 900", q40.result === "ok" && q40.amount_pkr === 900, JSON.stringify(q40));
+const sp1 = (await su(`select * from promo_submit_payment($1, 'TESTHALF', 'yearly', 1500, 'easypaisa', 'TXN-PROMO-1', 'payments/p.webp')`, [P.c]))[0];
+ok("partial code: payment saved with the reduced amount, plan NOT active yet", sp1.result === "ok" && (await su(`select amount_pkr from payments where id=$1`, [sp1.payment_id]))[0].amount_pkr === 900
+  && (await su(`select current_plan($1) p`, [P.c]))[0].p === "free", JSON.stringify(sp1));
+ok("duplicate transaction ID with a code rolls back (no use taken)", (await su(`select result from promo_submit_payment($1, 'TESTHALF', 'yearly', 1500, 'bank', 'txn-promo-1', null)`, [P.b]))[0].result === "duplicate_txn"
+  && (await su(`select used_count from promo_codes where code='TESTHALF'`))[0].used_count === 1);
+await su(`select reject_payment($1,$2,'Amount not received',30)`, [sp1.payment_id, U.reviewer]);
+ok("rejected payment releases the use (count back, redemption released)", (await su(`select used_count from promo_codes where code='TESTHALF'`))[0].used_count === 0
+  && (await su(`select status from promo_redemptions where payment_id=$1`, [sp1.payment_id]))[0].status === "released");
+const sp2 = (await su(`select * from promo_submit_payment($1, 'TESTHALF', 'yearly', 1500, 'easypaisa', 'TXN-PROMO-2', null)`, [P.c]))[0];
+await su(`select verify_payment($1,$2,30)`, [sp2.payment_id, U.reviewer]);
+ok("after a release the student can use it again; verify → applied + linked subscription, plan active", sp2.result === "ok"
+  && (await su(`select status = 'applied' and subscription_id is not null x from promo_redemptions where payment_id=$1`, [sp2.payment_id]))[0].x
+  && (await su(`select current_plan($1) p`, [P.c]))[0].p === "yearly");
+r = await as(P.c, "authenticated", `select code, amount_pkr from promo_redemptions`);
+ok("students read only their own redemptions (payment history)", r.rows?.length === 2 && r.rows.every((x) => x.code === "TESTHALF"), JSON.stringify(r.rows ?? r.error));
+r = await as(P.b, "authenticated", `select count(*)::int n from promo_redemptions`);
+ok("another student sees none of them", r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
+const yearly = await su(`select display_name, email, plan, plan_starts_at, plan_ends_at, total from admin_students('yearly', null, 100, 0)`);
+ok("admin_students('yearly') lists only Yearly students with email + start/end", yearly.length >= 2 && yearly.every((x) => x.plan === "yearly" && x.plan_starts_at && x.plan_ends_at > x.plan_starts_at)
+  && ["promo.a@test.local", "promo.c@test.local"].every((e) => yearly.some((x) => x.email === e)) && !yearly.some((x) => x.email === "promo.b@test.local") && Number(yearly[0].total) === yearly.length, JSON.stringify(yearly.map((x) => x.email)));
+const freeL = await su(`select plan, plan_ends_at from admin_students('free', null, 100, 0)`);
+ok("admin_students('free') lists Free students with no plan dates", freeL.length >= 1 && freeL.every((x) => x.plan === "free" && !x.plan_ends_at), JSON.stringify(freeL));
+ok("admin_students search matches email", (await su(`select email from admin_students(null, 'promo.b@', 10, 0)`)).map((x) => x.email).join() === "promo.b@test.local");
 
 // ---- rate limits (0017) ----
 const hits = [];

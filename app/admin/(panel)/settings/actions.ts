@@ -11,10 +11,11 @@ export async function saveSettings(fd: FormData) {
   const me = await requireAdmin(["operations", "superadmin"]);
   const db = createAdminClient();
   for (const k of KEYS) {
-    const v = String(fd.get(k) ?? "").trim().slice(0, 1000);
-    await db.from("site_settings").update({ value: v, updated_by: me.id, updated_at: new Date().toISOString() }).eq("key", k);
+    const v = String(fd.get(k) ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 1000);
+    await db.from("site_settings").upsert({ key: k, value: v, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "key" });
   }
-  revalidatePath("/admin/settings");
+  // student screens that show these details read them on every request; refresh any cached copies too
+  for (const path of ["/admin/settings", "/contact", "/plans", "/plans/pay"]) revalidatePath(path);
 }
 
 export async function setRole(fd: FormData) {

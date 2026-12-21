@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Icon } from "./Icon";
+import { openTutor } from "./TutorPanel";
 
 type Props = {
   url: string;           // short-lived signed URL issued by the server after the plan check
   pageFrom?: number;     // first real page number (textbook ranges keep the book's numbering)
-  aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use
+  aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use; paid: opens the AI Tutor panel
   source: string;        // "note:<id>" | "chapter:<id>:<topic>" — sent with Highlight Ask AI
   compact?: boolean;     // notes panel inside Tutor mode
 };
@@ -64,7 +65,7 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
       {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} />)}
       {ask && (aiLocked
         ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans" target={compact ? "_blank" : undefined}><Icon name="lock" size={15} /> Ask AI — paid plans</a>
-        : <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href={`/tutor?ask=${encodeURIComponent(ask.text)}&from=${encodeURIComponent(source)}`} target={compact ? "_blank" : undefined}><Icon name="bot" size={15} /> Ask AI about this</a>)}
+        : <button type="button" className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} onMouseDown={(e) => e.preventDefault()} onClick={() => { openTutor({ highlight: { text: ask.text, from: source } }); setAsk(null); }}><Icon name="bot" size={15} /> Ask AI about this</button>)}
     </div>
   );
 }

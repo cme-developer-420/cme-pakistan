@@ -8,3 +8,35 @@ export const PLAN_CONFIG = {
 } as const satisfies Record<Plan, { label: string; pricePkr: number; aiDaily: number; aiMonthly: number }>;
 
 export const FREE_PREVIEW = { mcqs: 10, notes: 2 } as const;
+
+/** Student-facing AI wording: sell the benefit, never show the limit numbers (they stay enforced above). */
+export const AI_PITCH = {
+  monthly: "AI Tutor for daily study",
+  yearly: "AI Tutor with higher limits, best for exam season",
+} as const;
+
+/** Promo code as typed → stored form (upper-case), or "" when it cannot be a code. */
+export const normalizePromo = (raw: unknown) => {
+  const c = String(raw ?? "").trim().toUpperCase();
+  return /^[A-Z0-9_-]{3,32}$/.test(c) ? c : "";
+};
+
+/** Database result (0019 promo functions) → message the student sees. */
+export function promoMessage(result: string, planLabel: string): string {
+  const M: Record<string, string> = {
+    not_found: "That promo code was not found. Check the spelling and try again.",
+    disabled: "This promo code is no longer active.",
+    expired: "This promo code has expired.",
+    wrong_plan: `This promo code does not apply to the ${planLabel} plan.`,
+    used_up: "This promo code has already been used the maximum number of times.",
+    already_used: "You have already used this promo code.",
+    not_free: "This promo code changed. Please check the new price below.",
+    is_free: "This promo code now gives the plan free. Activate it below.",
+    duplicate_txn: "This transaction ID has already been submitted. If this is a mistake, please talk to a real person.",
+    missing: "Promo codes are not available yet. You can still pay the full price.",
+  };
+  return M[result] ?? "This promo code could not be applied. Please try again.";
+}
+
+/** The database update (migration) that adds a function/table has not been run yet. */
+export const isMissingFn = (e: { code?: string } | null) => !!e && ["PGRST202", "PGRST205", "42883", "42P01"].includes(e.code ?? "");
