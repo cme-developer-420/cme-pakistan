@@ -9,9 +9,7 @@ git, docs or chat.
 1. Run every file in `supabase/migrations/` in order (0001 → 0019) in the
    Supabase SQL editor. 0018 (embedding size 1536 + vector index) must run
    BEFORE the EMBEDDINGS_* settings are filled. Live status 19 Dec 2026:
-   0001–0018 applied. 0019 (promo codes + admin student list / CSV) written 21 Dec 2026 —
-   NOT yet confirmed as run; until it runs, Admin → Students shows "needs database update 0019"
-   and promo codes say "not available yet".
+   0001–0019 applied (0019 promo codes + admin student list / CSV, confirmed run by Faizan 22 Dec 2026).
 2. Auth → Providers → Email: **Confirm email OFF** (direct signup; email
    service deferred).
 3. Auth → Rate Limits: sign-in/sign-up calls reach Supabase from Vercel's

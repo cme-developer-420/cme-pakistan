@@ -100,13 +100,14 @@ try {
     const s2 = await mkUser("promo-s2"); users.push(s2); const S2 = await new Session(s2).signIn();
     r = await S1.get(`/plans/pay?plan=yearly&code=${C.free.toLowerCase()}`);
     ok("100% code on the buy page: 'no payment needed' + Activate button, no screenshot form", visible(r).includes("no payment needed") && visible(r).includes("Activate Yearly") && !T(r).includes("Send for verification"));
-    r = await S1.submit(`/plans/pay?plan=yearly&code=${C.free}`, "Activate Yearly", {});
+    r = await S1.submit(`/plans/pay?plan=yearly&code=${C.free}`, 'aria-label="Activate with promo code"', {});
     ok("student 1: Yearly given at once", r.loc?.includes("/plans?activated=yearly") && (await planOf(s1)) === "yearly", r.loc);
     const { data: sub1 } = await svc.from("subscriptions").select("plan, starts_at, ends_at, payment_id").eq("student_id", s1.id);
     ok("one Yearly subscription for one year, no payment row", sub1?.length === 1 && sub1[0].plan === "yearly" && Math.round((new Date(sub1[0].ends_at) - new Date(sub1[0].starts_at)) / 864e5) >= 365 && !sub1[0].payment_id
       && ((await svc.from("payments").select("id").eq("student_id", s1.id)).data ?? []).length === 0);
-    r = await S1.submit(`/plans/pay?plan=yearly&code=${C.free}`, "Activate Yearly", {});
-    ok("student 1 again: refused (already used), no second plan", decodeURIComponent(r.loc ?? "").includes("already used this promo code") && ((await svc.from("subscriptions").select("id").eq("student_id", s1.id)).data ?? []).length === 1);
+    r = await S1.get(`/plans/pay?plan=yearly&code=${C.free}`);
+    ok("student 1 again: 'You have already used this promo code', no Activate button, no second plan", visible(r).includes("You have already used this promo code") && !T(r).includes('aria-label="Activate with promo code"')
+      && ((await svc.from("subscriptions").select("id").eq("student_id", s1.id)).data ?? []).length === 1);
     r = await S2.get(`/plans/pay?plan=yearly&code=${C.free}`);
     ok("student 2: buy page says the code is fully used", visible(r).includes("already been used the maximum number of times") && !visible(r).includes("Activate Yearly"));
     ok("student 2 stays Free", (await planOf(s2)) === "free");
@@ -119,7 +120,7 @@ try {
     const s4u = await mkUser("promo-s4"); users.push(s4u); const S4 = await new Session(s4u).signIn();
     const pre3 = await S3.get(`/plans/pay?plan=monthly&code=${C.race}`), pre4 = await S4.get(`/plans/pay?plan=monthly&code=${C.race}`);
     ok("race: both students see the Activate button first", visible(pre3).includes("Activate Monthly") && visible(pre4).includes("Activate Monthly"));
-    const race = await Promise.all([S3.submit(`/plans/pay?plan=monthly&code=${C.race}`, "Activate Monthly", {}), S4.submit(`/plans/pay?plan=monthly&code=${C.race}`, "Activate Monthly", {})]);
+    const race = await Promise.all([S3.submit(`/plans/pay?plan=monthly&code=${C.race}`, 'aria-label="Activate with promo code"', {}), S4.submit(`/plans/pay?plan=monthly&code=${C.race}`, 'aria-label="Activate with promo code"', {})]);
     const wins = race.filter((x) => x.loc?.includes("activated=monthly")).length;
     const plans = [await planOf(s3u), await planOf(s4u)];
     ok("race: exactly one of two simultaneous redemptions wins, the other gets 'fully used'", wins === 1 && plans.filter((p) => p === "monthly").length === 1
@@ -165,7 +166,7 @@ try {
     await svc.from("promo_codes").update({ disabled_at: new Date().toISOString() }).eq("code", C.half);
     const s7 = await mkUser("promo-s7"); users.push(s7); const S7 = await new Session(s7).signIn();
     const form7 = await S7.get(`/plans/pay?plan=monthly&code=${C.half}`);
-    ok("code disabled after the page was open: the form is gone, error shown", visible(form7).includes("no longer active") && !T(form7).includes(`name="code" value="${C.half}"`));
+    ok("code disabled after it was shared: error shown, back to the full price (Send Rs 500), no code sent with the payment", visible(form7).includes("no longer active") && visible(form7).includes("Send Rs 500") && !T(form7).includes(`type="hidden" name="code"`));
     const { data: pay6 } = await svc.from("payments").select("id, amount_pkr, screenshot_r2_key").eq("transaction_id", `TEST-${tag}-2`).single();
     ok("Monthly with 40%: Rs 500 → Rs 300", pay6?.amount_pkr === 300);
     if (pay6?.screenshot_r2_key) await s3.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: pay6.screenshot_r2_key })).catch(() => null);
