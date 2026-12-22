@@ -93,3 +93,8 @@ AI — GPT Luna via OpenAI direct (decided by Faizan, 19 Dec 2026):
 - [ ] Deferred items decided before public announcement: email service
       (verification + expiry reminders), backup location + restore test,
       error service (Sentry), domain attach.
+
+## Password reset ("Forgot password?")
+- Supabase → Authentication → URL Configuration → **Redirect URLs** must contain `https://<live domain>/auth/confirm` (and `http://localhost:3000/auth/confirm` for local work). Without it the emailed link opens the site root; the site still finishes the reset from there when the link carries a code.
+- The email is sent by Supabase with whatever sender is set under Authentication → Emails → SMTP. Supabase's own sender only reaches team addresses and is limited to 2 emails an hour, so students need a custom SMTP sender there.
+- After setup, request one reset for a real inbox and open the link: this is the one step no script can prove.

@@ -55,8 +55,9 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
 
   if (error) return (
     <div className="card empty">
-      <p>{error === "expired" ? "This reading link has expired for your safety." : "This file could not be opened."}</p>
-      <button className="btn-primary" onClick={() => router.refresh()}>Reload</button>
+      <h2>{error === "expired" ? "This page was open for a long time" : "This file could not be opened"}</h2>
+      <p>{error === "expired" ? "Load it again to keep reading." : "Check your connection, then load it again."}</p>
+      <button className="btn-primary" onClick={() => router.refresh()}>Load again</button>
     </div>);
 
   return (
@@ -64,7 +65,7 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
       {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
       {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} />)}
       {ask && (aiLocked
-        ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans" target={compact ? "_blank" : undefined}><Icon name="lock" size={15} /> Ask AI — paid plans</a>
+        ? <a className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} href="/plans" target={compact ? "_blank" : undefined}><Icon name="lock" size={15} /> Ask AI is on paid plans</a>
         : <button type="button" className="ask-ai" style={{ left: ask.x, top: Math.max(ask.y, 0) }} onMouseDown={(e) => e.preventDefault()} onClick={() => { openTutor({ highlight: { text: ask.text, from: source } }); setAsk(null); }}><Icon name="bot" size={15} /> Ask AI about this</button>)}
     </div>
   );
@@ -109,9 +110,9 @@ function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: n
   return (
     <figure className="pdf-wrap">
       <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`}>
-        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>Page {label} did not load — try again</button>}
+        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>Page {label} did not load. Try again</button>}
       </div>
-      <figcaption>Page {label}</figcaption>
+      <figcaption>{label}</figcaption>
     </figure>
   );
 }

@@ -7,8 +7,6 @@ export const PLAN_CONFIG = {
   yearly: { label: "Yearly", pricePkr: 1500, aiDaily: 30, aiMonthly: 600 },
 } as const satisfies Record<Plan, { label: string; pricePkr: number; aiDaily: number; aiMonthly: number }>;
 
-export const FREE_PREVIEW = { mcqs: 10, notes: 2 } as const;
-
 /** Student-facing AI wording: sell the benefit, never show the limit numbers (they stay enforced above). */
 export const AI_PITCH = {
   monthly: "AI Tutor for daily study",

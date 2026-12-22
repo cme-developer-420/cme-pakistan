@@ -1,3 +1,4 @@
+import { pktDayTime } from "@/lib/time";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { connectionStatus, connLabel } from "@/lib/admin/status";
@@ -26,8 +27,8 @@ export default async function SettingsPage() {
       <div className="page-head"><h1>Settings</h1></div>
       <div className="stack">
         <form action={saveSettings} className="card form">
-          <h2 style={{ fontSize: 20 }}>Contact and payment details</h2>
-          <p className="muted">Shown to students on Plans → Pay and on “Talk to a real person” as soon as you save. Leave empty if not decided yet — students then see “coming soon”.</p>
+          <h2>Contact and payment details</h2>
+          <p className="muted">Shown to students on the payment page and on “Talk to a real person” as soon as you save. While a field is empty, students see “coming soon”.</p>
           <label>“Talk to a real person” number<input name="contact_number" defaultValue={s.contact_number} /></label>
           <label>Bank account details<textarea name="bank_details" defaultValue={s.bank_details} /></label>
           <label>Easypaisa details<textarea name="easypaisa_details" defaultValue={s.easypaisa_details} /></label>
@@ -36,7 +37,7 @@ export default async function SettingsPage() {
 
         {viewer.role === "superadmin" && (
           <section className="card">
-            <h2 style={{ fontSize: 20 }}>Team members and roles</h2>
+            <h2>Team members and roles</h2>
             <p className="muted">The person must create an account on the site first. Roles: Author, Reviewer, Operations, Superadmin, or Student (removes team access).</p>
             <div className="table-wrap"><table className="t"><tbody>
               {team?.map((t) => <tr key={t.id}><td>{t.display_name}</td><td>{t.role}</td></tr>)}
@@ -56,7 +57,7 @@ export default async function SettingsPage() {
         )}
 
         <section className="card">
-          <h2 style={{ fontSize: 20 }}>Is everything connected?</h2>
+          <h2>Is everything connected?</h2>
           <ul className="list">
             <li>Database: {connLabel[conn.database]}</li><li>File storage (R2): {connLabel[conn.storage]}</li>
             <li>AI: {connLabel[conn.ai]}</li><li>Last backup: Not set up yet</li>
@@ -64,10 +65,10 @@ export default async function SettingsPage() {
         </section>
 
         <section className="card">
-          <h2 style={{ fontSize: 20 }}>Activity log</h2>
-          <ul className="list">
+          <h2>Activity log</h2>
+          <ul className="list log">
             {log?.map((l) => (
-              <li key={l.id}>{new Date(l.created_at).toLocaleString("en-GB")} — {names[l.actor_id ?? ""] ?? "Someone"} {SENTENCES[l.action] ?? l.action} ({l.target_type})</li>
+              <li key={l.id}>{pktDayTime(l.created_at)}: {names[l.actor_id ?? ""] ?? "Someone"} {SENTENCES[l.action] ?? l.action} ({l.target_type})</li>
             ))}
           </ul>
         </section>

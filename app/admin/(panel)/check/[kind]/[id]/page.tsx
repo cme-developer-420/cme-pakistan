@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -15,7 +16,7 @@ function McqView({ stem, options, imageUrl }: { stem: string; options: Opt[]; im
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {imageUrl && <img src={imageUrl} alt="Question" style={{ maxWidth: "100%" }} />}
       <ul className="list">{options.map((o) => (
-        <li key={o.label}><b>{o.label}.</b> {o.text} {o.is_correct && <span className="status-ok">✔ correct</span>}<br /><span className="muted">{o.explanation}</span></li>
+        <li key={o.label}><b>{o.label}.</b> {o.text} {o.is_correct && <span className="status-ok">correct</span>}<br /><span className="muted">{o.explanation}</span></li>
       ))}</ul>
     </div>
   );
@@ -47,18 +48,18 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     if (!n) notFound();
     authorId = n.author_id; status = n.status;
     const url = n.r2_key && r2Configured() ? await r2SignedUrl(n.r2_key, 600) : null;
-    body = <div className="card"><h2 style={{ fontSize: 20 }}>{n.title}</h2><p className="muted">{n.page_count ?? "?"} pages · text {n.text_status}</p>{url ? <a className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href={url} target="_blank" rel="noreferrer">Open the PDF (opens for checking only)</a> : <p className="muted">File storage not available.</p>}</div>;
+    body = <div className="card"><h2>{n.title}</h2><p className="muted">{n.page_count ?? "?"} pages · text {n.text_status}</p>{url ? <a className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href={url} target="_blank" rel="noreferrer">Open the PDF (opens for checking only)</a> : <p className="muted">File storage not available.</p>}</div>;
   } else if (kind === "mock") {
     const { data: k } = await db.from("mock_exams").select("*, mock_exam_questions(mcq_id)").eq("id", id).maybeSingle();
     if (!k) notFound();
     authorId = k.author_id; status = k.status;
-    body = <div className="card"><h2 style={{ fontSize: 20 }}>{k.title}</h2><p>{(k.mock_exam_questions as unknown[]).length} questions · {k.time_limit_minutes} minutes</p></div>;
+    body = <div className="card"><h2>{k.title}</h2><p>{(k.mock_exam_questions as unknown[]).length} questions · {k.time_limit_minutes} minutes</p></div>;
   } else notFound();
 
   const mine = authorId === me.id;
   return (
     <div className="stack">
-      <p><Link href="/admin/check">← Back to the list</Link></p>
+      <Link href="/admin/check" className="back-link"><Icon name="back" size={16} /> Back to the list</Link>
       {sp.error && <p className="error" role="alert">{sp.error}</p>}
       {body}
       {status === "waiting_for_checking" && (mine

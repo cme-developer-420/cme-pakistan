@@ -38,7 +38,7 @@ export function TickRows({ topics, initial = [] }: { topics: string[]; initial?:
         </div>
       ))}
       <button type="button" className="btn-ghost" onClick={() => setRows([...rows, { label: "", from: "", to: "" }])}>Add another topic</button>
-      <p className="muted">Students see only these pages inside each topic — never the whole book.</p>
+      <p className="muted">Students see only these pages inside each topic, never the whole book.</p>
     </fieldset>
   );
 }

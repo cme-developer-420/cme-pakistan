@@ -26,11 +26,13 @@ export const requireViewer = cache(async function requireViewer(): Promise<Viewe
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
-  const [{ data: profile }, deviceOk, { data: plan }] = await Promise.all([
+  const [{ data: profile, error: lookupFailed }, deviceOk, { data: plan }] = await Promise.all([
     supabase.from("profiles").select("display_name, role, account_status, year").eq("id", data.user.id).maybeSingle(),
     deviceIsActive(data.user.id),
     supabase.rpc("my_plan"),
   ]);
+  // A failed lookup is not a suspended account: refuse this request (app/error.tsx), but keep the student signed in.
+  if (lookupFailed) throw new Error("Profile lookup failed");
   if (!profile || profile.account_status !== "active") {
     await supabase.auth.signOut();
     redirect("/login?error=suspended");
@@ -46,10 +48,18 @@ export const requireViewer = cache(async function requireViewer(): Promise<Viewe
   };
 });
 
+/** Student screens (dashboard, exam, notes panel) are for students: a team account goes to its admin panel instead. */
+export async function requireStudent(): Promise<Viewer> {
+  const viewer = await requireViewer();
+  if (viewer.role !== "student") redirect("/admin");
+  return viewer;
+}
+
 /** Rate limits (defaults, to-confirm after the pilot): max hits per fixed window. */
 export const RATE_LIMITS = {
   login: { max: 10, windowSeconds: 900 },   // per email
   signup: { max: 5, windowSeconds: 3600 },  // per client IP
+  reset: { max: 3, windowSeconds: 3600 },   // per email, password reset emails
   ai: { max: 8, windowSeconds: 60 },        // per student (burst guard; plan limits apply separately)
   session: { max: 60, windowSeconds: 3600 },// per student, new practice sessions
   payment: { max: 5, windowSeconds: 3600 }, // per student, payment submissions

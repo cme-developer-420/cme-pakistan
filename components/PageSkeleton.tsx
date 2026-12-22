@@ -7,12 +7,9 @@ export function PageSkeleton() {
       <span className="sr-only">Loading…</span>
       <div className="sk sk-title" />
       <div className="sk sk-line" />
-      <div className="sk-grid">
-        <div className="sk sk-card" />
-        <div className="sk sk-card" />
-        <div className="sk sk-card" />
+      <div className="contents">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="contents-row"><span className="grow"><span className="sk sk-row" /></span></div>)}
       </div>
-      <div className="sk sk-block" />
     </div>
   );
 }

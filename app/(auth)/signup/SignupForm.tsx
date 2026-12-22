@@ -1,29 +1,32 @@
 "use client";
 
 import { useActionState } from "react";
+import { Icon } from "@/components/Icon";
+import { PASSWORD_RULE, YEARS } from "@/lib/auth/validate";
 import { signup, type FormState } from "../actions";
-import { YEARS } from "@/lib/auth/validate";
+import { Field, PasswordField } from "../Field";
 
 export function SignupForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(signup, {});
   return (
     <form action={action} className="form">
-      <label>Full name<input name="name" autoComplete="name" required maxLength={120} /></label>
-      <label>Email<input name="email" type="email" autoComplete="email" required defaultValue={state.email} /></label>
+      <Field label="Full name" icon="user" name="name" autoComplete="name" required maxLength={120} placeholder="Your full name" />
+      <Field label="Email" icon="mail" name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={state.email} />
       <div className="form-row">
-        <label>WhatsApp number<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" required placeholder="03xx xxxxxxx" /></label>
+        <Field label="WhatsApp number" icon="phone" name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" required placeholder="03xx xxxxxxx" />
         <label>Year
-        <select name="year" required defaultValue="">
-          <option value="" disabled>Choose your year</option>
-          {YEARS.map((y) => <option key={y}>{y}</option>)}
-        </select>
+          <span className="field"><Icon name="cap" size={18} />
+            <select name="year" required defaultValue="">
+              <option value="" disabled>Choose</option>
+              {YEARS.map((y) => <option key={y}>{y}</option>)}
+            </select></span>
         </label>
       </div>
       <div className="form-row">
-        <label>College<input name="college" required maxLength={160} /></label>
-        <label>University<input name="university" required maxLength={160} /></label>
+        <Field label="College" icon="building" name="college" required maxLength={160} placeholder="Your college" />
+        <Field label="University" icon="building" name="university" required maxLength={160} placeholder="Your university" />
       </div>
-      <label>Password<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} /></label>
+      <PasswordField autoComplete="new-password" minLength={8} maxLength={72} placeholder="Choose a password" hint={PASSWORD_RULE} />
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <button className="btn-primary" disabled={pending}>{pending ? "Creating…" : "Create account"}</button>
     </form>

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allowRate } from "@/lib/auth/session";
+import { getCatalog } from "@/lib/student/catalog";
 
 export const MAX_SESSION = 100;
 
@@ -16,18 +17,13 @@ export async function mcqIdsForTopics(topicIds: string[]): Promise<string[]> {
   return out;
 }
 
+/** Topics the student can see inside a topic/subject/module/block (hidden TEST topics are never in scope). */
 export async function topicsInScope(scope: { topic?: string; subject?: string; module?: string; block?: string }): Promise<string[]> {
-  const sb = await createClient();
-  if (scope.topic) return [scope.topic];
-  let subjectIds: string[] = [];
-  if (scope.subject) subjectIds = [scope.subject];
-  else {
-    let moduleIds: string[] = [];
-    if (scope.module) moduleIds = [scope.module];
-    else if (scope.block) moduleIds = ((await sb.from("modules").select("id").eq("block_id", scope.block)).data ?? []).map((m) => m.id);
-    subjectIds = ((await sb.from("subjects").select("id").in("module_id", moduleIds)).data ?? []).map((s) => s.id);
-  }
-  return ((await sb.from("topics").select("id").in("subject_id", subjectIds)).data ?? []).map((t) => t.id);
+  const cat = await getCatalog();
+  if (scope.topic) return cat.topics.filter((t) => t.id === scope.topic).map((t) => t.id);
+  const moduleIds = scope.module ? [scope.module] : cat.modules.filter((m) => m.block_id === scope.block).map((m) => m.id);
+  const subjectIds = scope.subject ? [scope.subject] : cat.subjects.filter((s) => moduleIds.includes(s.module_id)).map((s) => s.id);
+  return cat.topics.filter((t) => subjectIds.includes(t.subject_id)).map((t) => t.id);
 }
 
 /** The student's pools for Quiz Builder / retry: previously wrong, bookmarked, already seen. */

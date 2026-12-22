@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -24,9 +25,9 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
   );
   return (
     <>
-      <p><Link href="/admin/content/mcqs">← All questions</Link></p>
+      <Link href="/admin/content/mcqs" className="back-link"><Icon name="back" size={16} /> All questions</Link>
       <div className="page-head">
-        <h2 style={{ fontSize: 22 }}>{m.public_id ?? "No ID yet (assigned when first published)"}</h2>
+        <h2>{m.public_id ?? "No ID yet (assigned when first published)"}</h2>
         <span className={`status-pill ${m.status}`}>{m.status === "waiting_for_checking" ? "Waiting for checking" : m.status[0].toUpperCase() + m.status.slice(1)}</span>
       </div>
       {sp.saved && <p className="status-ok">Saved.</p>}

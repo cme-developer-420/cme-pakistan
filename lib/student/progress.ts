@@ -1,15 +1,17 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, pktDate } from "@/lib/time";
-import type { Catalog } from "@/lib/student/catalog";
+import { getCatalog, type Catalog } from "@/lib/student/catalog";
 
 export type TopicState = "not_started" | "in_progress" | "done";
+export type ProgressRows = Map<string, Row>;
 type Row = { topic_id: string; notes_done: boolean; mcqs_done: boolean; mcqs_attempted: number; attempts_total: number; attempts_correct: number; completed_at: string | null };
 
 export const getProgressRows = cache(async (): Promise<Map<string, Row>> => {
-  const sb = await createClient();
+  const [sb, cat] = await Promise.all([createClient(), getCatalog()]);
+  const shown = new Set(cat.topics.map((t) => t.id));
   const { data } = await sb.from("topic_progress").select("topic_id,notes_done,mcqs_done,mcqs_attempted,attempts_total,attempts_correct,completed_at").limit(5000);
-  return new Map(((data ?? []) as Row[]).map((r) => [r.topic_id, r]));
+  return new Map(((data ?? []) as Row[]).filter((r) => shown.has(r.topic_id)).map((r) => [r.topic_id, r]));
 });
 
 /**

@@ -13,8 +13,8 @@ export function Wordmark({ tone = "navy", width = 132, priority = false }: { ton
         alt="CME Pakistan"
         width={width}
         priority={priority}
-        // the sign-in logo is shown 300–446px wide on desktop and up to 260px on phones (globals.css .auth-head)
-        sizes={tone === "cover" ? "(max-width: 640px) 260px, 446px" : undefined}
+        // the sign-in logo is shown up to 170px wide (globals.css .auth-head)
+        sizes={tone === "cover" ? "190px" : undefined}
       />
     </div>
   );

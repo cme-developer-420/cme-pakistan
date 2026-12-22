@@ -1,5 +1,5 @@
 import { StudentShell } from "@/components/StudentShell";
-import { requireViewer } from "@/lib/auth/session";
+import { requireStudent } from "@/lib/auth/session";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { nowMs } from "@/lib/time";
@@ -10,7 +10,7 @@ const REMIND_DAYS = { monthly: 7, yearly: 30 } as const;
 export const dynamic = "force-dynamic";
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await requireViewer();
+  const viewer = await requireStudent();
   let endsAt: string | null = null;
   if (viewer.plan !== "free") {
     const sb = await createClient();

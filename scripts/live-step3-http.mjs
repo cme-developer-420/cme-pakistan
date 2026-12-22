@@ -1,7 +1,7 @@
 // Live Step 3 proof against the running dev server + real Supabase (TEST accounts only).
 import { createClient } from "@supabase/supabase-js";
 import { env } from "./live-env.mjs";
-const BASE = "http://localhost:3000";
+const BASE = process.env.BASE ?? "http://localhost:3000";
 const svc = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const EMAIL = "cme.test.free@gmail.com", PASS = "TestPass-12345";
 const LAPTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150", PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile Safari", IPAD = "Mozilla/5.0 (iPad; CPU OS 17_0) Mobile Safari";

@@ -2,13 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth/session";
+import { getCatalog } from "@/lib/student/catalog";
 import { createSession, mcqIdsForTopics, studentPools, MAX_SESSION } from "@/lib/student/start";
 
 /** Quiz Builder: paid only. Picks from the EXISTING bank (never generates), across any blocks/modules/subjects/topics. */
 export async function buildQuiz(fd: FormData) {
   const v = await requireViewer();
   if (v.plan === "free") redirect("/plans");
-  const topicIds = [...new Set(fd.getAll("topic").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)))];
+  const visible = new Set((await getCatalog()).topics.map((t) => t.id));
+  const topicIds = [...new Set(fd.getAll("topic").map(String).filter((x) => visible.has(x)))];
   const mode = fd.get("mode") === "practice" ? "practice" : "tutor";
   const pool = String(fd.get("pool") ?? "mix");
   const count = Math.max(1, Math.min(MAX_SESSION, parseInt(String(fd.get("count")), 10) || 20));

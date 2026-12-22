@@ -2,7 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Exists, r2Get, r2Put, r2SignedUrl } from "@/lib/r2";
 import { slicePdf } from "@/lib/pdf";
-import type { Viewer } from "@/lib/auth/session";
+import { getCatalog, type NoteItem } from "@/lib/student/catalog";
+import { requireViewer, type Viewer } from "@/lib/auth/session";
+import { isTestTitle, seesTest } from "@/lib/student/test-content";
 
 const URL_SECONDS = 300; // short-lived; the viewer reloads the page to get a fresh one
 
@@ -22,6 +24,7 @@ export async function openNote(noteId: string): Promise<Readable> {
   const db = createAdminClient();
   const { data: row } = await db.from("notes").select("id, kind, title, topic_id, r2_key, page_count, status").eq("id", noteId).maybeSingle();
   if (!row || row.status !== "published" || !row.r2_key) return { state: "missing" };
+  if (isTestTitle(row.title) && !seesTest((await requireViewer()).email)) return { state: "missing" };
   if (!allowed) return { state: "locked", kind: row.kind, id: row.id, title: row.title };
   return { state: "open", kind: row.kind, id: row.id, title: row.title, topicId: row.topic_id, url: await r2SignedUrl(row.r2_key, URL_SECONDS), pages: row.page_count, pageFrom: 1 };
 }
@@ -37,7 +40,7 @@ export async function openChapterForTopic(viewer: Viewer, chapterId: string, top
     db.from("textbook_chapters").select("id, title, r2_key, status, updated_at").eq("id", chapterId).maybeSingle(),
     db.from("chapter_topics").select("page_from, page_to").eq("chapter_id", chapterId).eq("topic_id", topicId).maybeSingle(),
   ]);
-  if (!ch || ch.status !== "published" || !ch.r2_key || !tick) return { state: "missing" };
+  if (!ch || ch.status !== "published" || !ch.r2_key || !tick || (isTestTitle(ch.title) && !seesTest(viewer.email))) return { state: "missing" };
   if (viewer.plan === "free") return { state: "locked", kind: "textbook", id: ch.id, title: ch.title };
   const version = new Date(ch.updated_at).getTime();
   const key = `derived/${ch.id}/${topicId}-${tick.page_from}-${tick.page_to}-${version}.pdf`;
@@ -47,7 +50,19 @@ export async function openChapterForTopic(viewer: Viewer, chapterId: string, top
 
 /** Everything of one kind for a topic (used by the notes panel inside Tutor mode). */
 export async function topicItems(topicId: string, kind: "lecture" | "textbook") {
-  const sb = await createClient();
-  const { data } = await sb.rpc("topic_resources", { p_topic: topicId });
-  return ((data ?? []) as { kind: string; id: string; title: string; locked: boolean }[]).filter((r) => r.kind === kind);
+  return (await getCatalog()).notes.filter((r) => r.topic_id === topicId && r.kind === kind);
+}
+
+/** "3 pages" / "pages 2–3" per listed note. Page counts only: titles are already public in the catalogue, content never is. */
+export async function notesMeta(items: NoteItem[]): Promise<Map<NoteItem, string>> {
+  const db = createAdminClient();
+  const ids = (textbook: boolean) => [...new Set(items.filter((i) => (i.kind === "textbook") === textbook).map((i) => i.id))].slice(0, 300);
+  const [n, c] = await Promise.all([
+    ids(false).length ? db.from("notes").select("id, page_count").in("id", ids(false)) : { data: [] },
+    ids(true).length ? db.from("chapter_topics").select("chapter_id, topic_id, page_from, page_to").in("chapter_id", ids(true)) : { data: [] },
+  ]);
+  const pages = new Map((n.data ?? []).map((x) => [x.id as string, x.page_count as number | null]));
+  const range = new Map((c.data ?? []).map((x) => [`${x.chapter_id}:${x.topic_id}`, x.page_from === x.page_to ? `page ${x.page_from}` : `pages ${x.page_from}–${x.page_to}`]));
+  const text = (i: NoteItem) => { const p = pages.get(i.id); return i.kind === "textbook" ? range.get(`${i.id}:${i.topic_id}`) ?? "" : p ? `${p} ${p === 1 ? "page" : "pages"}` : ""; };
+  return new Map(items.map((i) => [i, text(i)]));
 }

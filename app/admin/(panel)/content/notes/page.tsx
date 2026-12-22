@@ -13,7 +13,7 @@ export default async function NotesList() {
           <tr key={n.id}><td><Link href={`/admin/content/notes/${n.id}`}><b>{n.title}</b></Link></td><td>{n.kind}</td>
             <td>{(n.topics as unknown as { title: string } | null)?.title ?? <span className="status-err">No topic</span>}</td>
             <td><span className={`status-pill ${n.status}`}>{n.status.replaceAll("_", " ")}</span></td>
-            <td>{n.text_status === "ready" ? "Ready" : n.text_status === "failed" ? "Failed — try again" : "Preparing…"}</td></tr>
+            <td>{n.text_status === "ready" ? "Ready" : n.text_status === "failed" ? "Failed, try again" : "Preparing…"}</td></tr>
         ))}
         {!data?.length && <tr><td colSpan={5} className="muted">No notes yet.</td></tr>}
       </tbody></table></div>

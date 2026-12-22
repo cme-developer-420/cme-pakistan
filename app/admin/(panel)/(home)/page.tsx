@@ -1,3 +1,4 @@
+import { pktDayTime } from "@/lib/time";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -43,23 +44,23 @@ export default async function AdminHome() {
   const allOk = conn.database === "connected" && conn.storage === "connected" && conn.ai === "connected";
   return (
     <>
-      <div className="page-head"><div><h1>What needs attention today</h1><p className="muted">Assalam-o-Alaikum, {viewer.name.split(" ")[0]}. Here is what is waiting on CME Pakistan.</p></div></div>
+      <div className="page-head"><div><h1>What needs attention today</h1></div></div>
       <div className="stack" style={{ gap: 20 }}>
         <div className="kpis">
           {rows.filter((r) => r.roles.includes(viewer.role)).map((r) => (
             <Link key={r.label} href={r.href} className={`card kpi${r.n === 0 ? " zero" : ""}`}>
               <span className="icon-tile" style={{ background: r.tint, color: r.color }}><Icon name={r.icon} size={26} /></span>
-              <span><b>{r.n === 0 ? "0" : r.n}</b><h3>{r.label}</h3><span className="muted small">{r.n === 0 ? "All clear" : r.sub}</span><br /><span className="link">View all <Icon name="arrow" size={14} /></span></span>
+              <span><b>{r.n}</b><h3>{r.label}</h3><span className="muted small">{r.n === 0 ? "All clear" : r.sub}</span></span>
             </Link>
           ))}
         </div>
         {(cleanup.data?.length ?? 0) > 0 && (
           <div className="card"><b className="status-err">Clean-up problems</b>
-            <ul className="list">{cleanup.data!.map((x, i) => <li key={i}>{x.kind} — {new Date(x.created_at).toLocaleString("en-GB")}</li>)}</ul>
+            <ul className="list">{cleanup.data!.map((x, i) => <li key={i}>Clean-up on {pktDayTime(x.created_at)}</li>)}</ul>
           </div>
         )}
         <section className="card status-strip" aria-label="Connection status">
-          <div><h2 style={{ fontSize: 18 }}>Is everything connected?</h2><span className="muted small">{allOk ? "All services working" : "Something is not set up yet — see below"}</span></div>
+          <div><h2>Is everything connected?</h2><span className="muted small">{allOk ? "All services working" : "Something here is not set up yet"}</span></div>
           {([["Database", "db", conn.database], ["File storage (R2)", "cloud", conn.storage], ["AI", "cpu", conn.ai]] as const).map(([label, icon, c]) => (
             <div key={label} className="status-item"><span className={`dot ${dot(c)}`} /><span className="icon-tile sm" style={{ background: "var(--surface-2)", color: "var(--navy-700)" }}><Icon name={icon} size={20} /></span>
               <div><b>{label}:</b> <span className={cls(c)}>{connLabel[c]}</span></div></div>))}
@@ -67,7 +68,7 @@ export default async function AdminHome() {
         </section>
         {viewer.role === "superadmin" && (
           <form action={cleanupNow} className="inline-form"><button className="btn-ghost">Run clean-up now</button>
-            <span className="muted small">Also runs by itself every night: removes deleted files after their grace period and old payment screenshots.</span></form>
+            <span className="muted small">Runs by itself every night. It removes deleted files after their grace period and old payment screenshots.</span></form>
         )}
       </div>
     </>

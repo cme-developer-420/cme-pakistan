@@ -1,3 +1,5 @@
+import { Icon } from "@/components/Icon";
+import { pktDayTime } from "@/lib/time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -24,12 +26,12 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
   const account = (bank ?? []).find((b) => b.key === `${p.method}_details`)?.value ?? "";
   return (
     <>
-      <Link href="/admin/students?tab=payments" className="back-link">← Payments to check</Link>
+      <Link href="/admin/students?tab=payments" className="back-link"><Icon name="back" size={16} /> Payments to check</Link>
       <div className="page-head"><h1>Check payment</h1></div>
       {sp.error && <p className="error" role="alert">{sp.error}</p>}
       <div className="pay-grid">
         <section className="card">
-          <h2 style={{ fontSize: 18 }}>Screenshot</h2>
+          <h2>Screenshot</h2>
           {shot ? <img className="shot" src={shot} alt={`Payment screenshot sent by ${s?.display_name}`} /> // eslint-disable-line @next/next/no-img-element
             : <p className="muted">{p.screenshot_purged_at ? "Screenshot deleted after the retention period (payment record kept)." : "No screenshot available."}</p>}
         </section>
@@ -40,14 +42,14 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
             <dt>Amount</dt><dd><b>Rs {p.amount_pkr.toLocaleString("en-US")}</b>{promo && <><br /><span className="muted small">Promo code {promo.code}: {promo.discount_percent}% off Rs {promo.list_price_pkr.toLocaleString("en-US")}</span></>}</dd>
             <dt>Method</dt><dd>{p.method === "bank" ? "Bank transfer" : "Easypaisa"}{account && <><br /><span className="muted small" style={{ whiteSpace: "pre-wrap" }}>{account}</span></>}</dd>
             <dt>Transaction ID</dt><dd><code style={{ fontSize: 16 }}>{p.transaction_id}</code></dd>
-            <dt>Sent</dt><dd>{new Date(p.created_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}</dd>
+            <dt>Sent</dt><dd>{pktDayTime(p.created_at)}</dd>
             <dt>Status</dt><dd>{p.status}{p.reject_reason ? ` — ${p.reject_reason}` : ""}</dd>
           </dl>
           {p.status === "pending" && (<>
             <form action={verifyPayment} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label className="check"><input type="checkbox" name="checked" value="1" required /> I found Rs {p.amount_pkr.toLocaleString("en-US")} with this transaction ID in the receiving account (the screenshot alone is not proof).</label>
-              <button className="btn-primary">Verified — activate plan</button>
+              <button className="btn-primary">Verified, activate plan</button>
             </form>
             <form action={rejectPayment} className="form">
               <input type="hidden" name="id" value={p.id} />

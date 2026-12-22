@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /api/cron checks its own CRON_SECRET bearer token.
-const PUBLIC = ["/login", "/signup", "/health", "/api/health", "/api/cron"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth/confirm", "/health", "/api/health", "/api/cron"];
 
 /** Refreshes the Supabase session cookie and sends signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {
@@ -12,6 +12,12 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // Public pages (login, signup, health, cron) need no session lookup: skip the Supabase round trip.
   if (PUBLIC.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
+
+  // A reset link whose redirect address is not on Supabase's list lands on the site root with ?code=…: finish it there too.
+  if (path === "/" && request.nextUrl.searchParams.has("code")) {
+    const to = request.nextUrl.clone(); to.pathname = "/auth/confirm";
+    return NextResponse.redirect(to);
+  }
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
@@ -37,5 +43,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Public pages are left out entirely so the static /login and /signup come straight from the edge cache
   // (the PUBLIC check above stays as a second guard).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|login$|signup$|health$|api/health$|api/cron/|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|login$|signup$|forgot-password$|reset-password$|auth/confirm$|health$|api/health$|api/cron/|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
 };

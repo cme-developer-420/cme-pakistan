@@ -4,6 +4,7 @@ import { allowRate, requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_CONFIG, isMissingFn, normalizePromo, promoMessage } from "@/lib/plans";
+import { pktDay } from "@/lib/time";
 import { redeemFreePromo, submitPayment } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
       <h1 className="page-title">Pay for {c.label}</h1>
       <p className="lede">
         {promo && promo.discount > 0 ? <><s>{rs(c.pricePkr)}</s> <b>{rs(price)}</b></> : rs(price)} {plan === "monthly" ? "for one month" : "for one year"}.
-        {free ? " Your promo code covers the full price — no payment needed." : " Your plan starts after the team checks the payment against the receiving account."}
+        {free ? " Your promo code covers the full price, so there is nothing to pay." : " Your plan starts after the team checks the payment against the receiving account."}
       </p>
       {sp.error && <p className="error" role="alert">{sp.error}</p>}
 
@@ -55,7 +56,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
         {promo ? (
           <div className="promo-applied" role="status">
             <Icon name="check" size={18} />
-            <span><b>{code}</b> applied — {promo.discount}% off. You pay <b>{rs(price)}</b>.</span>
+            <span><b>{code}</b> applied, {promo.discount}% off. You pay <b>{rs(price)}</b>.</span>
             <Link href={`/plans/pay?plan=${plan}`} className="link-btn small">Remove</Link>
           </div>
         ) : (
@@ -81,7 +82,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
         </form>
       ) : pending ? (
         <section className="card" style={{ maxWidth: 640 }}>
-          <p className="notice info" role="status"><b>Pending verification.</b> Your {PLAN_CONFIG[pending.plan as "monthly" | "yearly"].label} payment sent on {new Date(pending.created_at).toLocaleDateString("en-GB")} is waiting for the team to check it. You don&apos;t need to send it again.</p>
+          <p className="notice info" role="status"><b>Pending verification.</b> Your {PLAN_CONFIG[pending.plan as "monthly" | "yearly"].label} payment sent on {pktDay(pending.created_at)} is waiting for the team to check it. You don&apos;t need to send it again.</p>
         </section>
       ) : methods.length === 0 ? (
         <section className="card" style={{ maxWidth: 640 }}>
@@ -97,7 +98,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
             {methods.map(([k, l]) => (
               <div key={k} className="pay-account"><b>{l}</b><p>{d[`${k}_details`]}</p></div>
             ))}
-            <p className="muted small">Keep the receipt. The screenshot alone is not proof — the team matches the transaction ID and amount with the receiving account.</p>
+            <p className="muted small">Keep the receipt. The screenshot alone is not proof: the team matches the transaction ID and amount with the receiving account.</p>
             {contact && <p className="muted small" style={{ margin: 0 }}>Questions about paying? Call or message <b>{contact}</b>.</p>}
           </section>
           <form className="card form" action={submitPayment} aria-label="Send payment proof">

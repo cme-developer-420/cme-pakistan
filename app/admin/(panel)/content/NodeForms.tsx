@@ -10,14 +10,14 @@ export function NodeEditor(p: { level: string; id?: string; parentId?: string; t
   const [dm, delAction] = useActionState<Msg, FormData>(deleteNode, {});
   return (
     <div>
-      <form action={action} className="inline-form">
+      <form action={action} className="inline-form node-form">
         <input type="hidden" name="level" value={p.level} />
         {p.id && <input type="hidden" name="id" value={p.id} />}
         {p.parentId && <input type="hidden" name="parent_id" value={p.parentId} />}
-        <input name="title" defaultValue={p.title} placeholder={p.addLabel ?? "Name"} aria-label="Name" required maxLength={200} style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--border)", borderRadius: 8 }} />
-        <input name="position" type="number" min={0} defaultValue={p.position ?? 0} aria-label="Order" style={{ width: 70, minHeight: 40, border: "1px solid var(--border)", borderRadius: 8, padding: "0 8px" }} />
+        <input name="title" defaultValue={p.title} placeholder={p.addLabel ?? "Name"} aria-label="Name" required maxLength={200} />
+        <input name="position" type="number" min={0} defaultValue={p.position ?? 0} aria-label="Order" />
         {p.id && (
-          <select name="status" defaultValue={p.status ?? "active"} aria-label="Shown to students?" style={{ minHeight: 40 }}>
+          <select name="status" defaultValue={p.status ?? "active"} aria-label="Shown to students?">
             <option value="active">Shown</option><option value="hidden">Hidden</option>
           </select>
         )}

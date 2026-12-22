@@ -1,0 +1,109 @@
+// Design screenshots, desktop + mobile, through the installed Chrome (no extra dependency).
+//   node scripts/shots.mjs before            all screens into docs/design-2026-12-22/before
+//   node scripts/shots.mjs after home,plans  only the named screens
+// Needs the dev server and the TEST seed. "new" = a fresh Free student (deleted again), "paid" = the TEST Yearly
+// student, "admin" = a temporary superadmin with MFA (deleted again).
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { BASE, PASS, Session, svc } from "./live-lib.mjs";
+
+const [, , set = "after", only = ""] = process.argv;
+const OUT = join("docs", "design-2026-12-22", set); mkdirSync(OUT, { recursive: true });
+const pick = only ? only.split(",") : null;
+const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const topic = (await svc.from("topics").select("id").eq("title", "TEST Topic One").single()).data.id;
+const note = (await svc.from("notes").select("id").eq("topic_id", topic).eq("kind", "lecture").single()).data.id;
+const block = (await svc.from("blocks").select("id").eq("position", 1).single()).data.id;
+const mod = (await svc.from("modules").select("id").eq("block_id", block).eq("title", "Foundation").single()).data.id;
+
+const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
+const SCREENS = [
+  ["login", null, "/login"], ["signup", null, "/signup"], ["forgot-password", null, "/forgot-password"],
+  ["home", "new", "/"], ["browse", "new", "/browse"], ["block", "new", `/browse/${block}?module=${mod}`], ["qbank", "new", "/qbank"], ["quiz-builder", "new", "/quiz-builder"],
+  ["mocks", "new", "/mocks"], ["notes", "new", "/notes"], ["plans", "new", "/plans"], ["pay", "new", "/plans/pay?plan=yearly"], ["search", "new", "/search?q=Blood"],
+  ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
+  ["paid-home", "paid", "/"], ["paid-block", "paid", `/browse/${block}?module=${mod}`], ["paid-topic", "paid", `/topic/${topic}`], ["paid-qbank", "paid", "/qbank"],
+  ["paid-quiz-builder", "paid", "/quiz-builder"], ["paid-mocks", "paid", "/mocks"], ["paid-notes", "paid", "/notes"], ["paid-reader", "paid", `/read/note/${note}`, null, 5000],
+  ["paid-plans", "paid", "/plans"], ["paid-review", "paid", "/qbank/review"], ["paid-analytics", "paid", "/analytics"], ["paid-bookmarks", "paid", "/bookmarks"],
+  ["ai-panel", "paid", `/topic/${topic}`, click("button.robot"), 2500, "view"],
+  ["tutor", "paid", `/qbank/start?topic=${topic}&mode=tutor`, null, 1500, "view"],
+  ["tutor-answered", "paid", `/qbank/start?topic=${topic}&mode=tutor`, click(".opts .opt"), 9000],
+  ["tutor-notes", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.notes-closed button, .open-notes-m')].find((b) => b.offsetParent)?.click()`, 14000, "view"],
+  ["practice", "paid", `/qbank/start?topic=${topic}&mode=practice`, click(".opts .opt"), 2000, "view"],
+  ["confidence-saved", "paid", `/qbank/start?topic=${topic}&mode=practice`, `${click(".opts .opt")};setTimeout(() => document.querySelectorAll('.conf .chip')[2].click(), 3000);new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
+  ["bookmark-saved", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.q-actions button')].find((b) => /Bookmark/.test(b.textContent)).click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
+  ["mock", "paid", "/mocks", `document.querySelector('form button.btn-primary')?.click()`, 6000, "view"],
+  ["admin-home", "admin", "/admin"], ["admin-content", "admin", "/admin/content"], ["admin-mcqs", "admin", "/admin/content/mcqs"], ["admin-notes", "admin", "/admin/content/notes"], ["admin-check", "admin", "/admin/check"],
+  ["admin-students", "admin", "/admin/students"], ["admin-payments", "admin", "/admin/students?tab=payments"], ["admin-settings", "admin", "/admin/settings"],
+].filter(([n]) => !pick || pick.includes(n));
+const need = new Set(SCREENS.map((s) => s[1]).filter(Boolean));
+
+const temp = [];
+async function make(role) {
+  const email = `cme.shot.${randomBytes(3).toString("hex")}@gmail.com`;
+  const { data, error } = await svc.auth.admin.createUser({ email, password: PASS, email_confirm: true, user_metadata: { name: role === "student" ? "Ayesha Khan" : "Sample Admin", whatsapp: "03001234567", college: "Sample College", university: "Sample University", year: "1st Year" } });
+  if (error) throw error;
+  if (role !== "student") await svc.from("profiles").update({ role }).eq("id", data.user.id);
+  temp.push(data.user.id);
+  return { id: data.user.id, email };
+}
+const who = {};
+let chrome, ws, profile;
+try {
+  if (need.has("new")) who.new = await new Session(await make("student")).signIn();
+  if (need.has("admin")) who.admin = await new Session(await make("superadmin")).signIn({ mfa: true });
+  if (need.has("paid")) { const p = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === "cme.seed.yearly@gmail.com"); who.paid = await new Session(p).signIn(); }
+
+  profile = mkdtempSync(join(tmpdir(), "cme-shots-"));
+  chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000); });
+  ws = new WebSocket(url); await new Promise((r) => { ws.onopen = r; });
+  let id = 0; const wait = new Map();
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const p = wait.get(m.id); wait.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); } };
+  const send = (method, params = {}, sessionId) => new Promise((res, rej) => { wait.set(++id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+
+  const run = async (device, person) => {
+    const mobile = device === "mobile";
+    const { browserContextId } = await send("Target.createBrowserContext");
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const s = (m, p) => send(m, p, sessionId);
+    const ev = async (expression) => (await s("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+    const W = mobile ? 390 : 1440, H = mobile ? 844 : 900;
+    await s("Page.enable"); await s("Runtime.enable");
+    await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 2 : 1, mobile });
+    if (mobile) await s("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/150 Mobile Safari/537.36" });
+    if (person) for (const [name, value] of Object.entries(who[person].jar)) await s("Network.setCookie", { name, value, url: BASE });
+    for (const [name, , path, js, ms = 700, mode] of SCREENS.filter((x) => (x[1] ?? "") === (person ?? ""))) {
+      for (let go = 1; go <= 3; go++) try { // a dropped connection to Supabase gets another try
+        await s("Page.navigate", { url: "about:blank" });
+        await s("Page.navigate", { url: BASE + path });
+        for (let i = 0; i < 240; i++) { await sleep(250); if (await ev("location.href !== 'about:blank' && document.readyState === 'complete' && !document.querySelector('.sk')").catch(() => false)) break; }
+        if (person && await ev("location.pathname === '/login' || !!document.querySelector('.sk') || document.body.innerText.includes('This page did not load')")) throw new Error("page did not load");
+        await sleep(js ? 1500 : 600);
+        await ev("document.head.insertAdjacentHTML('beforeend','<style>nextjs-portal{display:none!important}*{animation:none!important}</style>')");
+        if (["admin-students", "admin-payments", "admin-settings"].includes(name)) await ev("document.head.insertAdjacentHTML('beforeend','<style>table.t tbody,.person,.log{filter:blur(6px)}</style>')"); // real people: never in a saved picture
+        if (js) await ev(js);
+        await sleep(ms);
+        const h = mode === "view" ? H : Math.min(2600, Math.max(H, await ev("document.documentElement.scrollHeight")));
+        const over = await ev("document.documentElement.scrollWidth - innerWidth");
+        const { data } = await s("Page.captureScreenshot", { format: "webp", quality: 72, captureBeyondViewport: true, clip: { x: 0, y: 0, width: W, height: h, scale: 1 } });
+        writeFileSync(join(OUT, `${name}-${device}.webp`), Buffer.from(data, "base64"));
+        console.log(`${device} ${name} ${h}px${over > 0 ? `  SIDEWAYS SCROLL ${over}px` : ""}`);
+        break;
+      } catch (e) { if (go === 3) console.log(`${device} ${name} FAILED ${e.message}`); }
+    }
+    await send("Target.disposeBrowserContext", { browserContextId });
+  };
+  await Promise.all([null, "new", "paid", "admin"].filter((p) => p === null || need.has(p)).map(async (p) => { await Promise.all([run("desktop", p), run("mobile", p)]); }));
+} finally {
+  ws?.close(); chrome?.kill(); await sleep(800);
+  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  for (const u of temp) { const r = await svc.auth.admin.deleteUser(u); if (r.error) console.log("temporary user kept:", u, r.error.message); }
+}
+process.exit(0);

@@ -70,9 +70,9 @@ try {
   const shot = /src="(https:[^"]+X-Amz-Signature[^"]+)"/.exec(r.text)?.[1]?.replaceAll("&amp;", "&");
   ok("admin sees screenshot via short-lived signed link, side by side with amount + transaction ID", !!shot && T(r).includes("Rs 1,500") && T(r).includes(txn) && /X-Amz-Expires=300/.test(shot ?? ""));
   ok("signed screenshot link works for the admin", shot ? (await fetch(shot)).status === 200 : false);
-  r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified — activate plan", {});
+  r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified, activate plan", {});
   ok("verify without ticking 'checked the receiving account' is refused", decodeURIComponent(r.loc ?? "").includes("Tick that you checked"));
-  r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified — activate plan", { checked: "1" });
+  r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified, activate plan", { checked: "1" });
   ok("one-click verify → back to queue", r.loc?.includes("done=verified"), r.loc);
   const { data: after } = await svc.from("payments").select("status, verified_by, verified_at, screenshot_purge_after").eq("id", pay.id).single();
   const { data: subs } = await svc.from("subscriptions").select("plan, starts_at, ends_at, granted_by").eq("payment_id", pay.id);

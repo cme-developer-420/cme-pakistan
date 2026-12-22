@@ -16,8 +16,8 @@ export type TutorRequest = { highlight?: Highlight; explain?: Explain };
 
 const MODE_LABEL: [Mode, string][] = [["normal", "Normal"], ["short", "Short"], ["detail", "Detail"], ["exam", "Exam points"]];
 const H_LABEL: [HighlightMode, string][] = [["simple", "Explain simply"], ["exam", "Exam points"], ["example", "Give an example"]];
-const PLAN_LABEL = { free: "Free", monthly: "Monthly", yearly: "Yearly" } as const;
 const TODAY = { plenty: "Plenty left today", low: "Running low today", done: "Done for today" } as const;
+const STARTERS = ["Explain ", "What is the difference between ", "Exam points on "]; // fill the box, never send
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** Opens the one AI Tutor panel from anywhere: sidebar, Highlight Ask AI (also inside the Tutor-mode notes frame), Explain my mistake. */
@@ -32,7 +32,7 @@ function Answer({ m }: { m: Msg }) {
     <div className="bubble-a bubble-refuse" role="status">
       <b><Icon name="alert" size={15} /> Not in CME material</b>
       <p>{m.a}</p>
-      <p className="small">I can only answer from CME material, and I could not find this in the notes. Try asking about a CME topic.</p>
+      <p className="small">Try the name of a CME topic.</p>
     </div>
   );
   return (
@@ -50,10 +50,10 @@ function UsageNote({ u }: { u: UsageView }) {
   const more = u.plan === "monthly" ? " Yearly gives you more." : "";
   return (
     <div className="chat-usage">
-      <div><b>{PLAN_LABEL[u.plan]} plan</b><span className={`usage-pill ${u.month === "done" ? "done" : u.today}`}>{u.month === "done" ? "Done for this month" : TODAY[u.today]}</span></div>
-      {u.month === "done" ? <p className="small" style={{ margin: 0 }}>That&apos;s it for this month — your AI Tutor resets on the 1st (Pakistan time).{more}</p>
-        : u.today === "done" ? <p className="small" style={{ margin: 0 }}>That&apos;s it for today — it resets tomorrow.{more} Need one more now? You can still ask; it comes from this month&apos;s allowance.</p>
-        : u.month === "low" ? <p className="small" style={{ margin: 0 }}>This month&apos;s AI Tutor is running low. It resets on the 1st.{more}</p> : null}
+      <div><span>{u.month === "done" ? "Done for this month" : TODAY[u.today]}</span></div>
+      {u.month === "done" ? <p className="small" style={{ margin: 0 }}>Your AI Tutor starts again on the 1st.{more}</p>
+        : u.today === "done" ? <p className="small" style={{ margin: 0 }}>It starts again tomorrow. You can still ask now; it comes out of this month&apos;s share.{more}</p>
+        : u.month === "low" ? <p className="small" style={{ margin: 0 }}>This month&apos;s share is running low. It starts again on the 1st.{more}</p> : null}
     </div>
   );
 }
@@ -73,6 +73,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
   const [conv, setConv] = useState<string | null>(null);
   const [hl, setHl] = useState<Highlight | null>(null);
   const [pending, start] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
@@ -83,7 +84,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
   }, []);
 
   const explain = useCallback((e: Explain) => {
-    const q = `Explain my mistake — ${e.publicId}`;
+    const q = `Explain my mistake in ${e.publicId}`;
     setHl(null); setConv(null); setMsgs([{ q }]);
     start(async () => apply(q, await explainAction(e.sessionId, e.mcqId)));
   }, [apply]);
@@ -130,7 +131,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
         <aside className="tutor-panel" role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
             <span className="drawer-bot"><DoctorRobot size={34} /></span>
-            <div><b>AI Tutor</b><span>Answers only from CME material</span></div>
+            <div><b>AI Tutor</b><span>Only from CME material</span></div>
             <button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={newChat}><Icon name="plus" size={19} /></button>
             <button type="button" className="icon-btn" aria-label="Past conversations" title="Past conversations" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "chat" : "history")}><Icon name="clock" size={19} /></button>
             <button type="button" className="icon-btn" aria-label="Close AI Tutor" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
@@ -138,7 +139,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
           {usage && <UsageNote u={usage} />}
           {view === "history" ? (
             <div className="chat-log" aria-label="Past conversations">
-              <b>Past conversations</b>
+              <h3>Past conversations</h3>
               {past === null ? <p className="muted">Loading…</p> : past.length === 0 ? <p className="muted">No past conversations yet.</p> : (
                 <ul className="past-list">{past.map((c) => (
                   <li key={c.id}><button type="button" onClick={() => openPast(c.id)} aria-current={c.id === conv ? "true" : undefined}>
@@ -151,13 +152,18 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
                 {!configured && <p className="notice">The AI Tutor is not available yet. Everything else on CME works as normal.</p>}
                 {hl && (
                   <div className="hl-card">
-                    <span className="eyebrow">Highlighted from your notes</span>
+                    <span className="eyebrow">From your notes</span>
                     <blockquote>{hl.text}</blockquote>
                     <div className="chips">{H_LABEL.map(([k, l]) => <button key={k} type="button" className="chip" disabled={disabled} onClick={() => send("", { mode: k })}>{l}</button>)}</div>
                     <button type="button" className="link-btn small" onClick={() => setHl(null)}>Ask something else instead</button>
                   </div>
                 )}
-                {msgs.length === 0 && !hl && configured && <p className="muted chat-empty">Ask about any CME topic. Answers come only from CME notes, with the source shown. Ask in English, Roman Urdu or Urdu — the answer comes back in the same language.</p>}
+                {msgs.length === 0 && !hl && configured && (
+                  <div className="chat-empty">
+                    <h3>What are you stuck on?</h3>
+                    <p className="muted">Write in English, Roman Urdu or Urdu. The answer comes back the same way, with its source.</p>
+                    <div className="chips">{STARTERS.map((x) => <button key={x} type="button" className="chip" onClick={() => { setText(x); input.current?.focus(); }}>{x.trim()}…</button>)}</div>
+                  </div>)}
                 {msgs.map((m, i) => (
                   <div key={i} className="chat-turn">
                     <div className="bubble-q">{m.q}</div>
@@ -171,7 +177,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
                   {MODE_LABEL.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={mode === k} className="chip" onClick={() => setMode(k)}>{l}</button>)}
                 </div>
                 <div className="chat-row">
-                  <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={hl ? "Ask about the highlighted text" : "Ask about a CME topic"} aria-label="Your question" disabled={disabled} />
+                  <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={hl ? "Ask about the highlighted text" : "Ask about a CME topic"} aria-label="Your question" disabled={disabled} />
                   <button className="send" aria-label="Send" disabled={disabled || text.trim().length < 2}><Icon name="arrow" size={18} /></button>
                 </div>
               </form>

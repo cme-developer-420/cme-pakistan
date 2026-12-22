@@ -1,3 +1,4 @@
+import { logout } from "@/app/(auth)/actions";
 import { Wordmark } from "@/components/Wordmark";
 import { requireAdmin } from "@/lib/auth/admin";
 import { MfaForm } from "./MfaForm";
@@ -14,6 +15,7 @@ export default async function MfaPage() {
         <p className="muted">Admin accounts need a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy).</p>
         <MfaForm />
       </div>
+      <form action={logout}><button className="link-btn on-navy">Log out</button></form>
     </div>
   );
 }

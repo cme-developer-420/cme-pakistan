@@ -1,3 +1,4 @@
+import { pktDay } from "@/lib/time";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -13,7 +14,7 @@ export default async function RemovedPage() {
     db.from("textbook_chapters").select("id, title, purge_after, purged_at").eq("status", "removed").is("purged_at", null),
   ]);
   const canEdit = v.role === "author" || v.role === "superadmin";
-  const when = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
+  const when = (d: string | null) => (d ? pktDay(d) : "—");
   const row = (kind: "mcq" | "notes" | "chapters", id: string, title: string, purge: string | null) => (
     <tr key={kind + id}><td>{title}</td><td>{kind === "mcq" ? "Question" : kind === "notes" ? "Notes" : "Chapter"}</td><td>{when(purge)}</td>
       <td>{canEdit && (

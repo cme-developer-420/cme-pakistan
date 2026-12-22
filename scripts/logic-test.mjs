@@ -13,6 +13,7 @@ const root = ${JSON.stringify(root)};
 const stubs = {
   react: "export const cache = (f) => f;",
   "@/lib/supabase/server": "export const createClient = () => { throw new Error('not used in logic tests'); };",
+  "@/lib/auth/session": "export const requireViewer = () => { throw new Error('not used in logic tests'); };",
   "@/lib/supabase/admin": "export const createAdminClient = () => { throw new Error('not used in logic tests'); };",
 };
 export async function resolve(spec, ctx, next) {

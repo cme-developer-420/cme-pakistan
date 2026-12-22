@@ -52,9 +52,11 @@ export class Session {
   async get(path) { const r = await fetch(BASE + path, { headers: { cookie: this.hdr(), "user-agent": UA }, redirect: "manual" }); this.eat(r); return { status: r.status, loc: r.headers.get("location"), text: await r.text() }; }
   /** Submit the first <form> on `path` whose HTML contains `match`, with extra fields (File/Blob allowed). */
   async submit(path, match, fields = {}) {
-    const html = (await this.get(path)).text;
-    const forms = [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]);
-    const form = forms.find((f) => f.includes(match));
+    let form;
+    for (let go = 0; go < 3 && !form; go++) { // opening the page again is safe (nothing was sent): covers a dropped connection
+      const html = (await this.get(path)).text;
+      form = [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(match));
+    }
     if (!form) return { status: 0, text: `form not found: ${match}`, loc: null };
     const fd = new FormData();
     for (const m of form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)) fd.set(m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&"));

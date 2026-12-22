@@ -1,0 +1,110 @@
+// Live proof of the 2026-12-22 design run: admin-only experience, TEST content hidden from real students, one count
+// everywhere, search, profile, Pakistan time, password reset, 404, no free-preview numbers. Temporary accounts only.
+import { randomBytes } from "node:crypto";
+import { svc, ok, done, mkUser, rmUser, Session, BASE, PASS } from "./live-lib.mjs";
+
+const part = process.argv[2] ?? "all"; // access | student | all (the two halves can run side by side)
+const users = [];
+/** A real-looking student: not a TEST address, so the site must hide TEST content from it. */
+async function realStudent() {
+  const email = `cme.shot.${randomBytes(3).toString("hex")}@gmail.com`;
+  const { data, error } = await svc.auth.admin.createUser({ email, password: PASS, email_confirm: true, user_metadata: { name: "Sample Student", whatsapp: "03001234567", college: "Sample College", university: "Sample University", year: "1st Year" } });
+  if (error) throw error; const u = { id: data.user.id, email }; users.push(u); return u;
+}
+const T = (r) => r.text.replaceAll("<!-- -->", "");
+const body = (r) => T(r).replace(/<script[\s\S]*?<\/script>/g, "");
+const to = (r, p) => r.status >= 300 && r.status < 400 && new URL(r.loc, BASE).pathname === p;
+try {
+  const real = await realStudent(), boss = await mkUser("boss", "superadmin"), tester = await mkUser("tester"); users.push(boss, tester);
+  const row = async (t, q) => (await q(svc.from(t).select("id"))).data[0].id;
+  const topic = await row("topics", (q) => q.eq("title", "TEST Topic One")), note = await row("notes", (q) => q.eq("topic_id", topic).eq("kind", "lecture"));
+  const chapter = await row("textbook_chapters", (q) => q.like("title", "TEST%").limit(1)), mock = await row("mock_exams", (q) => q.like("title", "TEST%").limit(1));
+  const mcq = await row("mcqs", (q) => q.eq("topic_id", topic).eq("status", "published").limit(1)), block = await row("blocks", (q) => q.eq("position", 1));
+  let r;
+
+  // ---- admin-only experience ----
+  if (part !== "student") {
+  const L = new Session(boss);
+  r = await L.submit("/login", 'name="password"', { email: boss.email, password: PASS });
+  ok("admin login lands in /admin", to(r, "/admin"), `${r.status} ${r.loc}`);
+  r = await L.get("/admin"); ok("still MFA first: password alone is sent to /admin/mfa", to(r, "/admin/mfa"), r.loc);
+  const A = await new Session(boss).signIn({ mfa: true });
+  for (const p of ["/", "/browse", "/qbank", "/notes", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/settings", "/analytics", `/topic/${topic}`, `/read/note/${note}`, `/read/topic/${topic}?kind=lecture&embed=1`]) {
+    r = await A.get(p); ok(`admin on ${p.split("?")[0].replace(/[0-9a-f-]{36}/, "<id>")} is sent to /admin`, to(r, "/admin"), `${r.status} ${r.loc}`);
+  }
+  r = await A.get("/admin");
+  const links = [...body(r).matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]).filter((h) => !h.startsWith("/_next") && !/\.(png|ico|css|webp)/.test(h));
+  ok("admin panel links only to /admin pages, has no AI chat, has Log out", r.status === 200 && links.length >= 5 && links.every((h) => h.startsWith("/admin")) && !/class="robot"|Plans/.test(body(r)) && /aria-label="Log out"/.test(r.text), links.filter((h) => !h.startsWith("/admin")).join(" "));
+
+  }
+
+  // ---- student side ----
+  const SL = new Session(real);
+  r = await SL.submit("/login", 'name="password"', { email: real.email, password: PASS }); ok("student login lands on the dashboard", to(r, "/"), r.loc);
+  const S = SL; // keeps the device registered by this login
+  for (const p of ["/admin", "/admin/content", "/admin/students", "/admin/mfa"]) { r = await S.get(p); ok(`student on ${p}: 404, CME page`, r.status === 404 && /This page is not here/.test(r.text) && !/What needs attention/.test(r.text), r.status); }
+  if (part !== "student") {
+  const pages = {};
+  for (const p of ["/", "/browse", `/browse/${block}`, "/qbank", "/notes", "/notes?kind=textbook", "/notes?kind=revision", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/analytics", "/bookmarks", "/settings", "/contact", "/search?q=TEST"]) pages[p] = await S.get(p);
+  const bad = (f) => Object.entries(pages).filter(([, x]) => f(x)).map(([p]) => p).join(" ");
+  ok("all student pages answer 200", !bad((x) => x.status !== 200), bad((x) => x.status !== 200));
+  ok("no admin entry anywhere for a student", !bad((x) => /href="\/admin/.test(x.text)), bad((x) => /href="\/admin/.test(x.text)));
+  ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)), bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)));
+  const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
+  ok("free preview size is never a number", !bad(nums), bad(nums));
+  ok("no 0% for a student who has not started", !bad((x) => /(^|[^0-9])0%</.test(body(x))), bad((x) => /(^|[^0-9])0%</.test(body(x))));
+  ok("first screen has one clear step", /See the curriculum/.test(body(pages["/"])) && (body(pages["/"]).match(/class="hero"/g) ?? []).length === 1);
+  ok("free sees Quiz Builder and Mock previews that differ, nothing sendable", /Which questions/.test(body(pages["/quiz-builder"])) && !/name="(mode|count|pool)"/.test(pages["/quiz-builder"].text) && /How a mock works/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
+  for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`], ["chapter", `/read/chapter/${chapter}?topic=${topic}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
+  r = await S.get(`/qbank/start?mcq=${mcq}&mode=tutor`); ok("TEST question cannot be started by link", !/\/session\//.test(r.loc ?? ""), r.loc);
+  ok("no session was created for it", ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0);
+  void mock;
+  }
+
+  if (part !== "access") {
+  // ---- search ----
+  r = await S.get("/search?q=blood"); ok("search 'blood' finds the module, with a working link", />Blood</.test(body(r)) && /Module in Block A/.test(body(r)) && /href="\/browse\/[0-9a-f-]+\?module=/.test(r.text));
+  r = await S.get("/search?q=Anatomy"); ok("search 'Anatomy' finds the subject in every module", (body(r).match(/Subject in /g) ?? []).length === 5, (body(r).match(/Subject in /g) ?? []).length);
+  r = await S.get("/search?q=zzqq"); ok("search with no result says so", /Nothing found for/.test(r.text));
+
+  // ---- settings ----
+  const good = { name: "Sample Student Two", whatsapp: "0311-7654321", college: "Other College", university: "Other University", year: "2nd Year" };
+  r = await S.submit("/settings", 'name="whatsapp"', good);
+  const prof = async () => (await svc.from("profiles").select("display_name, whatsapp, college, university, year, role").eq("id", real.id).single()).data;
+  let p1 = await prof(); ok("profile edit is saved", /Your changes are saved/.test(r.text) && p1.display_name === good.name && p1.whatsapp === good.whatsapp && p1.year === "2nd Year", JSON.stringify(p1));
+  r = await S.submit("/settings", 'name="whatsapp"', { ...good, whatsapp: "abc", role: "superadmin" });
+  p1 = await prof(); ok("bad number refused with a message, nothing changed, role cannot be sent", /valid WhatsApp number/.test(r.text) && p1.whatsapp === good.whatsapp && p1.role === "student");
+  await svc.from("devices").update({ last_seen_at: new Date(Date.now() - 60_000).toISOString() }).eq("student_id", real.id);
+  const seen = (await svc.from("devices").select("last_seen_at").eq("student_id", real.id).is("revoked_at", null).single()).data.last_seen_at;
+  const pkt = new Date(new Date(seen).getTime() + 5 * 3600e3), hh = pkt.getUTCHours();
+  const want = `${hh % 12 || 12}:${String(pkt.getUTCMinutes()).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
+  r = await S.get("/settings"); ok("device time is Pakistan time", body(r).toLowerCase().includes(want), want);
+
+  // ---- counts: the same everywhere (TEST account sees the TEST content) ----
+  const X = await new Session(tester).signIn();
+  const home = body(await X.get("/")), hub = body(await X.get(`/topic/${topic}`)), bank = body(await X.get("/qbank"));
+  const list = async (k) => (body(await X.get(`/notes?kind=${k}`)).match(/Physiology, TEST Topic One/g) ?? []).length;
+  const notes = (await list("lecture")) + (await list("textbook")) + (await list("revision"));
+  const line = /(\d+) MCQs, (\d+) notes?/.exec(home.slice(home.indexOf('class="hero"')));
+  ok("topic: dashboard, topic page and notes list agree", !!line && hub.includes(`>${line[1]} MCQs<`) && Number(line[2]) === notes, `${line?.[0]} / notes list ${notes}`);
+  const phys = /Physiology<\/b><small>\d+ topics?, (\d+) MCQs/.exec(home)?.[1]; ok("subject: dashboard and MCQ Bank agree", !!phys && new RegExp(`Physiology</b><small>${phys} MCQs`).test(bank), phys);
+
+  // ---- bookmark feedback ----
+  r = await X.submit(`/topic/${topic}`, 'name="type"', {}); ok("saving a note says so", /Saved to Bookmarks/.test(r.text) && /aria-pressed="true"/.test(r.text));
+
+  // ---- password reset (link made by the server, no email needed) ----
+  const link = async () => (await svc.auth.admin.generateLink({ type: "recovery", email: real.email })).data.properties.hashed_token;
+  const G = new Session(real);
+  r = await G.get("/reset-password"); r = await G.submit("/reset-password", 'name="password"', { password: "NewPass-98765" });
+  ok("no new password without a reset link", to(r, "/forgot-password"), `${r.status} ${r.loc}`);
+  r = await G.get("/auth/confirm?token_hash=nonsense&type=recovery"); ok("bad link goes back to Forgot password", to(r, "/forgot-password"), r.loc);
+  const hash = await link(), R = new Session(real);
+  r = await R.get(`/auth/confirm?token_hash=${hash}&type=recovery`); ok("reset link opens the new-password page", to(r, "/reset-password"), r.loc);
+  r = await R.submit("/reset-password", 'name="password"', { password: "short" }); ok("short password refused with the rule", /8 to 72 characters/.test(r.text) && r.status === 200);
+  r = await R.submit("/reset-password", 'name="password"', { password: "NewPass-98765" }); ok("new password saved, back to login", to(r, "/login"), r.loc);
+  r = await new Session(real).get(`/auth/confirm?token_hash=${hash}&type=recovery`); ok("a used link does not work twice", to(r, "/forgot-password"), r.loc);
+  r = await new Session(real).submit("/login", 'name="password"', { email: real.email, password: PASS }); ok("old password no longer works", /not correct/.test(r.text));
+  r = await new Session(real).submit("/login", 'name="password"', { email: real.email, password: "NewPass-98765", replace: "on" }); ok("new password logs in", to(r, "/"), r.loc);
+  }
+} finally { for (const u of users) await rmUser(u); }
+done();

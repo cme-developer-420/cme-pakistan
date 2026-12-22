@@ -61,8 +61,9 @@ export async function deviceIsActive(userId: string): Promise<boolean> {
   const id = (await cookies()).get(COOKIE)?.value;
   if (!id) return false;
   const db = createAdminClient();
-  const { data } = await db.from("devices").select("id,last_seen_at").eq("student_id", userId)
+  const { data, error } = await db.from("devices").select("id,last_seen_at").eq("student_id", userId)
     .eq("fingerprint_hash", hash(id)).is("revoked_at", null).maybeSingle();
+  if (error) throw new Error("Device lookup failed"); // refuse the request, but do not sign the student out
   if (!data) return false;
   if (Date.now() - new Date(data.last_seen_at).getTime() > 10 * 60_000) {
     await db.from("devices").update({ last_seen_at: new Date().toISOString() }).eq("id", data.id);

@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { logout } from "@/app/(auth)/actions";
 import { requireAdmin, type AdminRole } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { Icon } from "@/components/Icon";
 import { Wordmark } from "@/components/Wordmark";
 import { AdminNav } from "./AdminNav";
 
@@ -13,6 +14,8 @@ const SECTIONS: { href: string; label: string; roles: AdminRole[]; badge?: "paym
   { href: "/admin/students", label: "Students", roles: ["operations", "superadmin"], badge: "payments" },
   { href: "/admin/settings", label: "Settings", roles: ["operations", "superadmin"] },
 ];
+
+const ROLE: Record<AdminRole, string> = { author: "Author", reviewer: "Reviewer", operations: "Operations", superadmin: "Superadmin" };
 
 async function counts() {
   const db = createAdminClient();
@@ -37,16 +40,16 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <div className="shell admin">
       <aside className="sidebar admin-side" aria-label="Admin sidebar">
-        <Wordmark />
-        <div className="admin-tag">Team area</div>
-        <AdminNav items={items} />
+        <Wordmark width={116} />
+                <AdminNav items={items} />
         <div className="nav-spacer" />
-        <Link href="/" className="nav-link">Back to student site</Link>
-        <div className="side-user"><span className="avatar" aria-hidden="true">{viewer.name.trim().charAt(0).toUpperCase() || "?"}</span><div><b>{viewer.name}</b><span style={{ textTransform: "capitalize" }}>{viewer.role}</span></div></div>
+        <div className="side-user"><span className="avatar" aria-hidden="true">{viewer.name.trim().charAt(0).toUpperCase() || "?"}</span><span><b>{viewer.name}</b><small>{ROLE[viewer.role]}</small></span>
+          <form action={logout}><button className="icon-btn" aria-label="Log out" title="Log out"><Icon name="logout" size={18} /></button></form></div>
       </aside>
       <div className="main">
         <nav className="admin-top" aria-label="Admin sections">
           <AdminNav items={items} horizontal />
+          <form action={logout}><button className="nav-link" aria-label="Log out"><Icon name="logout" size={18} /></button></form>
         </nav>
         <main className="content">{children}</main>
       </div>

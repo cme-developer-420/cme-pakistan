@@ -10,7 +10,7 @@ export function Robot({ plan }: { plan: "free" | "monthly" | "yearly" }) {
   return (
     <Link href="/plans" className="robot" aria-label="AI Tutor — locked on Free, see plans" title="AI Tutor is part of the paid plans">
       <DoctorRobot />
-      <span className="lock-badge"><Icon name="lock" size={13} /></span>
+      <span className="lock-badge"><Icon name="lock" size={11} /></span>
     </Link>
   );
 }

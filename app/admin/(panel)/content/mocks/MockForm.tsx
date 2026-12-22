@@ -7,7 +7,7 @@ export function MockForm({ scopes, defCount, defMinutes }: { scopes: string[]; d
   const [m, action, pending] = useActionState<MockMsg, FormData>(createMock, {});
   return (
     <form action={action} className="form card">
-      <h2 style={{ fontSize: 20 }}>New mock exam</h2>
+      <h2>New mock exam</h2>
       <label>Name<input name="title" required maxLength={200} /></label>
       <label>Scope (block, module or subject)<input name="scope" list="scopes" autoComplete="off" /><datalist id="scopes">{scopes.map((s) => <option key={s} value={s} />)}</datalist></label>
       <div className="field-row">

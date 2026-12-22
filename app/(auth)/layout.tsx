@@ -1,9 +1,8 @@
 import { Montserrat } from "next/font/google";
-import { Icon } from "@/components/Icon";
 import { Wordmark } from "@/components/Wordmark";
 import { WarmUp } from "./WarmUp";
 
-const brand = Montserrat({ subsets: ["latin"], weight: ["300", "400"], display: "swap", variable: "--font-brand" });
+const brand = Montserrat({ subsets: ["latin"], weight: ["400"], display: "swap", variable: "--font-brand" });
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -30,22 +29,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </svg>
 
       <header className="auth-head">
-        <Wordmark tone="cover" width={474} priority />
+        <Wordmark tone="cover" width={190} priority />
         <p className="auth-name">Clinicals Made Easy</p>
-        <p className="auth-tagline">Notes, MCQs and an AI tutor. Every topic, one place.</p>
-        <span className="auth-rule" aria-hidden="true" />
       </header>
 
       <WarmUp />
-      <main className="auth-card">
-        {children}
-        <p className="auth-secure"><Icon name="shield" size={16} /> Secure access to your notes and practice</p>
-      </main>
+      <main className="auth-card">{children}</main>
 
-      <footer className="auth-foot">
-        <span>© {new Date().getFullYear()} Clinicals Made Easy. All rights reserved.</span>
-        <span aria-hidden="true">·</span><span>Notes</span><span aria-hidden="true">·</span><span>MCQs</span><span aria-hidden="true">·</span><span>AI Tutor</span>
-      </footer>
+      <footer className="auth-foot">{`© ${new Date().getFullYear()} Clinicals Made Easy`}</footer>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export default async function ChapterList() {
           <tr key={c.id}><td><Link href={`/admin/content/chapters/${c.id}`}><b>{c.title}</b></Link></td>
             <td>{(c.chapter_topics as unknown[]).length || <span className="status-err">No topic</span>}</td>
             <td><span className={`status-pill ${c.status}`}>{c.status.replaceAll("_", " ")}</span></td>
-            <td>{c.text_status === "ready" ? "Ready" : c.text_status === "failed" ? "Failed — try again" : "Preparing…"}</td></tr>
+            <td>{c.text_status === "ready" ? "Ready" : c.text_status === "failed" ? "Failed, try again" : "Preparing…"}</td></tr>
         ))}
         {!data?.length && <tr><td colSpan={4} className="muted">No chapters yet.</td></tr>}
       </tbody></table></div>

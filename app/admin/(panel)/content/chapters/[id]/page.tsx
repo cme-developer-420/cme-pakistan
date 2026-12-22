@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -18,8 +19,8 @@ export default async function ChapterDetail({ params }: { params: Promise<{ id: 
   const canEdit = v.role === "author" || v.role === "superadmin";
   return (
     <div className="stack">
-      <p><Link href="/admin/content/chapters">← All chapters</Link></p>
-      <h2 style={{ fontSize: 22 }}>{c.title}</h2>
+      <Link href="/admin/content/chapters" className="back-link"><Icon name="back" size={16} /> All chapters</Link>
+      <h2>{c.title}</h2>
       <p className="muted">{c.page_count ?? "?"} pages</p>
       {c.review_note && <p className="notice">Reviewer’s note: {c.review_note}</p>}
       <FileLifecycle id={c.id} table="chapters" status={c.status} textStatus={c.text_status} textError={c.text_error} canEdit={canEdit} />

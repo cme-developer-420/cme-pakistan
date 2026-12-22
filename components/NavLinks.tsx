@@ -9,29 +9,31 @@ type Item = { href: string; label: string; icon: Parameters<typeof Icon>[0]["nam
 
 export const mainNav: Item[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
+  { href: "/browse", label: "Curriculum", icon: "layers" },
   { href: "/qbank", label: "MCQ Bank", icon: "list" },
-  { href: "/mocks", label: "Mock Exams", icon: "timer" },
-  { href: "/quiz-builder", label: "Quiz Builder", icon: "sliders" },
   { href: "/notes", label: "Notes", icon: "book" },
-  { href: "/analytics", label: "Analytics", icon: "chart" },
+  { href: "/quiz-builder", label: "Quiz Builder", icon: "sliders" },
+  { href: "/mocks", label: "Mock Exams", icon: "timer" },
   { href: "/plans", label: "AI Tutor", icon: "bot", tutor: true }, // opens the AI Tutor panel; Free goes to Plans
-  { href: "/plans", label: "Plans", icon: "crown" },
 ];
 
 export const libraryNav: Item[] = [
-  { href: "/search", label: "Search", icon: "search" },
+  { href: "/analytics", label: "Analytics", icon: "chart" },
   { href: "/bookmarks", label: "Bookmarks", icon: "bookmark" },
+];
+
+export const accountNav: Item[] = [
+  { href: "/plans", label: "Plans", icon: "crown" },
   { href: "/contact", label: "Talk to a real person", icon: "phone" },
   { href: "/settings", label: "Settings", icon: "gear" },
 ];
 
-export const mobileNav: Item[] = [
+const mobileNav: Item[] = [
   { href: "/", label: "Home", icon: "dashboard" },
   { href: "/qbank", label: "MCQs", icon: "list" },
   { href: "/notes", label: "Notes", icon: "book" },
-  { href: "/analytics", label: "Analytics", icon: "chart" },
-  { href: "/settings", label: "More", icon: "more" },
 ];
+const moreNav: Item[] = [...mainNav.filter((i) => ["/browse", "/quiz-builder", "/mocks"].includes(i.href)), ...libraryNav, ...accountNav];
 
 /** Marks a nav link the moment it is clicked, until the new page is ready. Must sit inside a <Link>. */
 export function LinkPending() {
@@ -39,7 +41,7 @@ export function LinkPending() {
   return <span className="link-pending" data-pending={pending || undefined} aria-hidden="true" />;
 }
 
-export function NavLinks({ items, size, aiLocked = true }: { items: Item[]; size?: number; aiLocked?: boolean }) {
+export function NavLinks({ items, size = 19, aiLocked = true }: { items: Item[]; size?: number; aiLocked?: boolean }) {
   const path = usePathname();
   return (
     <>
@@ -54,7 +56,7 @@ export function NavLinks({ items, size, aiLocked = true }: { items: Item[]; size
             <Icon name={i.icon} size={size} /><span>{i.label}</span><Icon name="lock" size={14} /><LinkPending />
           </Link>
         );
-        const active = i.href === "/" ? path === "/" : path.startsWith(i.href);
+        const active = i.href === "/" ? path === "/" : path.startsWith(i.href) || (i.href === "/browse" && path.startsWith("/topic"));
         return (
           <Link
             key={i.href}
@@ -72,20 +74,26 @@ export function NavLinks({ items, size, aiLocked = true }: { items: Item[]; size
   );
 }
 
+/** Phone bar: Home, MCQs, the docked doctor (Robot sits in the empty middle slot), Notes, More (every other section). */
 export function BottomNav() {
   const path = usePathname();
+  const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const link = (i: Item) => (
+    <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined}>
+      <Icon name={i.icon} />
+      <span>{i.label}</span>
+      <LinkPending />
+    </Link>
+  );
   return (
     <nav className="bottom-nav" aria-label="Main">
-      {mobileNav.map((i) => {
-        const active = i.href === "/" ? path === "/" : path.startsWith(i.href);
-        return (
-          <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}>
-            <Icon name={i.icon} />
-            <span>{i.label}</span>
-            <LinkPending />
-          </Link>
-        );
-      })}
+      {mobileNav.slice(0, 2).map(link)}
+      <span className="robot-slot" aria-hidden="true" />
+      {link(mobileNav[2])}
+      <details key={path} className="more">
+        <summary aria-current={moreNav.some((i) => on(i.href)) ? "page" : undefined}><Icon name="more" /><span>More</span></summary>
+        <div className="more-sheet"><NavLinks items={moreNav} /></div>
+      </details>
     </nav>
   );
 }

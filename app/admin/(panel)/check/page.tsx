@@ -1,9 +1,13 @@
+import { pktDay } from "@/lib/time";
 import Link from "next/link";
+import { Empty } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { approveBatch } from "./actions";
 
 type Item = { kind: string; id: string; title: string; topic: string; author: string | null; at: string; mine: boolean; batch?: string | null };
+
+const KIND: Record<string, string> = { mcq: "MCQ", note: "Notes", chapter: "Textbook chapter", mock: "Mock exam", edit: "Change" };
 
 export default async function CheckPage({ searchParams }: { searchParams: Promise<{ published?: string; sentback?: string; error?: string; skipped?: string }> }) {
   const me = await requireAdmin(["reviewer", "superadmin"]);
@@ -19,13 +23,13 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
     db.from("profiles").select("id, display_name").neq("role", "student"),
   ]);
   const name = Object.fromEntries((team.data ?? []).map((t) => [t.id, t.display_name]));
-  const t = (x: unknown) => (x as { title: string } | null)?.title ?? "—";
+  const t = (x: unknown) => (x as { title: string } | null)?.title ?? "";
   const items: Item[] = [
     ...(m.data ?? []).map((x) => ({ kind: "mcq", id: x.id, title: `${x.stem.slice(0, 90)}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id, batch: x.import_batch_id })),
-    ...(n.data ?? []).map((x) => ({ kind: "note", id: x.id, title: `${x.title} (${x.kind} notes)`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
-    ...(c.data ?? []).map((x) => ({ kind: "chapter", id: x.id, title: `${x.title} (textbook chapter)`, topic: "—", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
-    ...(k.data ?? []).map((x) => ({ kind: "mock", id: x.id, title: `${x.title} (mock exam)`, topic: "—", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
-    ...(e.data ?? []).map((x) => ({ kind: "edit", id: x.id, title: `Change to published ${x.target_kind}`, topic: "—", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(n.data ?? []).map((x) => ({ kind: "note", id: x.id, title: `${x.title}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(c.data ?? []).map((x) => ({ kind: "chapter", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(k.data ?? []).map((x) => ({ kind: "mock", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(e.data ?? []).map((x) => ({ kind: "edit", id: x.id, title: `Change to published ${x.target_kind}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
   ];
   const batches = new Map<string, Item[]>();
   for (const i of items) if (i.batch) batches.set(i.batch, [...(batches.get(i.batch) ?? []), i]);
@@ -39,19 +43,19 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
       <div className="stack">
         {[...batches.entries()].map(([b, list]) => (
           <section key={b} className="card">
-            <h2 style={{ fontSize: 18 }}>Imported batch · {list.length} questions</h2>
+            <h2>Imported batch, {list.length} questions</h2>
             <p className="muted">Open a few questions first (at least 10%, minimum 3), then approve the batch. Your own questions are skipped.</p>
             <ul className="list">{list.slice(0, 5).map((i) => <li key={i.id}><Link href={`/admin/check/mcq/${i.id}`}>{i.title}</Link></li>)}{list.length > 5 && <li className="muted">…and {list.length - 5} more</li>}</ul>
             <form action={approveBatch} style={{ marginTop: 8 }}><input type="hidden" name="batch" value={b} /><button className="btn-primary" style={{ padding: "0 20px" }}>Approve this batch</button></form>
           </section>
         ))}
-        <div className="card table-wrap"><table className="t"><thead><tr><th>What</th><th>Kind</th><th>Topic</th><th>Author</th><th>Sent</th></tr></thead><tbody>
+        {!items.length && <Empty icon="check" title="Nothing is waiting to be checked">New MCQs, notes and mock exams appear here when an author sends them.</Empty>}
+        {single.length > 0 && <div className="card table-wrap"><table className="t"><thead><tr><th>What</th><th>Kind</th><th>Topic</th><th>Author</th><th>Sent</th></tr></thead><tbody>
           {single.map((i) => (
             <tr key={i.kind + i.id}><td><Link href={`/admin/check/${i.kind}/${i.id}`}><b>{i.title}</b></Link>{i.mine && <span className="muted"> (yours)</span>}</td>
-              <td>{i.kind}</td><td>{i.topic}</td><td>{i.author ?? "—"}</td><td>{new Date(i.at).toLocaleDateString("en-GB")}</td></tr>
+              <td>{KIND[i.kind]}</td><td>{i.topic}</td><td>{i.author ?? ""}</td><td>{pktDay(i.at)}</td></tr>
           ))}
-          {!single.length && !batches.size && <tr><td colSpan={5} className="muted">Nothing is waiting. 🎉</td></tr>}
-        </tbody></table></div>
+        </tbody></table></div>}
       </div>
     </>
   );

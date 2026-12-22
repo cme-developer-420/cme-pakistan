@@ -36,7 +36,7 @@ try {
   const img = (await svc.from("notes").select("id,r2_key,text_status,status,text_error").eq("title", "TEST image-only note").single()).data;
   ok("PDF without a text layer is flagged (failed, kept as draft, no OCR)", img?.text_status === "failed" && img.status === "draft" && !!img.text_error, img?.text_error);
   const pg = await A.get(`/admin/content/notes/${img.id}`);
-  ok("admin page shows 'Failed — try again' for it", /Failed — try again/.test(pg.text));
+  ok("admin page shows 'Failed, try again' for it", /Failed, try again/.test(pg.text));
 
   r = await A.submit("/admin/content/chapters/new", 'name="tt_label"', { title: "TEST chapter bad range", file: await pdf(4, true), tt_label: label, tt_from: "2", tt_to: "9", intent: "draft" });
   ok("chapter range beyond page count refused", /only 4 pages/.test(r.text) && !(await svc.from("textbook_chapters").select("id").eq("title", "TEST chapter bad range")).data?.length);

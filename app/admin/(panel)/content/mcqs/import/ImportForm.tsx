@@ -17,7 +17,7 @@ export function ImportForm() {
       </form>
       {pv.rows && (
         <section className="card">
-          <h2 style={{ fontSize: 20 }}>{good} of {pv.rows.length} rows are fine</h2>
+          <h2>{good} of {pv.rows.length} rows are fine</h2>
           <div className="table-wrap"><table className="t"><thead><tr><th>Row</th><th>Question</th><th>Problem</th></tr></thead><tbody>
             {pv.rows.map((r) => <tr key={r.line}><td>{r.line}</td><td>{r.stem.slice(0, 80)}</td><td className={r.problems.length ? "error" : "status-ok"}>{r.problems.join("; ") || "OK"}</td></tr>)}
           </tbody></table></div>

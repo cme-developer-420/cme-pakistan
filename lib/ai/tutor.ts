@@ -5,6 +5,7 @@ import { pagesOf } from "@/lib/ai/chunks";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
 import type { Viewer } from "@/lib/auth/session";
+import { isTestTitle, seesTest } from "@/lib/student/test-content";
 
 export type Source = { label: string; href: string | null };
 export type Usage = { plan: Viewer["plan"]; dayUsed: number; dayLimit: number; monthUsed: number; monthLimit: number; overDaily: boolean };
@@ -51,7 +52,7 @@ async function gate(v: Viewer, feature: Feature): Promise<{ ok: true } | Extract
 }
 const refund = (v: Viewer, feature: Feature) => createAdminClient().rpc("ai_refund", { p_student: v.id, p_feature: feature });
 
-async function retrieve(question: string, topicId: string | null, limit: number): Promise<Ctx[]> {
+async function retrieve(v: Viewer, question: string, topicId: string | null, limit: number): Promise<Ctx[]> {
   const db = createAdminClient();
   const terms = keywordTerms(question);
   // normalised text: a repeat that differs only in case/spacing gets the same passages, so the exact-match cache still hits
@@ -60,7 +61,7 @@ async function retrieve(question: string, topicId: string | null, limit: number)
   let { data } = await run(topicId);
   if (topicId && !(data ?? []).length) ({ data } = await run(null));
   type R = { source_type: string; source_id: string; topic_id: string; page_from: number; page_to: number; chunk_text: string; content_version: number; source_kind: string; source_title: string; topic_title: string };
-  return ((data ?? []) as R[]).map((r, i) => ({
+  return ((data ?? []) as R[]).filter((r) => seesTest(v.email) || !(isTestTitle(r.source_title) || isTestTitle(r.topic_title))).map((r, i) => ({
     n: i + 1, text: r.chunk_text, id: r.source_id,
     key: `${r.source_type}:${r.source_id}:${r.topic_id}:${r.content_version}:${r.page_from}`,
     source: {
@@ -78,7 +79,7 @@ async function verifyHighlight(v: Viewer, from: string, text: string): Promise<C
   if (t.length < 3 || t.length > 1500 || !/^[0-9a-f-]{36}$/.test(id ?? "")) return null;
   if (kind === "note") {
     const { data: n } = await db.from("notes").select("id, kind, title, status, extracted_text, content_version, topic_id, topics(title)").eq("id", id).maybeSingle();
-    if (n?.status !== "published" || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
+    if (n?.status !== "published" || (isTestTitle(n.title) && !seesTest(v.email)) || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
     await db.from("highlights").insert({ student_id: v.id, note_id: id, selected_text: t });
     const topicTitle = (n.topics as unknown as { title: string } | null)?.title ?? "Topic";
     return { n: 1, text: t, id, key: `note:${id}:${n.content_version}`, source: { label: `${KIND_LABEL[n.kind]} › ${topicTitle} › ${n.title}`, href: `/read/note/${id}` } };
@@ -88,7 +89,7 @@ async function verifyHighlight(v: Viewer, from: string, text: string): Promise<C
       db.from("textbook_chapters").select("id, title, status, extracted_text, content_version").eq("id", id).maybeSingle(),
       db.from("chapter_topics").select("page_from, page_to, topics(title)").eq("chapter_id", id).eq("topic_id", topic).maybeSingle(),
     ]);
-    if (c?.status !== "published" || !tick) return null;
+    if (c?.status !== "published" || !tick || (isTestTitle(c.title) && !seesTest(v.email))) return null;
     const range = pagesOf(c.extracted_text).slice(tick.page_from - 1, tick.page_to).join(" ");
     if (!squash(range).includes(squash(t))) return null;
     await db.from("highlights").insert({ student_id: v.id, chapter_id: id, selected_text: t });
@@ -157,7 +158,7 @@ export async function ask(v: Viewer, input: AskInput): Promise<AskResult> {
       if (!h) return null;
       return answerFrom(v, feature, [h], { question: question || "Explain this passage.", mode: input.mode, context: input.highlight.from, highlight: { text: h.text, mode: input.highlight.mode } });
     }
-    const ctx = await retrieve(question, input.topicId ?? null, 6);
+    const ctx = await retrieve(v, question, input.topicId ?? null, 6);
     if (!ctx.length) return { answer: refusalFor(question), sources: [], refused: true, fromCache: false };
     return answerFrom(v, feature, ctx, { question, mode: input.mode, context: input.topicId ?? "all" });
   });
@@ -177,7 +178,7 @@ export async function explainMcq(v: Viewer, sessionId: string, mcqId: string): P
   return finish(v, "explain", null, `${m?.public_id ?? "MCQ"}: ${question}`, async () => {
     if (!m || m.status !== "published" || !correct) return null;
     const mcqText = [`${m.public_id}: ${m.stem}`, ...opts.map((o) => `${o.label}. ${o.text} — ${o.is_correct ? "correct" : "wrong"}. Team explanation: ${o.explanation}`), `Student chose: ${chose?.label ?? "—"}`].join("\n");
-    const ctx = await retrieve(`${m.stem} ${correct.text}`, m.topic_id, 3);
+    const ctx = await retrieve(v, `${m.stem} ${correct.text}`, m.topic_id, 3);
     return answerFrom(v, "explain", ctx, {
       question, mode: "normal", context: `mcq:${m.id}:${m.content_version}:${att.chosen_option_id}`, mcq: mcqText,
       extraSources: [{ label: `MCQ ${m.public_id} explanations`, href: null }],

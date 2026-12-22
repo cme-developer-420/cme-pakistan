@@ -41,9 +41,9 @@ try {
   // ---- no AI limit numbers anywhere student-facing ----
   r = await P.get("/plans");
   const pv = visible(r);
-  const aiBoxes = [...T(r).matchAll(/AI Tutor<\/b><p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+  const aiLines = [...T(r).matchAll(/<li>[\s\S]*?<\/li>/g)].map((m) => m[0].replace(/<[^>]+>/g, "")).filter((t) => t.includes("AI Tutor"));
   ok("Plans: Monthly says 'AI Tutor for daily study', Yearly 'AI Tutor with higher limits, best for exam season'", pv.includes("AI Tutor for daily study") && pv.includes("AI Tutor with higher limits, best for exam season"));
-  ok("Plans: AI boxes contain no numbers", aiBoxes.length === 3 && aiBoxes.every((t) => !/\d/.test(t)), JSON.stringify(aiBoxes));
+  ok("Plans: each AI Tutor line appears once and has no numbers", aiLines.length === 2 && aiLines.every((t) => !/\d/.test(t)), JSON.stringify(aiLines));
   ok("Plans: no 'questions a day / per day / per month' wording", !/questions a day|per day|per month|questions a month/i.test(pv));
   for (const [who, S] of [["paid", P], ["free", F]]) {
     const d = visible(await S.get("/"));
@@ -53,7 +53,7 @@ try {
   // ---- payment + contact details from Settings replace placeholders ----
   await svc.from("site_settings").update({ value: "" }).in("key", KEYS);
   r = await P.get("/contact");
-  ok("before saving: contact shows 'coming soon'", visible(r).includes("The CME contact number is coming soon"));
+  ok("before saving: contact shows 'coming soon'", visible(r).includes("The CME number is coming soon"));
   const BANK = `TEST Bank ${tag}\nAccount title TEST CME\nIBAN TEST-0000`, EP = `TEST Easypaisa ${tag} 0300-0000000`, PHONE = "0300-TEST-1234";
   r = await A.submit("/admin/settings", 'name="contact_number"', { contact_number: PHONE, bank_details: BANK, easypaisa_details: EP });
   ok("admin saves Easypaisa, bank and contact details in Settings", r.status === 303 || r.status === 200, r.status);
@@ -99,7 +99,7 @@ try {
     const s1 = await mkUser("promo-s1"); users.push(s1); const S1 = await new Session(s1).signIn();
     const s2 = await mkUser("promo-s2"); users.push(s2); const S2 = await new Session(s2).signIn();
     r = await S1.get(`/plans/pay?plan=yearly&code=${C.free.toLowerCase()}`);
-    ok("100% code on the buy page: 'no payment needed' + Activate button, no screenshot form", visible(r).includes("no payment needed") && visible(r).includes("Activate Yearly") && !T(r).includes("Send for verification"));
+    ok("100% code on the buy page: 'nothing to pay' + Activate button, no screenshot form", visible(r).includes("there is nothing to pay") && visible(r).includes("Activate Yearly") && !T(r).includes("Send for verification"));
     r = await S1.submit(`/plans/pay?plan=yearly&code=${C.free}`, 'aria-label="Activate with promo code"', {});
     ok("student 1: Yearly given at once", r.loc?.includes("/plans?activated=yearly") && (await planOf(s1)) === "yearly", r.loc);
     const { data: sub1 } = await svc.from("subscriptions").select("plan, starts_at, ends_at, payment_id").eq("student_id", s1.id);
@@ -130,7 +130,7 @@ try {
     const s5 = await mkUser("promo-s5"); users.push(s5); const S5 = await new Session(s5).signIn();
     r = await S5.get(`/plans/pay?plan=yearly&code=${C.half}`);
     const t5 = visible(r);
-    ok("40% code: buy page shows Rs 1,500 → Rs 900 and 'Send Rs 900'", t5.includes(`${C.half} applied — 40% off`) && t5.includes("You pay Rs 900") && t5.includes("Send Rs 900") && T(r).includes("<s>Rs 1,500</s>"), t5.slice(0, 300));
+    ok("40% code: buy page shows Rs 1,500 → Rs 900 and 'Send Rs 900'", t5.includes(`${C.half} applied, 40% off`) && t5.includes("You pay Rs 900") && t5.includes("Send Rs 900") && T(r).includes("<s>Rs 1,500</s>"), t5.slice(0, 300));
     const txn = `TEST-${tag}-1`;
     r = await S5.submit(`/plans/pay?plan=yearly&code=${C.half}`, "Send for verification", { method: "easypaisa", transaction_id: txn, screenshot: await png() });
     ok("payment proof sent with the code", r.loc?.includes("/plans?submitted=1"), r.loc);
@@ -140,13 +140,13 @@ try {
     ok("redemption linked to the payment (pending, 40%, Rs 1,500 → Rs 900)", red5?.status === "pending" && red5.amount_pkr === 900 && red5.list_price_pkr === 1500 && red5.discount_percent === 40);
     r = await A.get(`/admin/students/payments/${pay.id}`);
     ok("admin payment check shows Rs 900 and the promo code", T(r).includes("Rs 900") && T(r).includes(`Promo code ${C.half}: 40% off Rs 1,500`));
-    r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified — activate plan", { checked: "1" });
+    r = await A.submit(`/admin/students/payments/${pay.id}`, "Verified, activate plan", { checked: "1" });
     ok("admin verifies → Yearly active, redemption applied", r.loc?.includes("done=verified") && (await planOf(s5)) === "yearly"
       && (await svc.from("promo_redemptions").select("status, subscription_id").eq("payment_id", pay.id).single()).data.status === "applied");
     r = await S5.get("/plans");
-    ok("student payment history shows the code, discount and Rs 900", visible(r).includes("Payment history") && visible(r).includes(`${C.half} · 40% off`) && visible(r).includes("Rs 900"));
+    ok("student payment history shows the code, discount and Rs 900", visible(r).includes("Payment history") && visible(r).includes(`${C.half}, 40% off`) && visible(r).includes("Rs 900"));
     r = await S1.get("/plans");
-    ok("student payment history shows the 100% code (Rs 0, activated)", visible(r).includes(`${C.free} · 100% off`) && visible(r).includes("Activated"));
+    ok("student payment history shows the 100% code (Rs 0, activated)", visible(r).includes(`${C.free}, 100% off`) && visible(r).includes("Activated"));
     r = await A.get(`/admin/students/${s5.id}`);
     ok("admin student page payment history shows the promo", visible(r).includes(`promo ${C.half} (40% off)`));
     r = await A.get(`/admin/students/${s1.id}`);

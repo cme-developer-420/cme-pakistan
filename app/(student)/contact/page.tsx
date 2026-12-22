@@ -1,3 +1,4 @@
+import { Empty } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function Contact() {
@@ -8,11 +9,14 @@ export default async function Contact() {
   return (
     <>
       <h1>Talk to a real person</h1>
-      <section className="card" style={{ marginTop: 16 }}>
-        {number ? (<><p>Call or message the CME team on:</p>
-          <p style={{ fontSize: 28, fontWeight: 800, whiteSpace: "pre-wrap" }}>{tel.length >= 7 ? <a href={`tel:${tel}`}>{number}</a> : number}</p></>)
-          : <p className="muted">The CME contact number is coming soon.</p>}
-      </section>
+      <div style={{ marginTop: 20 }}>
+        {number ? (
+          <section className="card" style={{ maxWidth: 640 }}>
+            <p className="muted" style={{ margin: 0 }}>Call or message the CME team about your account, a payment or a mistake in the material.</p>
+            <p className="contact-no">{tel.length >= 7 ? <a href={`tel:${tel}`}>{number}</a> : number}</p>
+          </section>)
+          : <Empty icon="phone" title="The CME number is coming soon">You will be able to call or message the team here about your account, a payment or a mistake in the material.</Empty>}
+      </div>
     </>
   );
 }

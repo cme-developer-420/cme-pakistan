@@ -42,8 +42,8 @@ export async function savePracticeAnswer(sessionId: string, mcqId: string, optio
   if (!m || m.s.mode !== "practice" || m.s.finished_at || !m.s.question_ids.includes(mcqId)) return { ok: false };
   const prev = m.s.answers[mcqId] ?? {};
   const st: AnswerState = { ...prev, o: optionId, c: clampConf(meta.confidence) ?? prev.c, s: (prev.s ?? 0) + clampSeconds(meta.seconds) };
-  await createAdminClient().from("quiz_sessions").update({ answers: { ...m.s.answers, [mcqId]: st } }).eq("id", sessionId);
-  return { ok: true };
+  const { error } = await createAdminClient().from("quiz_sessions").update({ answers: { ...m.s.answers, [mcqId]: st } }).eq("id", sessionId);
+  return { ok: !error };
 }
 
 /** Flag toggle, and "opened notes" (assisted) marker. Allowed in tutor/practice; never in mock. */
@@ -88,16 +88,16 @@ export async function reportMcq(mcqId: string, reason: string): Promise<{ ok: bo
   return { ok: true };
 }
 
-export async function toggleBookmarkQuiet(mcqId: string): Promise<{ on: boolean }> {
+export async function toggleBookmarkQuiet(mcqId: string): Promise<{ on: boolean; error?: string }> {
   const v = await requireViewer();
   const db = createAdminClient();
   const { data: has } = await db.from("bookmarks").select("id").eq("student_id", v.id).eq("target_type", "mcq").eq("target_id", mcqId).maybeSingle();
   if (has) { await db.from("bookmarks").delete().eq("id", has.id); return { on: false }; }
-  if (!(await canRead(mcqId))) return { on: false };
+  if (!(await canRead(mcqId))) return { on: false, error: "This question is not open on your plan." };
   if (v.plan === "free") {
     const { data: lim } = await db.from("site_settings").select("value").eq("key", "free_bookmark_limit").single();
     const { count } = await db.from("bookmarks").select("id", { count: "exact", head: true }).eq("student_id", v.id);
-    if ((count ?? 0) >= (parseInt(lim?.value ?? "20", 10) || 20)) return { on: false };
+    if ((count ?? 0) >= (parseInt(lim?.value ?? "20", 10) || 20)) return { on: false, error: "Your bookmarks are full on the Free plan. Remove one first." };
   }
   await db.from("bookmarks").insert({ student_id: v.id, target_type: "mcq", target_id: mcqId });
   revalidatePath("/bookmarks");
