@@ -31,6 +31,11 @@ export async function runCleanup(): Promise<CleanupReport> {
         rep.purgedMcqs++;
       } catch (e) { rep.failures.push(`mcq ${m.id}: ${(e as Error).message}`); }
     }
+    // Flashcards removed 7 days ago (the same grace as notes): picture and row go; students' review rows go with the card.
+    const { data: cards } = await db.from("flashcards").select("id, image_r2_key").eq("status", "removed").lte("removed_at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(200);
+    for (const c of cards ?? []) {
+      try { if (c.image_r2_key) await r2Delete(c.image_r2_key); await db.from("flashcards").delete().eq("id", c.id); } catch (e) { rep.failures.push(`card ${c.id}: ${(e as Error).message}`); }
+    }
     // Payment screenshots: object + key removed after retention; the payment row stays permanently.
     const { data: shots } = await db.from("payments").select("id, screenshot_r2_key").not("screenshot_r2_key", "is", null).lte("screenshot_purge_after", now).limit(200);
     for (const p of shots ?? []) {

@@ -207,3 +207,7 @@ Removed); phone-usable for payments and publishing.
 - No student screen says "being prepared" or "coming soon". Without content it shows the real structure or an
   example marked as an example. Example medicine comes only from `docs/AI-TEST-PACK.md`.
 - Free preview size and AI limits are never shown to students as numbers.
+
+### Structure follows the wireframes (23 Dec 2026)
+- `docs/wireframe-map.md` decides what is on each student screen and where. Student styles live in `app/student.css` (after `globals.css`).
+- Navy buttons open things (`.btn-navy`); gold (`.btn`) only for the one next step. One AI panel, no AI page. Motion only for panels and menus; cards fade in with CSS; "reduce motion" is respected.

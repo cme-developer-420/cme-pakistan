@@ -9,7 +9,7 @@ const SURE = ["", "You were not sure", "You were fairly sure", "You were sure"];
 export async function Review({ items, answers, keys }: { items: QItem[]; answers: Record<string, AnswerState>; keys: Record<string, Key> }) {
   const topics = new Map((await getCatalog()).topics.map((t) => [t.id, t.title]));
   return (
-    <section className="card" style={{ marginTop: 24 }}>
+    <section className="card review">
       <h2>Review</h2>
       {items.map((q, i) => {
         const a = answers[q.id], k = keys[q.id], right = a?.o === k?.correctId;

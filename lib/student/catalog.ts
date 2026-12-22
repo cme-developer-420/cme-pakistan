@@ -52,6 +52,9 @@ export const placeOf = (cat: Catalog, topicId: string | null) => {
   return topic && subject && mod && block ? { topic, subject, mod, block } : null;
 };
 
+/** Module, subject and topic names for a set of questions. */
+export const placesOf = (cat: Catalog, topicIds: string[]) => Object.fromEntries([...new Set(topicIds)].flatMap((id) => { const p = placeOf(cat, id); return p ? [[id, { mod: p.mod.title, subject: p.subject.title, topic: p.topic.title }]] : []; }));
+
 export const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 /** "8 MCQs, 3 notes"; whatever is missing is left out, never shown as 0. */
 export const countLine = (c: { mcqs: number; notes: number }) => [c.mcqs && plural(c.mcqs, "MCQ"), c.notes && plural(c.notes, "note")].filter(Boolean).join(", ");

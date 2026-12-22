@@ -13,11 +13,11 @@ export default async function AdminHome() {
   const viewer = await requireAdmin();
   const db = createAdminClient();
   const head = (t: string) => db.from(t).select("id", { count: "exact", head: true });
-  const [pay, m, n, c, k, ed, rep, failed, failedC, orphanN, chapters, linked, cleanup, conn] = await Promise.all([
+  const [pay, m, n, c, k, ed, cards, rep, failed, failedC, orphanN, chapters, linked, cleanup, conn] = await Promise.all([
     head("payments").eq("status", "pending"),
     head("mcqs").eq("status", "waiting_for_checking"), head("notes").eq("status", "waiting_for_checking"),
     head("textbook_chapters").eq("status", "waiting_for_checking"), head("mock_exams").eq("status", "waiting_for_checking"),
-    head("content_edits").eq("status", "waiting_for_checking"),
+    head("content_edits").eq("status", "waiting_for_checking"), head("flashcards").eq("status", "waiting_for_checking"),
     head("content_reports").eq("status", "open"),
     head("notes").eq("text_status", "failed").neq("status", "removed"),
     head("textbook_chapters").eq("text_status", "failed").neq("status", "removed"),
@@ -29,7 +29,7 @@ export default async function AdminHome() {
   ]);
   const linkedIds = new Set((linked.data ?? []).map((x) => x.chapter_id));
   const orphanChapters = (chapters.data ?? []).filter((x) => !linkedIds.has(x.id)).length;
-  const review = (m.count ?? 0) + (n.count ?? 0) + (c.count ?? 0) + (k.count ?? 0) + (ed.count ?? 0);
+  const review = (m.count ?? 0) + (n.count ?? 0) + (c.count ?? 0) + (k.count ?? 0) + (ed.count ?? 0) + (cards.count ?? 0);
   const orphans = (orphanN.count ?? 0) + orphanChapters;
   const failedAll = (failed.count ?? 0) + (failedC.count ?? 0);
 

@@ -7,19 +7,20 @@ import { approveBatch } from "./actions";
 
 type Item = { kind: string; id: string; title: string; topic: string; author: string | null; at: string; mine: boolean; batch?: string | null };
 
-const KIND: Record<string, string> = { mcq: "MCQ", note: "Notes", chapter: "Textbook chapter", mock: "Mock exam", edit: "Change" };
+const KIND: Record<string, string> = { mcq: "MCQ", note: "Notes", chapter: "Textbook chapter", mock: "Mock exam", edit: "Change", card: "Flashcard" };
 
 export default async function CheckPage({ searchParams }: { searchParams: Promise<{ published?: string; sentback?: string; error?: string; skipped?: string }> }) {
   const me = await requireAdmin(["reviewer", "superadmin"]);
   const sp = await searchParams;
   const db = createAdminClient();
   const w = "waiting_for_checking";
-  const [m, n, c, k, e, team] = await Promise.all([
+  const [m, n, c, k, e, f, team] = await Promise.all([
     db.from("mcqs").select("id,public_id,stem,author_id,created_at,import_batch_id,topics(title)").eq("status", w).order("created_at").limit(300),
     db.from("notes").select("id,title,kind,author_id,created_at,topics(title)").eq("status", w).order("created_at").limit(100),
     db.from("textbook_chapters").select("id,title,author_id,created_at").eq("status", w).order("created_at").limit(100),
     db.from("mock_exams").select("id,title,author_id,created_at").eq("status", w).order("created_at").limit(100),
     db.from("content_edits").select("id,target_kind,target_id,author_id,created_at").eq("status", w).order("created_at").limit(100),
+    db.from("flashcards").select("id,front,author_id,created_at,topics(title)").eq("status", w).order("created_at").limit(300),
     db.from("profiles").select("id, display_name").neq("role", "student"),
   ]);
   const name = Object.fromEntries((team.data ?? []).map((t) => [t.id, t.display_name]));
@@ -29,6 +30,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
     ...(n.data ?? []).map((x) => ({ kind: "note", id: x.id, title: `${x.title}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
     ...(c.data ?? []).map((x) => ({ kind: "chapter", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
     ...(k.data ?? []).map((x) => ({ kind: "mock", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(f.data ?? []).map((x) => ({ kind: "card", id: x.id, title: x.front.slice(0, 90), topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
     ...(e.data ?? []).map((x) => ({ kind: "edit", id: x.id, title: `Change to published ${x.target_kind}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
   ];
   const batches = new Map<string, Item[]>();
@@ -49,7 +51,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
             <form action={approveBatch} style={{ marginTop: 8 }}><input type="hidden" name="batch" value={b} /><button className="btn-primary" style={{ padding: "0 20px" }}>Approve this batch</button></form>
           </section>
         ))}
-        {!items.length && <Empty icon="check" title="Nothing is waiting to be checked">New MCQs, notes and mock exams appear here when an author sends them.</Empty>}
+        {!items.length && <Empty icon="check" title="Nothing is waiting to be checked">New MCQs, notes, mock exams and flashcards appear here when an author sends them.</Empty>}
         {single.length > 0 && <div className="card table-wrap"><table className="t"><thead><tr><th>What</th><th>Kind</th><th>Topic</th><th>Author</th><th>Sent</th></tr></thead><tbody>
           {single.map((i) => (
             <tr key={i.kind + i.id}><td><Link href={`/admin/check/${i.kind}/${i.id}`}><b>{i.title}</b></Link>{i.mine && <span className="muted"> (yours)</span>}</td>

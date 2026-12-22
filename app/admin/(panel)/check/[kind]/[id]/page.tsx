@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2SignedUrl } from "@/lib/r2";
 import { audit } from "@/lib/audit";
+import { CARD_SELECT, CardView, type CardRow } from "../../../content/flashcards/CardView";
 import { publishItem, sendBack } from "../../actions";
 
 type Opt = { label: string; text: string; explanation: string | null; is_correct: boolean };
@@ -54,6 +55,11 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     if (!k) notFound();
     authorId = k.author_id; status = k.status;
     body = <div className="card"><h2>{k.title}</h2><p>{(k.mock_exam_questions as unknown[]).length} questions · {k.time_limit_minutes} minutes</p></div>;
+  } else if (kind === "card") {
+    const { data: c } = await db.from("flashcards").select(CARD_SELECT).eq("id", id).maybeSingle();
+    if (!c) notFound();
+    authorId = c.author_id; status = c.status;
+    body = <CardView card={c as unknown as CardRow} />;
   } else notFound();
 
   const mine = authorId === me.id;

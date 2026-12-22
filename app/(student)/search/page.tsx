@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Empty, LockedLink } from "@/components/ui";
+import { Crumbs, Empty, LockedLink } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { countLine, getCatalog, placeOf, plural } from "@/lib/student/catalog";
 
@@ -29,24 +29,25 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const total = curriculum.length + topics.length + notes.length;
   return (
     <>
-      <h1>Search</h1>
+      <Crumbs items={[["Search"]]} />
+      <div className="page-title-row"><span className="mini big"><Icon name="search" size={28} /></span><div><h1>Search</h1><p>Modules, subjects, topics and the text inside the notes.</p></div></div>
       <form role="search" className="search page-search">
         <Icon name="search" size={18} />
         <input name="q" type="search" defaultValue={q} placeholder="Module, subject, topic or term" aria-label="Search" autoFocus={!q} />
-        <button className="btn-primary">Search</button>
+        <button className="btn-navy">Search</button>
       </form>
       {q.length === 1 && <p className="muted" role="status">Type at least 2 letters.</p>}
       {total > 0 && <p className="hit-count" role="status">{plural(total, "result")} for “{q}”</p>}
       {q.length < 2 && <div className="try">{["Anatomy", "Physiology", ...cat.modules.map((m) => m.title)].map((t) => <Link key={t} className="chip" href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link>)}</div>}
       {q.length >= 2 && total === 0 && <Empty icon="search" title={`Nothing found for “${q}”`} href="/browse" action="Browse the curriculum">Check the spelling, or try a shorter word.</Empty>}
       {groups.filter(([, r]) => r.length).map(([title, r]) => (
-        <section key={title} className="contents" aria-label={title}>
-          <h3>{title}<span className="n">{r.length}</span></h3>
+        <section key={title} className="card" aria-label={title}>
+          <div className="card-head"><h2 className="grow">{title}</h2><span className="tag">{r.length}</span></div><ul className="lines">
           {r.map((x) => (
-            <div key={x.key} className="contents-row">
+            <li key={x.key}>
               <span className="grow">{x.href ? <Link className="cover" href={x.href}><b>{x.title}</b></Link> : <b className="muted">{x.title}</b>}<small>{x.where}</small>{x.snippet && <small className="snippet">…{x.snippet}…</small>}</span>
               {x.href ? <Icon name="chev" size={17} /> : <span className="over"><LockedLink /></span>}
-            </div>))}
+            </li>))}</ul>
         </section>))}
     </>
   );

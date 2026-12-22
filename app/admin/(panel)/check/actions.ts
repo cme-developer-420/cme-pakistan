@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { applyEdit } from "@/lib/admin/publish";
 import { audit } from "@/lib/audit";
 
-const TABLE = { mcq: "mcqs", note: "notes", chapter: "textbook_chapters", mock: "mock_exams" } as const;
+const TABLE = { mcq: "mcqs", note: "notes", chapter: "textbook_chapters", mock: "mock_exams", card: "flashcards" } as const;
 type Kind = keyof typeof TABLE | "edit";
 
 export type CheckMsg = { error?: string };
@@ -23,8 +23,9 @@ export async function publishItem(fd: FormData) {
   else if (kind in TABLE) {
     const { data: row } = await db.from(TABLE[kind]).select("author_id").eq("id", id).single();
     if (row?.author_id === me.id) err = "You wrote this, so someone else must publish it.";
+    else if (kind === "card" && !(await db.from("site_settings").select("value").eq("key", "flashcard_new_per_day").maybeSingle()).data?.value) err = "Set the number of new flashcards a day in Settings first. Without it no student can start a card.";
     else {
-      const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null }).eq("id", id).eq("status", "waiting_for_checking");
+      const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null, ...(kind === "card" && { needs_check: false }) }).eq("id", id).eq("status", "waiting_for_checking");
       if (error) err = error.message.replace(/^.*?: /, "");
       else if (kind === "note" || kind === "chapter") await indexSource(kind, id).catch(() => null); // AI passages; cron retries on failure
     }

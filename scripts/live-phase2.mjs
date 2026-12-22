@@ -1,0 +1,129 @@
+// Phase 2 live proof: flashcards (written -> checked -> studied), own notes, study planner. Real website, real database, TEST data only.
+//   node scripts/live-phase2.mjs cards | plan   two independent halves, may run side by side (about a minute each)
+// Needs migration 0020, the TEST seed and the running website
+// "cards" sets "new flashcards a day" to 2 while it runs and puts the old value back. All its rows and accounts are deleted.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { ANON, BASE, URL_, PASS, Session, done, mkUser, ok, rmUser, svc } from "./live-lib.mjs";
+
+const T = Object.fromEntries((await svc.from("topics").select("id,title").like("title", "TEST Topic%")).data.map((t) => [t.title.split(" ").pop(), t.id]));
+const note = (await svc.from("notes").select("id,content_version").eq("topic_id", T.One).eq("kind", "lecture").single()).data;
+const KEY = "flashcard_new_per_day", before = (await svc.from("site_settings").select("value").eq("key", KEY).maybeSingle()).data?.value;
+const setLimit = (value) => svc.from("site_settings").upsert({ key: KEY, value }, { onConflict: "key" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pkt = (d = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date(Date.now() + d * 864e5));
+const CARDS = process.argv[2] !== "plan", PLAN = process.argv[2] !== "cards";
+const users = []; let chrome, ws, dir;
+const began = Date.now(), late = () => { if (Date.now() - began > 110000) throw new Error("out of time (110 s)"); }; // stops itself, so its rows are always removed
+const user = async (tag, role) => { const u = await mkUser(`p2${tag}`, role); users.push(u); return u; };
+
+try {
+  const [au, re, pa, fr] = await Promise.all([CARDS && user("author", "author"), CARDS && user("reviewer", "reviewer"), user("paid"), user("free")]);
+  await svc.from("subscriptions").insert({ student_id: pa.id, plan: "monthly", ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "TEST live-phase2" });
+  const [A, R, P, F] = await Promise.all([CARDS && new Session(au).signIn({ mfa: true }), CARDS && new Session(re).signIn({ mfa: true }), new Session(pa).signIn(), new Session(fr).signIn()]);
+  let r;
+
+  const ids = [], L = "/admin/content/flashcards", fields = (n) => ({ kind: "qa", front: `TEST card front ${n}`, back: `TEST card back ${n}`, source: `note:${note.id}`, mcq: "" });
+  if (CARDS) {
+  // ---- admin: write, send, check, publish ----
+  r = await A.submit(`${L}/new`, "Send for checking", { ...fields(0), source: "", intent: "submit" }); ok("a card without a source is refused in words", /Choose the notes/.test(r.text), r.status);
+  r = await A.submit(`${L}/new`, "Send for checking", { ...fields(0), kind: "image", intent: "submit" }); ok("a picture card without a picture cannot be sent", /Add the picture/.test(r.text));
+  for (const n of [1, 2, 3]) { r = await A.submit(`${L}/new`, "Send for checking", { ...fields(n), intent: "submit" }); ids.push(r.loc?.match(/flashcards\/([0-9a-f-]{36})/)?.[1]); }
+  ok("author writes three cards and sends them for checking", ids.every(Boolean) && (await svc.from("flashcards").select("status").in("id", ids)).data.every((c) => c.status === "waiting_for_checking"), r.status);
+  r = await A.get(`/admin/check/card/${ids[0]}`); ok("author cannot open the check screen", r.status !== 200, r.status);
+  await svc.from("site_settings").delete().eq("key", KEY);
+  r = await R.submit(`/admin/check/card/${ids[0]}`, ">Publish<"); ok("publishing is refused while the daily number is not set", /error=/.test(r.loc ?? "") && (await svc.from("flashcards").select("status").eq("id", ids[0]).single()).data.status === "waiting_for_checking");
+  await setLimit("2");
+  r = await P.get("/flashcards"); ok("cards waiting for checking are not counted for students", r.status === 200 && !/TEST card/.test(r.text));
+  for (const id of ids) r = await R.submit(`/admin/check/card/${id}`, ">Publish<");
+  ok("a second person publishes them", (await svc.from("flashcards").select("status,reviewer_id").in("id", ids)).data.every((c) => c.status === "published" && c.reviewer_id === re.id), r.loc);
+
+  }
+
+  // ---- free: visible but locked, no card text anywhere ----
+  r = await F.get("/flashcards"); ok("free: flashcards visible and locked, no card text", r.status === 200 && /part of the paid plans/.test(r.text) && !/TEST card/.test(r.text));
+  r = await F.get(`/flashcards/study?topic=${T.One}`); ok("free: study link goes to Plans", /\/plans/.test(r.loc ?? "") && !/TEST card/.test(r.text), r.loc);
+  r = await F.get("/planner"); ok("free: planner visible, form disabled", r.status === 200 && /<fieldset[^>]*disabled/.test(r.text)); r = await F.get("/planner/new"); ok("free: new plan sends back", /\/planner$/.test(r.loc ?? ""), r.loc);
+  for (const [who, u] of [["free", fr], ["paid", pa]]) { const sb = createClient(URL_, ANON, { auth: { persistSession: false } }); await sb.auth.signInWithPassword({ email: u.email, password: PASS });
+    const c = await sb.from("flashcards").select("front"); ok(`${who}: the API gives no cards`, !c.data?.length); const s = await sb.rpc("save_card_review", {}); ok(`${who}: the API gives no rating function`, !!s.error);
+    const w = await sb.from("own_notes").insert({ student_id: u.id, topic_id: T.One, body: "x" }); ok(`${who}: no direct write to own notes`, !!w.error); }
+  r = await P.get("/admin/content/flashcards"); ok("student gets no admin flashcards screen", r.status !== 200, r.status);
+  for (const p of ["/ospe", "/ospe?tab=viva", "/mocks?view=papers"]) { r = await P.get(p); ok(`${p} opens`, r.status === 200, r.status); }
+
+  // ---- paid student in a real browser ----
+  dir = mkdtempSync(join(tmpdir(), "cme-p2-"));
+  chrome = spawn(process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000); });
+  ws = new WebSocket(url); await new Promise((x) => { ws.onopen = x; });
+  let n = 0; const wait = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result ?? {}); wait.delete(m.id); };
+  const send = (method, params = {}, sessionId) => new Promise((res, rej) => { late(); const t = setTimeout(() => rej(new Error(`no reply: ${method}`)), 20000); wait.set(++n, (x) => { clearTimeout(t); res(x); }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" }), { sessionId: S } = await send("Target.attachToTarget", { targetId, flatten: true });
+  await send("Page.enable", {}, S); await send("Runtime.enable", {}, S); await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, S);
+  for (const [name, value] of Object.entries(P.jar)) await send("Network.setCookie", { name, value, url: BASE }, S);
+  const js = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, S)).result?.value;
+  const until = async (e) => { for (let i = 0; i < 48; i++) { if (await js(`!!(${e})`)) return true; await sleep(250); } return false; };
+  const open = async (p) => { await send("Page.navigate", { url: BASE + p }, S); await until("document.readyState === 'complete' && !document.querySelector('.sk') && document.querySelector('main')"); await sleep(1200); };
+  const text = () => js("document.querySelector('main').innerText"), btn = (t, root = "main") => js(`(() => { const b = [...document.querySelectorAll('${root} button')].find((x) => x.innerText.trim().startsWith(${JSON.stringify(t)}) && !x.disabled && !x.closest('fieldset:disabled')); b?.click(); return !!b; })()`);
+  const fill = (sel, v) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : e.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const key = (k, code) => js(`window.dispatchEvent.call(document.body, new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, code: ${JSON.stringify(code)}, bubbles: true }))`);
+  const review = async () => (await svc.from("flashcard_reviews").select("*").eq("student_id", pa.id)).data;
+
+  if (CARDS) {
+  const html = (await P.get(`/flashcards/study?topic=${T.One}`)).text; ok("only one card is sent, never the set", new Set(html.match(/TEST card front \d/g)).size === 1);
+  await open(`/flashcards/study?topic=${T.One}`);
+  ok("the answer is hidden until the card is turned", !/TEST card back/.test(await text()) && await js("document.querySelector('.rate').disabled"));
+  await key(" ", "Space"); ok("Space turns the card and shows its source", await until("/TEST card back/.test(document.querySelector('.study-card').innerText) && document.querySelector('.study-card .link')"));
+  await key("3", "Digit3"); ok("3 rates it Good and the next card comes", await until("/Card 2/.test(document.querySelector('.study-card')?.innerText)"));
+  let rows = await review(); ok("the rating is saved with a later due date", rows.length === 1 && rows[0].reps === 1 && new Date(rows[0].due_at) > new Date(Date.now() + 864e5), rows[0]?.due_at);
+  await js("document.querySelector('.study-card [aria-label=\"Mark this card\"]').click()"); await until("document.querySelector('.study-card [aria-label=\"Remove the mark\"]') && document.querySelector('.study-card').getAttribute('aria-busy') === 'false'"); await btn("Show answer"); await until("!document.querySelector('.rate').disabled"); await btn("Again");
+  ok("the third new card is held back (2 a day); the Again card returns", await until("/Card 3/.test(document.querySelector('.study-card')?.innerText)") && !/\bNew\b/.test(await js("document.querySelector('.study-card header').innerText")), await js("document.querySelector('.study-card')?.innerText"));
+  rows = await review(); const again = rows.find((x) => x.lapses > 0 || new Date(x.due_at) < new Date(Date.now() + 36e5)); ok("Again brings the card back within the hour; mark saved", rows.length === 2 && again?.marked === true, again?.due_at);
+  await open("/flashcards?show=marked"); ok("marked cards tab shows the card's topic", /TEST Topic One/.test(await text()));
+  await svc.from("flashcard_reviews").update({ due_at: new Date(Date.now() - 1000).toISOString() }).eq("student_id", pa.id); await open("/flashcards/study?set=due"); ok("due cards come back for review", /TEST card front/.test(await text()));
+  await open("/"); ok("dashboard counts the due reviews", /2\s*\n?\s*flashcards to review/i.test(await text()));
+
+  // ---- a changed source, hiding, editing ----
+  await svc.from("notes").update({ content_version: note.content_version + 1 }).eq("id", note.id); await svc.from("notes").update({ content_version: note.content_version }).eq("id", note.id);
+  ok("a changed note flags its cards", (await svc.from("flashcards").select("needs_check").in("id", ids)).data.every((c) => c.needs_check));
+  await R.submit(`${L}/${ids[0]}`, "still right"); ok("a reviewer confirms one card", (await svc.from("flashcards").select("needs_check").eq("id", ids[0]).single()).data.needs_check === false);
+  await A.submit(`${L}/${ids[1]}`, "Send for checking", { ...fields(2), back: "TEST card back changed", intent: "submit" }); ok("an edited card leaves the site until it is checked again", (await svc.from("flashcards").select("status,reviewer_id").eq("id", ids[1]).single()).data.status === "waiting_for_checking");
+  await A.submit(`${L}/${ids[2]}`, "Hide from students"); ok("author hides a card", (await svc.from("flashcards").select("status").eq("id", ids[2]).single()).data.status === "hidden");
+
+  }
+
+  if (PLAN) {
+  // ---- own notes in the reader ----
+  await open(`/read/note/${note.id}`); await until("[...document.querySelectorAll('main button')].some((b) => /Add a note|New note|Write a note/i.test(b.innerText))");
+  await js("[...document.querySelectorAll('main button')].find((b) => /Add a note|New note|Write a note/i.test(b.innerText))?.click()"); await until("document.querySelector('#own-note')"); await fill("#own-note", "TEST my private note"); await btn("Save note"); await until("!document.querySelector('#own-note')");
+  ok("own note is saved to the topic", (await svc.from("own_notes").select("topic_id,body").eq("student_id", pa.id)).data?.[0]?.body === "TEST my private note");
+  await open("/bookmarks?show=notes"); ok("own note is listed in Saved Work", /TEST my private note/.test(await text())); r = await F.get("/bookmarks?show=notes"); ok("nobody else sees it", !/TEST my private note/.test(r.text));
+
+  // ---- planner ----
+  const plan = async () => (await svc.from("study_plans").select("*, items:study_plan_items(topic_id,day)").eq("student_id", pa.id).maybeSingle()).data, days = (p) => new Set(p.items.map((i) => i.day));
+  await open("/planner/new"); await js("[...document.querySelectorAll('.plan-col input[type=checkbox]')].find((x) => !x.disabled).click()"); await fill('.plan-days input[type="number"]', "4"); await fill('.plan-off label input', pkt(1)); await btn("Add dates"); await sleep(300);
+  ok("summary counts topics, days and unavailable dates", /4 days/.test(await js("document.querySelector('.plan-sum').innerText")) && /1 unavailable/.test(await js("document.querySelector('.plan-sum').innerText")), await js("document.querySelector('.plan-sum').innerText"));
+  await btn("Review plan"); await until("document.querySelector('.plan-list')"); await btn("Create study plan"); ok("the plan is created and opens", await until("location.pathname === '/planner' && document.querySelector('.cal')"));
+  let p = await plan(); ok("topics lie on study days only", p?.items.length > 1 && !days(p).has(pkt(1)) && [...days(p)].every((d) => d >= pkt() && d <= pkt(3)), JSON.stringify([...(p ? days(p) : [])]));
+  const total = p.items.length, mine = p.items[0].topic_id;
+  await btn("Move topic"); await until("document.querySelector('.day-form')"); await fill('.day-form select', mine); await fill('.day-form input', pkt(3)); await btn("Move", ".day-form"); await until("/was moved/.test(document.querySelector('main').innerText)"); p = await plan(); ok("move topic", p.items.find((i) => i.topic_id === mine).day === pkt(3));
+  await btn("Skip day"); await until("document.querySelector('.day-form')"); await fill('.day-form input', pkt(2)); await until("document.querySelector('.day-form button:not(:disabled)')"); ok("skip form is ready", await btn("Skip this day", ".day-form")); await until("/day is off/.test(document.querySelector('main').innerText)"); p = await plan(); ok("skip day moves its topics", p.off_dates.includes(pkt(2)) && !days(p).has(pkt(2)) && p.items.length === total, await js("document.querySelector('main [aria-label=\"Quick actions\"]').innerText"));
+  await svc.from("study_plans").update({ starts_on: pkt(-2) }).eq("id", p.id); await svc.from("study_plan_items").update({ day: pkt(-1) }).eq("plan_id", p.id); await open("/planner");
+  ok("missed topics are reported honestly", /from earlier days (is|are) not done/.test(await text())); await btn("Move to the days left"); await until("!/from earlier days/.test(document.querySelector('main').innerText)"); p = await plan(); ok("missed topics move into the days left", p.items.length === total && [...days(p)].every((d) => d >= pkt()), JSON.stringify([...days(p)]) + await js("document.querySelector('main .error')?.innerText"));
+  await svc.from("study_plans").update({ ends_on: pkt(-1) }).eq("id", p.id); await svc.from("study_plan_items").update({ day: pkt(-1) }).eq("plan_id", p.id); await open("/planner"); ok("no days left is said plainly", /plan has ended/.test(await text()));
+  await open("/planner?view=list"); ok("list view opens", await js("!!document.querySelector('.plan-list')"));
+
+  }
+
+  // ---- expiry: locks again, own things stay ----
+  await svc.from("subscriptions").update({ ends_at: new Date(Date.now() - 1000).toISOString(), starts_at: new Date(Date.now() - 864e5).toISOString() }).eq("student_id", pa.id);
+  r = await P.get(`/flashcards/study?topic=${T.One}`); ok("after expiry study is locked", /\/plans/.test(r.loc ?? ""), r.loc); if (CARDS) ok("after expiry the card history is kept", (await review()).length === 2);
+  if (PLAN) { r = await P.get("/bookmarks?show=notes"); ok("after expiry own notes stay readable", /TEST my private note/.test(r.text)); ok("after expiry the study plan is kept", (await svc.from("study_plans").select("id").eq("student_id", pa.id)).data.length === 1); }
+} catch (e) { ok("the run reached its end", false, e.stack); } finally {
+  ws?.close(); chrome?.kill(); await sleep(600); if (dir) try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* Chrome still holds it */ }
+  if (CARDS) if (before === undefined) await svc.from("site_settings").delete().eq("key", KEY); else await setLimit(before);
+  if (CARDS) await svc.from("notes").update({ content_version: note.content_version }).eq("id", note.id);
+  await svc.from("flashcards").delete().in("author_id", users.map((u) => u.id)); await Promise.all(users.map(rmUser));
+}
+done();

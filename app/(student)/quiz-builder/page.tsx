@@ -1,57 +1,50 @@
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { requireViewer } from "@/lib/auth/session";
-import { getCatalog } from "@/lib/student/catalog";
-import { buildQuiz } from "./actions";
-import { QuizDemo } from "./QuizDemo";
+import { createClient } from "@/lib/supabase/server";
+import { getCatalog, plural } from "@/lib/student/catalog";
+import { modulesOf } from "@/lib/student/scope";
+import { pktDay } from "@/lib/time";
+import { buildQuiz, saveTemplate, type QuizConfig } from "./actions";
+import { Choices } from "./Choices";
 import { TopicPicker } from "./TopicPicker";
 
-const MODES = [["tutor", "Tutor", "Explains after each answer"], ["practice", "Practice", "Explains at the end"]];
-const POOLS = [["mix", "Mix of everything", ""], ["new", "Not tried yet", "Only questions you have not seen"], ["wrong", "Got wrong before", "Your past mistakes, asked again"], ["bookmarked", "Bookmarked", "The questions you saved"]];
+type Past = { id: string; mode: string; config: Partial<QuizConfig>; question_ids: string[]; started_at: string; finished_at: string | null };
 
-/** The settings half of the form. */
-function Choices() {
-  const radios = (legend: string, field: string, list: string[][]) => (
-    <fieldset className="choice"><legend>{legend}</legend>
-      {list.map(([v, l, d], i) => <label key={v}><input type="radio" name={field} value={v} defaultChecked={i === 0} /><span>{l}{d && <small>{d}</small>}</span></label>)}
-    </fieldset>);
-  return (
-    <section className="card form quiz-choices">
-      <label>Number of questions<input name="count" type="number" min={1} max={100} defaultValue={20} /><small className="muted">Up to 100</small></label>
-      {radios("Mode", "mode", MODES)}
-      {radios("Which questions", "pool", POOLS)}
-    </section>);
-}
-
-export default async function QuizBuilder({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const v = await requireViewer();
-  const sp = await searchParams;
-  const free = v.plan === "free";
-  const cat = await getCatalog();
-  const groups = cat.blocks.map((b) => ({
-    block: b.title,
-    modules: cat.modules.filter((m) => m.block_id === b.id).map((m) => ({
-      module: m.title,
-      subjects: cat.subjects.filter((s) => s.module_id === m.id).map((s) => ({
-        subject: s.title, topics: cat.topics.filter((t) => t.subject_id === s.id).map((t) => ({ id: t.id, title: t.title, mcqs: cat.countOf(t.id).mcqs })).filter((t) => t.mcqs > 0),
-      })).filter((s) => s.topics.length),
-    })).filter((m) => m.subjects.length),
-  })).filter((g) => g.modules.length);
-  const intro = <><h1>Quiz Builder</h1><p className="lede">One quiz from any mix of modules, subjects and topics.</p></>;
-
-  if (free || groups.length === 0) return (
-    <>
-      {intro}
-      <div className={free ? "unlock" : undefined}><QuizDemo paid={!free} modules={cat.modules.map((m) => m.title)} subjects={[...new Set(cat.subjects.map((s) => s.title))]} /></div>
-      <ul className="rule-list">{POOLS.slice(1).map(([, l, d]) => <li key={l}><b>{l}</b><small>{d}</small></li>)}</ul>
-    </>
-  );
+/** Quiz Builder: content tree on the left, configuration on the right; My quizzes and Saved templates behind the two buttons. */
+export default async function QuizBuilder({ searchParams }: { searchParams: Promise<{ error?: string; view?: string; from?: string }> }) {
+  const sp = await searchParams, v = await requireViewer(), free = v.plan === "free", view = sp.view === "quizzes" || sp.view === "templates" ? sp.view : null;
+  const sb = await createClient();
+  const [cat, { data: rows }, { data: facets }] = await Promise.all([
+    getCatalog(),
+    free ? { data: [] } : sb.from("quiz_sessions").select("id,mode,config,question_ids,started_at,finished_at").eq("area", "quiz_builder").order("started_at", { ascending: false }).limit(100), // RLS: own sessions only
+    free ? { data: [] } : sb.from("mcqs").select("difficulty,has_image").or("difficulty.not.is.null,has_image.eq.true").limit(5000),
+  ]);
+  const past = (rows ?? []) as Past[], from = past.find((p) => p.id === sp.from)?.config ?? {};
+  const levels = [...new Set((facets ?? []).map((f) => f.difficulty as string | null).filter((x) => !!x))].sort() as string[];
+  const tree = cat.blocks.map((b) => ({ id: b.id, title: b.title, inside: modulesOf(cat, b.id).map((m) => ({ id: m.id, title: `${m.title} module`, inside: cat.subjects.filter((s) => s.module_id === m.id).map((s) => ({
+    id: s.id, title: s.title, topics: cat.topics.filter((t) => t.subject_id === s.id).map((t) => ({ id: t.id, title: t.title, mcqs: cat.countOf(t.id).mcqs })).filter((t) => t.mcqs > 0) })) })) }));
+  const tab = (key: "templates" | "quizzes", icon: "bookmark" | "clock", label: string) => <Link className="btn-ghost" href={view === key ? "/quiz-builder" : `/quiz-builder?view=${key}`} aria-current={view === key ? "page" : undefined}><Icon name={icon} size={18} />{label}</Link>;
+  const names = (c: Partial<QuizConfig>) => { const t = (Array.isArray(c.topicIds) ? c.topicIds : []).flatMap((id) => cat.topics.find((x) => x.id === id)?.title ?? []); return t.length ? `${t.slice(0, 2).join(", ")}${t.length > 2 ? ` and ${t.length - 2} more` : ""}` : "Mixed topics"; };
+  const list = view === "templates" ? past.filter((p) => p.config.saved) : past;
   return (
     <>
-      {intro}
-      {sp.error && <p className="error" role="alert" style={{ marginBottom: 16 }}>{sp.error}</p>}
-      <form action={buildQuiz} className="grid-topic">
-        <TopicPicker groups={groups} />
-        <div><Choices /><button className="btn-primary">Start quiz</button></div>
-      </form>
-    </>
-  );
+      <div className="page-title-row"><span className="mini big"><Icon name="target" size={30} /></span><div className="grow"><h1>Quiz Builder</h1><p>One quiz from any block, module, subject or topic.</p></div>{!free && <div className="title-side">{tab("templates", "bookmark", "Saved templates")}{tab("quizzes", "clock", "My quizzes")}</div>}</div>
+      {sp.error && <p className="error" role="alert">{sp.error}</p>}
+      {free && <section className="unlock-bar unlock"><p><Icon name="lock" size={18} />Quiz Builder is part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section>}
+      {view ? (
+        <section className="card" aria-label={view === "templates" ? "Saved templates" : "My quizzes"}>
+          <div className="card-head"><Icon name={view === "templates" ? "bookmark" : "clock"} size={24} /><h2>{view === "templates" ? "Saved templates" : "My quizzes"}</h2></div>
+          {list.length === 0 ? <p className="none">{view === "templates" ? "No templates yet. Open My quizzes and save one: its choices are ready for the next quiz." : "You have not built a quiz yet."}</p>
+            : <ul className="lines">{list.map((p) => (
+              <li key={p.id}><Icon name={p.mode === "tutor" ? "cap" : "checkfile"} size={21} /><span className="grow"><b>{names(p.config)}</b><small>{plural(p.question_ids.length, "MCQ")}, {p.mode === "tutor" ? "Tutor" : "Practice"} mode, {pktDay(p.started_at)}</small></span>
+                {Array.isArray(p.config.topicIds) && <form action={saveTemplate}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="on" value={p.config.saved ? "0" : "1"} /><button className="link-btn">{p.config.saved ? "Remove template" : "Save as template"}</button></form>}
+                {view === "templates" ? <Link className="btn-navy" href={`/quiz-builder?from=${p.id}`}>Use</Link> : <Link className="btn-navy" href={`/session/${p.id}${p.finished_at ? "/result" : ""}`}>{p.finished_at ? "See results" : "Continue"}</Link>}</li>))}</ul>}
+        </section>
+      ) : (
+        <form action={buildQuiz} key={sp.from}><fieldset disabled={free} className="split wide-left bare">
+          <TopicPicker tree={tree} start={Array.isArray(from.topicIds) ? from.topicIds : []} />
+          <Choices levels={levels} start={from} images={(facets ?? []).some((f) => f.has_image)} />
+        </fieldset></form>)}
+    </>);
 }

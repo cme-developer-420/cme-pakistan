@@ -13,5 +13,5 @@ export default async function ReadChapter({ params, searchParams }: { params: Pr
   const r = await openChapterForTopic(viewer, id, topic ?? "");
   if (r.state === "missing") notFound();
   if (r.state === "open") await bumpActivity(viewer.id, "notes_opened");
-  return <ReaderShell r={r} aiLocked={viewer.plan === "free"} back={topic ? `/topic/${topic}` : null} source={`chapter:${id}:${topic}`} />;
+  return <ReaderShell r={r} aiLocked={viewer.plan === "free"} source={`chapter:${id}:${topic}`} />;
 }

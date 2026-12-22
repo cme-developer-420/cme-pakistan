@@ -2,8 +2,8 @@ import { requireStudent } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
-/** Focus layout for Tutor / Practice / Mock: no sidebar, no floating robot. */
+/** Tutor, Practice and Mock. The frame is chosen per session below, because Practice and Mock run without the AI Tutor. */
 export default async function ExamLayout({ children }: { children: React.ReactNode }) {
   await requireStudent();
-  return <div className="exam-shell">{children}</div>;
+  return children;
 }

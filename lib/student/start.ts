@@ -6,12 +6,15 @@ import { getCatalog } from "@/lib/student/catalog";
 export const MAX_SESSION = 100;
 
 /** Published MCQ ids the student may read (RLS-limited) for a set of topics, stable order. */
-export async function mcqIdsForTopics(topicIds: string[]): Promise<string[]> {
+export async function mcqIdsForTopics(topicIds: string[], only: { levels?: string[]; images?: boolean } = {}): Promise<string[]> {
   if (!topicIds.length) return [];
   const sb = await createClient();
   const out: string[] = [];
   for (let i = 0; i < topicIds.length; i += 100) {
-    const { data } = await sb.from("mcqs").select("id,public_id").in("topic_id", topicIds.slice(i, i + 100)).order("public_id").limit(5000);
+    let ask = sb.from("mcqs").select("id,public_id").in("topic_id", topicIds.slice(i, i + 100));
+    if (only.levels?.length) ask = ask.in("difficulty", only.levels);
+    if (only.images === false) ask = ask.eq("has_image", false);
+    const { data } = await ask.order("public_id").limit(5000);
     out.push(...(data ?? []).map((d) => d.id));
   }
   return out;

@@ -365,6 +365,40 @@ ok("students cannot execute rate_hit", r.rows?.[0]?.x === false);
 r = await as(U.free, "authenticated", `select count(*)::int n from rate_hits`);
 ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
 
+// ---- 0020: flashcards, own notes, planner ----
+{
+  const note = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'lecture','TEST card source','k','ready','t',$2) returning id`, [topic, U.author]))[0].id;
+  const add = (cols, vals) => suTry(`insert into flashcards (topic_id, kind, front, back, author_id${cols}) values ($1,'qa','TEST front','TEST back',$2${vals})`, [topic, U.author]);
+  ok("card without a source is refused", !!(await add("", "")).error);
+  ok("card with two sources is refused", !!(await add(", note_id, mcq_id", `,'${note}','${m0}'`)).error);
+  ok("card cannot be created published", !!(await add(", note_id, status", `,'${note}','published'`)).error);
+  const card = (await su(`insert into flashcards (topic_id, kind, front, back, author_id, note_id) values ($1,'qa','TEST front','TEST back',$2,$3) returning id`, [topic, U.author, note]))[0].id;
+  await su(`update flashcards set status='waiting_for_checking' where id=$1`, [card]);
+  ok("author cannot publish own card", /own/.test((await suTry(`update flashcards set status='published', reviewer_id=author_id where id=$1`, [card])).error ?? ""));
+  ok("a different reviewer publishes the card", !(await suTry(`update flashcards set status='published', reviewer_id=$2 where id=$1`, [card, U.reviewer])).error);
+  ok("image card needs its picture before checking", !!(await suTry(`insert into flashcards (topic_id, kind, front, back, author_id, note_id, status) values ($1,'image','f','b',$2,$3,'waiting_for_checking')`, [topic, U.author, note])).error);
+  const flag = async () => (await su(`select needs_check from flashcards where id=$1`, [card]))[0].needs_check;
+  await su(`update notes set title='TEST card source 2' where id=$1`, [note]); ok("renaming the source does not flag the card", !(await flag()));
+  await su(`update notes set content_version = content_version + 1 where id=$1`, [note]); ok("editing the source note flags its card", await flag());
+  for (const u of [U.free, U.paid]) ok(`student ${u === U.paid ? "(paid)" : "(free)"} cannot read flashcards through the API`, !!(await as(u, "authenticated", `select front from flashcards`)).error);
+  const rate = async (exp, limit, who = U.paid, id = card) => (await su(`select save_card_review($1,$2,$3::timestamptz,3.1,5.2,false,now()+interval '3 days',clock_timestamp(),current_date,$4) x`, [who, id, exp, limit]))[0].x;
+  ok("new card refused when the daily limit is used up", (await rate(null, 0)) === "limit");
+  ok("first rating is saved", (await rate(null, 5)) === "ok"); ok("the same rating sent twice counts once", (await rate(null, 5)) === "already");
+  const last = (await su(`select last_at::text t, reps from flashcard_reviews where student_id=$1`, [U.paid]))[0];
+  ok("second rating needs the last one", (await rate(last.t, 0)) === "ok" && (await su(`select reps from flashcard_reviews where student_id=$1`, [U.paid]))[0].reps === 2);
+  await su(`update flashcards set status='hidden' where id=$1`, [card]); ok("a hidden card takes no rating", (await rate(last.t, 5)) === "gone");
+  await su(`insert into own_notes (student_id, topic_id, body) values ($1,$2,'TEST private')`, [U.expired, topic]);
+  const n = async (who, t) => (await as(who, "authenticated", `select count(*)::int n from ${t}`)).rows?.[0]?.n;
+  ok("own notes: the owner still reads them after the plan ended", (await n(U.expired, "own_notes")) === 1); ok("own notes: nobody else does", (await n(U.paid, "own_notes")) === 0);
+  await su(`select save_study_plan($1,'TEST plan','2027-01-01','2027-01-03','mixed','{2027-01-02}',$2)`, [U.paid, JSON.stringify([{ topic_id: topic, day: "2027-01-01", position: 0 }])]);
+  await su(`select save_study_plan($1,'TEST plan 2','2027-01-01','2027-01-05','single',null,$2)`, [U.paid, JSON.stringify([{ topic_id: topic, day: "2027-01-03", position: 0 }])]);
+  ok("a new study plan replaces the old one", (await n(U.paid, "study_plans")) === 1 && (await n(U.paid, "study_plan_items")) === 1);
+  ok("a broken plan leaves the old plan in place", !!(await suTry(`select save_study_plan($1,'x','2027-02-01','2027-01-01','mixed',null,'[]')`, [U.paid])).error && (await n(U.paid, "study_plan_items")) === 1);
+  ok("another student sees no plan and no review", (await n(U.free, "study_plans")) === 0 && (await n(U.free, "study_plan_items")) === 0 && (await n(U.free, "flashcard_reviews")) === 0);
+  for (const t of ["flashcard_reviews", "own_notes", "study_plans", "study_plan_items"]) ok(`student cannot write ${t} directly`, !!(await as(U.paid, "authenticated", `delete from ${t}`)).error);
+  for (const f of ["flashcard_counts()", "save_card_review(uuid,uuid,timestamptz,real,real,boolean,timestamptz,timestamptz,date,int)", "save_study_plan(uuid,text,date,date,text,date[],jsonb)"]) ok(`student cannot run ${f.split("(")[0]}`, (await su(`select has_function_privilege('authenticated','public.${f}','execute') x`))[0].x === false);
+}
+
 // ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----
 if (process.argv.includes("--load")) {
   const N = 1200, PER = 100;

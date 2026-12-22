@@ -30,15 +30,16 @@ try {
   const F = await new Session(free).signIn();
 
   // ---- one AI Tutor: no separate page, panel only ----
-  let r = await P.get("/tutor");
-  ok("separate AI Tutor page removed (/tutor → 404)", r.status === 404, r.status);
+  let r = await P.get("/ai-tutor");
+  ok("separate AI Tutor page removed (/ai-tutor → 404)", r.status === 404, r.status);
+  r = await P.get("/tutor"); ok("Tutor Mode link opens a question session or the MCQ Bank, never an AI page", /\/(session\/[0-9a-f-]{36}|qbank)$/.test(r.loc ?? ""), r.loc);
   r = await P.get("/");
-  ok("paid dashboard: sidebar 'AI Tutor' is a button that opens the panel (no /tutor link)", r.status === 200 && !T(r).includes('href="/tutor') && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,400}AI Tutor/.test(T(r)));
+  ok("paid dashboard: sidebar 'AI Tutor' is a button that opens the panel (no link)", r.status === 200 && !/<a[^>]*>(?:(?!<\/a>)[\s\S])*AI Tutor/.test(T(r)) && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,400}AI Tutor/.test(T(r)));
   ok("paid dashboard: floating doctor opens the panel", T(r).includes('aria-label="Open AI Tutor"'));
   r = await F.get("/");
-  ok("Free: AI button and sidebar AI Tutor are locked and open the page that shows what it does", T(r).includes('aria-label="AI Tutor, part of the paid plans"') && /<a[^>]*href="\/ai-tutor"[^>]*>[\s\S]{0,900}?AI Tutor/.test(T(r)) && !T(r).includes('aria-label="Open AI Tutor"'));
+  ok("Free: AI button and sidebar AI Tutor are locked buttons for the same panel, no page of its own", T(r).includes('aria-label="AI Tutor, part of the paid plans"') && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,900}?AI Tutor/.test(T(r)) && !T(r).includes('aria-label="Open AI Tutor"') && !T(r).includes('href="/ai-tutor'));
   r = await F.get("/ai-tutor");
-  ok("Free AI Tutor page: an example and a link to Plans, no question box", r.status === 200 && visible(r).includes("Example conversation") && T(r).includes('href="/plans"') && !/<textarea/.test(T(r)));
+  ok("Free: /ai-tutor is 404, no question box on the page", r.status === 404 && !/<textarea/.test(T(r)));
 
   // ---- no AI limit numbers anywhere student-facing ----
   r = await P.get("/plans");

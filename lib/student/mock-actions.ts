@@ -29,7 +29,10 @@ export async function startMock(fd: FormData) {
   const { data: sess } = await db.from("mock_sessions").insert({
     student_id: v.id, mock_id: mockId, question_ids: ids, total: ids.length, deadline_at: new Date(Date.now() + mock.time_limit_minutes * 60_000).toISOString(),
   }).select("id").single();
-  redirect(`/mock/${sess!.id}`);
+  if (sess) redirect(`/mock/${sess.id}`);
+  // Another tab started the same exam a moment earlier (one open session per mock): join that one.
+  const { data: other } = await db.from("mock_sessions").select("id").eq("student_id", v.id).eq("mock_id", mockId).is("submitted_at", null).maybeSingle();
+  redirect(other ? `/mock/${other.id}` : "/mocks");
 }
 
 async function mine(id: string): Promise<MockSess | null> {

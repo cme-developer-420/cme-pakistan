@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { Crumbs } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 
 const TOPICS = [
@@ -14,7 +16,8 @@ export default async function Contact() {
   const tel = number.replace(/[^\d+]/g, "");
   return (
     <>
-      <h1>Talk to a real person</h1>
+      <Crumbs items={[["Help & Support"]]} />
+      <div className="page-title-row"><span className="mini big"><Icon name="phone" size={28} /></span><div><h1>Talk to a real person</h1><p>The CME team answers questions about payments, accounts and mistakes in the content.</p></div></div>
       <div className="reach">
         <section className="panel" aria-label="CME team">
           {number ? (<>
@@ -30,9 +33,9 @@ export default async function Contact() {
             {d.contact_reply && <div><dt>You hear back</dt><dd>{d.contact_reply}</dd></div>}
           </dl>}
         </section>
-        <section className="contents" aria-label="What to have ready">
-          <h3>What to have ready</h3>
-          {TOPICS.map(([t, x, href, go]) => <div key={t} className="contents-row"><span className="grow"><b>{t}</b><small>{x}</small></span><Link className="link" href={href}>{go}</Link></div>)}
+        <section className="card" aria-label="What to have ready">
+          <h2>What to have ready</h2><ul className="lines">
+          {TOPICS.map(([t, x, href, go]) => <li key={t}><span className="grow"><b>{t}</b><small>{x}</small></span><Link className="btn-ghost" href={href}>{go}</Link></li>)}</ul>
         </section>
       </div>
     </>

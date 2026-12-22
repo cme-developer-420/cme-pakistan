@@ -284,3 +284,13 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
   3-http 24/24; 4a 34/34; 4b 12/12; 56 33/33; 7 17/17; 8 35/35; 9 28/28; promo 58/58.
 - Open: contact number, bank and Easypaisa details are empty; no real content is published; no terms or privacy page exists;
   the example MCQ's four option explanations need the content team's review; password reset email still unproven end to end.
+
+## 23 Dec 2026 — Rebuild from the wireframes, Phase 1 and Phase 2 screens
+- Contract and page-by-page result: `docs/wireframe-map.md`. Pictures: `docs/wireframe-rebuild/after` (before = `docs/design-premium/after`).
+- Decision (Faizan, 22 Dec 2026): Phase 2 screens are built now; real function only where a spec exists. This replaces "do not build Phase 2" in the older notes.
+- Real: flashcards (admin writing, AI drafts, second-person check, FSRS review), own notes and highlights, study planner, analytics. Placement only: OSPE / Viva, past papers, emergency revision, rank.
+- Migration 0020 (run by Faizan 23 Dec): adds `flashcards`, `flashcard_reviews`, `own_notes`, `study_plans`, `study_plan_items`, three server-only functions and three triggers. RLS on all five; no policy on `flashcards` (server only); students read only their own rows and write nothing directly. No existing data changed.
+- TO DECIDE: "New flashcards a day" in Admin, Settings. Until it is filled no card can be published.
+- Only new library: `motion`. Phone, throttled: about 42 KB more JavaScript on student pages (23 KB of it Motion); reader 0.54 s before, 0.5 to 0.7 s after; curriculum's largest picture is later (0.6 s before, about 1.4 to 1.9 s after); no layout shift, 57 to 61 frames a second.
+- Checks: tsc, eslint, build clean; logic 21; db-proof 157; design 40 + 22; 3-http 24; 4a 34; 4b 12; 56 33; 7 17; 8 35 (stand-in AI); 9 28; promo 59; phase 2 cards 37, plan and notes 30. No failures. AI card drafting ran once with the real model on TEST questions; quality on real notes is not judged.
+- Tests: `node scripts/live-phase2.mjs cards` and `... plan`. Speed: `node scripts/speed.mjs`.

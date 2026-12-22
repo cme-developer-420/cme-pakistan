@@ -42,7 +42,7 @@ ok("session page payload carries NO answer keys / explanations before answering"
 r = await F.get(`/qbank/start?mcq=${paidMcq.id}&mode=tutor`);
 ok("free cannot start a paid MCQ by direct link", /qbank\?empty=1/.test(r.loc ?? ""), r.loc);
 r = await M.get(`/session/${fsid}`); ok("another student cannot open someone else's session", r.status === 404 || (r.status >= 300 && r.status < 400), r.status);
-r = await F.get("/quiz-builder"); ok("free sees Quiz Builder locked (no builder form)", r.status === 200 && !/name="mode"/.test(r.text) && /plan/i.test(r.text));
+r = await F.get("/quiz-builder"); ok("free sees Quiz Builder locked (whole form disabled)", r.status === 200 && /<fieldset disabled=""/.test(r.text) && /plan/i.test(r.text));
 r = await F.get("/mocks"); ok("free sees mocks locked (no start form)", r.status === 200 && /TEST Mock/.test(r.text) && !/Start exam/.test(r.text));
 
 r = await M.get(`/qbank/start?topic=${T.One}&mode=tutor`);

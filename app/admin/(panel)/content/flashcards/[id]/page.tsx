@@ -1,0 +1,27 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { Icon } from "@/components/Icon";
+import { CARD_KINDS, sourceOptions } from "@/lib/admin/cards";
+import { requireAdmin } from "@/lib/auth/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cardLifecycle } from "../actions";
+import { CardForm } from "../CardForms";
+import { CARD_SELECT, CardView, type CardRow } from "../CardView";
+
+export default async function EditCard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
+  const v = await requireAdmin(["author", "reviewer", "superadmin"]), { id } = await params, sp = await searchParams;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { data } = await createAdminClient().from("flashcards").select(CARD_SELECT).eq("id", id).maybeSingle(); if (!data) notFound();
+  const c = data as unknown as CardRow, canEdit = v.role !== "reviewer", editable = canEdit && ["draft", "published", "hidden"].includes(c.status);
+  const life = (op: string, label: string, ask = "Continue?") => <form action={cardLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /><ConfirmButton message={ask} className={op === "remove" ? "btn-danger" : "btn-ghost"}>{label}</ConfirmButton></form>;
+  return (
+    <><Link href="/admin/content/flashcards" className="back-link"><Icon name="back" size={16} /> All flashcards</Link>
+      <div className="page-head"><h2>Flashcard</h2><span className={`status-pill ${c.status}`}>{c.status.replaceAll("_", " ")}</span></div>
+      <div className="stack">{sp.saved && <p className="status-ok">Saved.</p>}{c.review_note && <p className="notice">Reviewer’s note: {c.review_note}</p>}
+        {c.needs_check && <div className="notice"><p>The source of this card changed after it was checked. Compare the card with the source, then change it or confirm it.</p>{v.role !== "author" && (c.author_id !== v.id ? life("confirm", "The card is still right", "You compared this card with its changed source?") : <p>You wrote this card, so someone else has to confirm it.</p>)}</div>}
+        <CardView card={c} />
+        {editable && <CardForm key={c.status} sources={await sourceOptions()} kinds={CARD_KINDS} initial={{ id, kind: c.kind, front: c.front, back: c.back, source: c.note_id ? `note:${c.note_id}` : c.chapter_id ? `chapter:${c.chapter_id}:${c.topic_id}` : "", mcq: c.mcqs?.public_id ?? "", hasImage: !!c.image_r2_key, live: c.status !== "draft" }} />}
+        {canEdit && <div className="inline-form">{c.status === "published" && life("hide", "Hide from students")}{c.status === "hidden" && life("unhide", "Show to students again")}{c.status === "waiting_for_checking" && life("recall", "Take back to draft")}{c.status === "removed" ? life("restore", "Restore") : life("remove", "Remove", "Remove this card? Students stop seeing it at once. You can restore it for a few days before it is deleted for good.")}</div>}
+      </div></>);
+}

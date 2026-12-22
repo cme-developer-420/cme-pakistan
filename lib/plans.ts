@@ -38,3 +38,10 @@ export function promoMessage(result: string, planLabel: string): string {
 
 /** The database update (migration) that adds a function/table has not been run yet. */
 export const isMissingFn = (e: { code?: string } | null) => !!e && ["PGRST202", "PGRST205", "42883", "42P01"].includes(e.code ?? "");
+
+/** What each plan opens, in one list for the public page, Plans and the buy page. No limits are named to students. */
+export const PLAN_POINTS: Record<Plan, string[]> = {
+  free: ["A preview of the notes and MCQs", "Syllabus tracker and study streak", "Everything else visible, and locked"],
+  monthly: ["Every published MCQ, with all options explained", "Lecture, textbook and revision notes", "Quiz Builder and Mock Exams", "Flashcards, planner and your own notes", AI_PITCH.monthly],
+  yearly: ["Everything in Monthly", AI_PITCH.yearly, "One payment covers the whole year"],
+};

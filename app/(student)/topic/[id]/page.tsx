@@ -2,11 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { Icon } from "@/components/Icon";
-import { PlateFigure } from "@/components/Plate";
-import { Bar, LockedLink, StatePill, subjectStyle } from "@/components/ui";
+import { Banner, Bar, Crumbs, LockedLink, StatePill, type IconName } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { countLine, getCatalog, placeOf, plural } from "@/lib/student/catalog";
+import { getCatalog, placeOf, plural } from "@/lib/student/catalog";
 import { getProgressRows, topicState } from "@/lib/student/progress";
 import { notesMeta } from "@/lib/student/reader";
 import { setNotesDone } from "@/lib/student/actions";
@@ -31,55 +30,46 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
   const pages = await notesMeta(notes);
   const marked = new Set((marks.data ?? []).map((m) => m.target_id));
   const canOpen = (open.count ?? 0) > 0;
-  const st = subjectStyle(subject.title);
   const hasNotes = c.lectures + c.textbooks > 0;
   const tried = pr?.mcqs_attempted ?? 0;
 
   return (
     <>
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <Link href="/browse">Curriculum</Link><Icon name="chev" size={13} />
-        <Link href={`/browse/${block.id}?module=${mod.id}`}>{block.title}, {mod.title}</Link><Icon name="chev" size={13} />
-        <Link href={`/browse/${block.id}?module=${mod.id}&subject=${subject.id}`} style={{ color: st.color }}>{subject.title}</Link>
-      </nav>
-      <section className="hero slim" aria-label={topic.title}>
-        <PlateFigure of={subject.title} />
-        <small>{mod.title}, {subject.title}</small>
-        <h1>{topic.title}</h1>
-        <div className="hero-meta"><StatePill state={topicState(cat, rows, id)} />{tried > 0 && c.mcqs > 0 && <div className="hero-progress" style={{ margin: 0, flex: "0 1 240px" }}><Bar pct={Math.min(100, Math.round((tried / c.mcqs) * 100))} /></div>}{countLine(c) && <small>{countLine(c)}</small>}</div>
-      </section>
+      <Crumbs items={[["Curriculum", "/browse"], [block.title, `/browse?block=${block.id}`], [mod.title, `/browse/${block.id}?module=${mod.id}`], [subject.title, `/browse/${block.id}?module=${mod.id}&subject=${subject.id}`], [topic.title]]} />
+      <Banner title={topic.title} of={subject.title} text={`${mod.title}, ${subject.title}`} chips={[...(c.mcqs ? [["checkfile", plural(c.mcqs, "MCQ")] as [IconName, string]] : []), ...(c.notes ? [["file", plural(c.notes, "note")] as [IconName, string]] : [])]} />
 
-      <div className="grid-topic">
-        <div>
+      <div className="split wide-left">
+        <div className="stack">
           {topic.learning_objectives.length > 0 && (
-            <section className="callout" style={{ marginTop: 0 }}><h2>After this topic you should be able to</h2><ul>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
+            <section className="callout"><h2>After this topic you should be able to</h2><ul>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
           {GROUPS.map(([kind, label]) => {
             const items = notes.filter((n) => n.kind === kind);
             if (!items.length) return null;
             return (
-              <section key={kind} className="contents" aria-label={label}>
-                <h3>{label}</h3>
+              <section key={kind} className="card" aria-label={label}>
+                <h2>{label}</h2><ul className="lines">
                 {items.map((r) => (
-                  <div key={r.id} className="contents-row">
-                    <Icon name={kind === "textbook" ? "library" : "book"} size={20} />
+                  <li key={r.id}>
+                    <Icon name={kind === "textbook" ? "book" : "file"} size={20} />
                     <span className="grow">
                       {r.locked ? <b className="muted">{r.title}</b> : <Link className="cover" href={r.kind === "textbook" ? `/read/chapter/${r.id}?topic=${id}` : `/read/note/${r.id}`}><b>{r.title}</b></Link>}
                       {pages.get(r) && <small>{pages.get(r)}</small>}
                     </span>
                     <span className="over">{r.locked ? <LockedLink /> : <BookmarkButton type={r.kind === "textbook" ? "chapter" : "note"} id={r.id} back={`/topic/${id}`} saved={marked.has(r.id)} />}</span>
-                  </div>))}
+                  </li>))}</ul>
               </section>);
           })}
-          {notes.length === 0 && <p className="muted" style={{ margin: 0 }}>The notes of this topic open here when they are published.</p>}
+          {notes.length === 0 && <p className="none boxed">No notes are published for this topic.</p>}
         </div>
 
         <aside className="card" aria-label="MCQs and completion">
-          <h2>{c.mcqs ? plural(c.mcqs, "MCQ") : "MCQs"}</h2>
-          <p className="muted" style={{ margin: "4px 0 16px" }}>{c.mcqs === 0 ? "They open here when they are published." : tried > 0 ? `You have tried ${tried}.` : "Every option is explained."}</p>
+          <div className="card-head"><h2 className="grow">{c.mcqs ? plural(c.mcqs, "MCQ") : "MCQs"}</h2><StatePill state={topicState(cat, rows, id)} /></div>
+          {tried > 0 && c.mcqs > 0 && <Bar pct={Math.min(100, Math.round((tried / c.mcqs) * 100))} />}
+          <p className="muted" style={{ margin: "4px 0 16px" }}>{c.mcqs === 0 ? "No MCQs are published for this topic." : tried > 0 ? `You have tried ${tried}.` : "Every option is explained."}</p>
           {c.mcqs > 0 && (canOpen ? (
             <div className="stack" style={{ gap: 8 }}>
-              <Link className="btn-link block" href={`/qbank/start?topic=${id}&mode=tutor`}>Start in Tutor mode</Link>
-              <Link className="btn-link ghost block" href={`/qbank/start?topic=${id}&mode=practice`}>Practice mode</Link>
+              <Link className="btn block" href={`/qbank/start?topic=${id}&mode=tutor`}>Start in Tutor mode</Link>
+              <Link className="btn-ghost block" href={`/qbank/start?topic=${id}&mode=practice`}>Practice mode</Link>
               <p className="muted small" style={{ margin: "4px 0 0" }}>Tutor explains after each answer. Practice explains at the end.</p>
             </div>
           ) : <LockedLink label="On paid plans" />)}

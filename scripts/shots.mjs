@@ -1,6 +1,7 @@
 // Design screenshots, desktop + mobile, through the installed Chrome (no extra dependency).
 //   node scripts/shots.mjs before            all screens into docs/design-premium/before
 //   node scripts/shots.mjs after home,plans  only the named screens
+// One run at a time may use the TEST Yearly student (the device limit signs the other one out).
 // Needs the dev server and the TEST seed. "new" = a fresh Free student (deleted again), "paid" = the TEST Yearly
 // student, "admin" = a temporary superadmin with MFA (deleted again).
 import { spawn } from "node:child_process";
@@ -11,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { BASE, PASS, Session, svc } from "./live-lib.mjs";
 
 const [, , set = "after", only = ""] = process.argv;
-const OUT = join("docs", "design-premium", set); mkdirSync(OUT, { recursive: true });
+const OUT = join("docs", "wireframe-rebuild", set); mkdirSync(OUT, { recursive: true });
 const pick = only ? only.split(",") : null;
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,24 +27,28 @@ const SCREENS = [
   ["login", null, "/login"], ["signup", null, "/signup"], ["forgot-password", null, "/forgot-password"],
   ["home", "new", "/"], ["browse", "new", "/browse"], ["block", "new", `/browse/${block}?module=${mod}`], ["qbank", "new", "/qbank"], ["quiz-builder", "new", "/quiz-builder"],
   ["mocks", "new", "/mocks"], ["notes", "new", "/notes"], ["plans", "new", "/plans"], ["pay", "new", "/plans/pay?plan=yearly"], ["search", "new", "/search?q=Blood"],
-  ["ai-tutor", "new", "/ai-tutor"], ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
+  ["ai-tutor", "new", "/tutor", null, 1500, "view"], ["welcome", null, "/welcome"], ["coverage", "new", "/analytics?view=coverage"], ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
   ["paid-home", "paid", "/"], ["paid-block", "paid", `/browse/${block}?module=${mod}`], ["paid-topic", "paid", `/topic/${topic}`], ["paid-qbank", "paid", "/qbank"],
   ["paid-quiz-builder", "paid", "/quiz-builder"], ["paid-mocks", "paid", "/mocks"], ["paid-notes", "paid", "/notes"], ["paid-reader", "paid", `/read/note/${note}`, null, 5000],
-  ["paid-plans", "paid", "/plans"], ["paid-review", "paid", "/qbank/review"], ["paid-analytics", "paid", "/analytics"], ["paid-bookmarks", "paid", "/bookmarks"],
-  ["ai-panel", "paid", `/topic/${topic}`, click("button.robot"), 2500, "view"],
+  ["paid-plans", "paid", "/plans"], ["paid-review", "paid", "/bookmarks?show=mistakes"], ["paid-coverage", "paid", "/analytics?view=coverage"], ["paid-own-notes", "paid", "/bookmarks?show=notes"], ["paid-analytics", "paid", "/analytics"], ["paid-bookmarks", "paid", "/bookmarks"],
+  ["flashcards", "new", "/flashcards"], ["planner", "new", "/planner"], ["ospe", "new", "/ospe"], ["past-papers", "new", `/mocks?block=${block}&view=papers`],
+  ["paid-flashcards", "paid", "/flashcards"], ["paid-flashcards-block", "paid", `/flashcards?block=${block}`], ["paid-flashcards-module", "paid", `/flashcards?block=${block}&module=${mod}`], ["study", "paid", `/flashcards/study?topic=${topic}`, null, 1500, "view"], ["study-answer", "paid", `/flashcards/study?topic=${topic}`, click(".study-card .btn-navy"), 1500, "view"],
+  ["paid-planner", "paid", "/planner"], ["planner-new", "paid", "/planner/new"], ["planner-list", "paid", "/planner?view=list"], ["paid-ospe", "paid", "/ospe"],
+  ["admin-flashcards", "admin", "/admin/content/flashcards"], ["admin-flashcards-new", "admin", "/admin/content/flashcards/new"],
+  ["ai-panel", "paid", `/topic/${topic}`, `[...document.querySelectorAll("button.robot, button.dock")].find((b) => b.offsetParent)?.click()`, 2500, "view"],
   ["tutor", "paid", `/qbank/start?topic=${topic}&mode=tutor`, null, 1500, "view"],
   ["tutor-answered", "paid", `/qbank/start?topic=${topic}&mode=tutor`, click(".opts .opt"), 9000],
   ["tutor-notes", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.notes-closed button, .open-notes-m')].find((b) => b.offsetParent)?.click()`, 14000, "view"],
   ["practice", "paid", `/qbank/start?topic=${topic}&mode=practice`, click(".opts .opt"), 2000, "view"],
   ["confidence-saved", "paid", `/qbank/start?topic=${topic}&mode=practice`, `${click(".opts .opt")};setTimeout(() => document.querySelectorAll('.conf .chip')[2].click(), 3000);new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
-  ["bookmark-saved", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.q-actions button')].find((b) => /Bookmark/.test(b.textContent)).click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
-  ["mock", "paid", "/mocks", `document.querySelector('form button.btn-primary')?.click()`, 6000, "view"],
+  ["bookmark-saved", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.q-meta .icon-btn')].find((b) => /Bookmark/.test(b.title)).click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
+  ["mock", "paid", "/mocks", `document.querySelector('main form button.btn-navy')?.click()`, 6000, "view"],
   ["admin-home", "admin", "/admin"], ["admin-content", "admin", "/admin/content"], ["admin-mcqs", "admin", "/admin/content/mcqs"], ["admin-notes", "admin", "/admin/content/notes"], ["admin-check", "admin", "/admin/check"],
   ["admin-students", "admin", "/admin/students"], ["admin-payments", "admin", "/admin/students?tab=payments"], ["admin-settings", "admin", "/admin/settings"],
 ].filter(([n]) => !pick || pick.includes(n));
 const need = new Set(SCREENS.map((s) => s[1]).filter(Boolean));
 
-const temp = [];
+const temp = [], began = Date.now(); // stops by itself, so the temporary accounts are always removed
 async function make(role) {
   const email = `cme.shot.${randomBytes(3).toString("hex")}@gmail.com`;
   const { data, error } = await svc.auth.admin.createUser({ email, password: PASS, email_confirm: true, user_metadata: { name: role === "student" ? "Ayesha Khan" : "Sample Admin", whatsapp: "03001234567", college: "Sample College", university: "Sample University", year: "1st Year" } });
@@ -80,7 +85,8 @@ try {
     if (mobile) await s("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/150 Mobile Safari/537.36" });
     if (person) for (const [name, value] of Object.entries(who[person].jar)) await s("Network.setCookie", { name, value, url: BASE });
     for (const [name, , path, js, ms = 700, mode] of SCREENS.filter((x) => (x[1] ?? "") === (person ?? "")).filter((_, i) => i % parts === part)) {
-      for (let go = 1; go <= 3; go++) try { // a dropped connection to Supabase gets another try
+      if (Date.now() - began > 70000) { console.log(`${device} ${name} NOT TAKEN, out of time`); continue; }
+      for (let go = 1; go <= 2; go++) try { // a dropped connection to Supabase gets another try
         await s("Page.navigate", { url: "about:blank" });
         await s("Page.navigate", { url: BASE + path });
         for (let i = 0; i < 240; i++) { await sleep(250); if (await ev("location.href !== 'about:blank' && document.readyState === 'complete' && !document.querySelector('.sk')").catch(() => false)) break; }
@@ -93,17 +99,17 @@ try {
         const h = mode === "view" ? H : Math.min(2600, Math.max(H, await ev("document.documentElement.scrollHeight")));
         if (h > H && person) await s("Emulation.setDeviceMetricsOverride", { width: W, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }).then(() => sleep(250)); // so the anchored sidebar covers the whole picture
         const over = await ev("document.documentElement.scrollWidth - innerWidth");
-        if (!mobile && person === "new" && h === H) { const low = await ev("Math.round(document.querySelector('.side-user')?.getBoundingClientRect().bottom ?? 0)"); if (low > H) console.log(`${name}: profile row ends ${low - H}px below the screen`); }
+        if (!mobile && person === "new" && h === H) { const low = await ev("Math.round(document.querySelector('.plan-chip')?.getBoundingClientRect().bottom ?? 0)"); if (low > H) console.log(`${name}: profile row ends ${low - H}px below the screen`); }
         const { data } = await s("Page.captureScreenshot", { format: "webp", quality: 72, captureBeyondViewport: true, clip: { x: 0, y: 0, width: W, height: h, scale: 1 } });
         writeFileSync(join(OUT, `${name}-${device}.webp`), Buffer.from(data, "base64"));
         if (h > H && person) await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 2 : 1, mobile });
         console.log(`${device} ${name} ${h}px${over > 0 ? `  SIDEWAYS SCROLL ${over}px` : ""}`);
         break;
-      } catch (e) { if (go === 3) console.log(`${device} ${name} FAILED ${e.message}`); }
+      } catch (e) { if (go === 2) console.log(`${device} ${name} FAILED ${e.message}`); }
     }
     await send("Target.disposeBrowserContext", { browserContextId });
   };
-  await Promise.all([null, "new", "paid", "admin"].filter((p) => p === null || need.has(p)).map(async (p) => { const parts = p === "new" ? 3 : 1; await Promise.all(Array.from({ length: parts }, (_, i) => [run("desktop", p, i, parts), run("mobile", p, i, parts)]).flat()); }));
+  await Promise.all([null, "new", "paid", "admin"].filter((p) => p === null || need.has(p)).map(async (p) => { const parts = p === "new" || p === "paid" ? 3 : 1; await Promise.all(Array.from({ length: parts }, (_, i) => [run("desktop", p, i, parts), run("mobile", p, i, parts)]).flat()); }));
 } finally {
   ws?.close(); chrome?.kill(); await sleep(800);
   if (profile) try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { console.log("Chrome kept its temporary folder:", profile); }

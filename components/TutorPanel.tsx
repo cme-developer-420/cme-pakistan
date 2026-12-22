@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { askAction, conversationAction, explainAction, historyAction, usageAction, type PastChat } from "@/lib/ai/actions";
 import type { AskReply, Source, UsageView } from "@/lib/ai/tutor";
 import type { HighlightMode, Mode } from "@/lib/ai/prompt";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { AiMark } from "./AiMark";
 import { Icon } from "./Icon";
 
@@ -58,8 +60,9 @@ function UsageNote({ u }: { u: UsageView }) {
   );
 }
 
-/** Paid plans: the floating doctor opens this small chat panel (not a page). Free never reaches it. */
-export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
+/** The one AI Tutor: doctor button, sidebar item, Highlight Ask AI and Explain my mistake all open this panel.
+ *  On Free it opens locked: a recorded example and the way to the plans. No server action runs, so AI use stays zero. */
+export function TutorPanel({ locked = false, example }: { locked?: boolean; example?: React.ReactNode }) {
   const path = usePathname();
   const topicId = /^\/topic\/([0-9a-f-]{36})/.exec(path)?.[1] ?? null;
   const [open, setOpen] = useState(false);
@@ -78,7 +81,7 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
   const loaded = useRef(false);
 
   const apply = useCallback((q: string, r: AskReply) => {
-    setMsgs((m) => [...m.slice(0, -1), r.ok ? { q, a: r.answer, refused: r.refused, sources: r.sources } : { q, error: r.error }]);
+    setMsgs((l) => [...l.slice(0, -1), r.ok ? { q, a: r.answer, refused: r.refused, sources: r.sources } : { q, error: r.error }]);
     if (r.usage) setUsage(r.usage);
     if (r.ok) { setConv(r.conversationId); setPast(null); }
   }, []);
@@ -93,26 +96,27 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.data?.type !== "cme:tutor") return;
       setOpen(true); setView("chat");
+      if (locked) return;
       const h = e.data.highlight, x = e.data.explain;
       if (h && typeof h.text === "string" && typeof h.from === "string") setHl({ text: h.text.slice(0, 1500), from: h.from.slice(0, 120) });
       else if (x && UUID.test(String(x.sessionId)) && UUID.test(String(x.mcqId))) explain({ sessionId: x.sessionId, mcqId: x.mcqId, publicId: String(x.publicId ?? "MCQ").slice(0, 20) });
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [explain]);
+  }, [explain, locked]);
 
   useEffect(() => {
     if (!open) return;
-    if (!loaded.current) { loaded.current = true; usageAction().then((r) => { setUsage(r.usage); setConfigured(r.configured); }); }
+    if (!loaded.current && !locked) { loaded.current = true; usageAction().then((r) => { setUsage(r.usage); setConfigured(r.configured); }); }
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [open]);
+  }, [open, locked]);
   useEffect(() => { if (view === "history" && past === null) historyAction().then(setPast); }, [view, past]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length, pending, open, view]);
 
   const send = (q: string, h?: { mode: HighlightMode }) => {
     const shown = h && hl ? `${H_LABEL.find(([k]) => k === h.mode)?.[1] ?? "Ask"}: “${hl.text.slice(0, 140)}${hl.text.length > 140 ? "…" : ""}”${q ? " — " + q : ""}` : q;
-    setMsgs((m) => [...m, { q: shown }]); setText("");
+    setMsgs((l) => [...l, { q: shown }]); setText("");
     start(async () => apply(shown, await askAction({ question: q, mode, topicId, conversationId: conv, highlight: h && hl ? { from: hl.from, text: hl.text, mode: h.mode } : null })));
   };
   const openPast = (id: string) => start(async () => {
@@ -126,18 +130,24 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
 
   return (
     <>
-      {showButton && !open && <button type="button" className="robot" aria-label="Open AI Tutor" title="AI Tutor" onClick={() => setOpen(true)}><AiMark /></button>}
-      {open && (
-        <aside className="tutor-panel" role="dialog" aria-label="AI Tutor">
+      <AnimatePresence>{open && (
+        <m.aside initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="tutor-panel" role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
             <span className="drawer-bot"><AiMark /></span>
             <div><b>AI Tutor</b><span>Only from CME material</span></div>
-            <button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={newChat}><Icon name="plus" size={19} /></button>
-            <button type="button" className="icon-btn" aria-label="Past conversations" title="Past conversations" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "chat" : "history")}><Icon name="clock" size={19} /></button>
+            {!locked && <><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={newChat}><Icon name="plus" size={19} /></button>
+            <button type="button" className="icon-btn" aria-label="Past conversations" title="Past conversations" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "chat" : "history")}><Icon name="clock" size={19} /></button></>}
             <button type="button" className="icon-btn" aria-label="Close AI Tutor" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
           </header>
           {usage && <UsageNote u={usage} />}
-          {view === "history" ? (
+          {locked ? (
+            <div className="chat-log locked-tutor">
+              <h3>Ask about anything in your notes</h3>
+              <p className="muted">Short answers from CME material only, with the source. In English, Roman Urdu or Urdu.</p>
+              {example}
+              <Link className="btn-link block" href="/plans" onClick={() => setOpen(false)}><Icon name="lock" size={16} />Part of the paid plans. See plans</Link>
+            </div>
+          ) : view === "history" ? (
             <div className="chat-log" aria-label="Past conversations">
               <h3>Past conversations</h3>
               {past === null ? <p className="muted">Loading…</p> : past.length === 0 ? <p className="muted">No past conversations yet.</p> : (
@@ -164,10 +174,10 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
                     <p className="muted">Write in English, Roman Urdu or Urdu. The answer comes back the same way, with its source.</p>
                     <div className="chips">{STARTERS.map((x) => <button key={x} type="button" className="chip" onClick={() => { setText(x); input.current?.focus(); }}>{x.trim()}…</button>)}</div>
                   </div>)}
-                {msgs.map((m, i) => (
+                {msgs.map((x, i) => (
                   <div key={i} className="chat-turn">
-                    <div className="bubble-q">{m.q}</div>
-                    {m.a != null || m.error ? <Answer m={m} /> : <div className="bubble-a typing" aria-label="Thinking"><i /><i /><i /></div>}
+                    <div className="bubble-q">{x.q}</div>
+                    {x.a != null || x.error ? <Answer m={x} /> : <div className="bubble-a typing" aria-label="Thinking"><i /><i /><i /></div>}
                   </div>
                 ))}
                 <div ref={end} />
@@ -183,8 +193,8 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
               </form>
             </div>
           )}
-        </aside>
-      )}
+        </m.aside>
+      )}</AnimatePresence>
     </>
   );
 }

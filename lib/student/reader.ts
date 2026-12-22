@@ -19,10 +19,11 @@ export type Readable =
  */
 export async function openNote(noteId: string): Promise<Readable> {
   if (!/^[0-9a-f-]{36}$/.test(noteId)) return { state: "missing" };
-  const sb = await createClient();
-  const { data: allowed } = await sb.from("notes").select("id").eq("id", noteId).maybeSingle();
-  const db = createAdminClient();
-  const { data: row } = await db.from("notes").select("id, kind, title, topic_id, r2_key, page_count, status").eq("id", noteId).maybeSingle();
+  const sb = await createClient(), db = createAdminClient();
+  const [{ data: allowed }, { data: row }] = await Promise.all([ // RLS answers "may this student open it"; the second read is only for the lock card and the signing below
+    sb.from("notes").select("id").eq("id", noteId).maybeSingle(),
+    db.from("notes").select("id, kind, title, topic_id, r2_key, page_count, status").eq("id", noteId).maybeSingle(),
+  ]);
   if (!row || row.status !== "published" || !row.r2_key) return { state: "missing" };
   if (isTestTitle(row.title) && !seesTest((await requireViewer()).email)) return { state: "missing" };
   if (!allowed) return { state: "locked", kind: row.kind, id: row.id, title: row.title };

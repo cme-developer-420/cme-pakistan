@@ -1,47 +1,81 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { ExamplePage } from "@/components/Examples";
-import { ModuleCards } from "@/components/ModuleCards";
-import { Plate } from "@/components/Plate";
-import { LockedLink, subjectStyle } from "@/components/ui";
-import { getCatalog, placeOf, type NoteItem } from "@/lib/student/catalog";
-import { getProgressRows, trackerTree } from "@/lib/student/progress";
+import { Banner, Bar, Count, Crumbs, DoorCard, listWords, MINORS_HINT, subjectStyle, type IconName } from "@/components/ui";
+import { getCatalog, placeOf, plural, type NoteItem } from "@/lib/student/catalog";
+import { getProgressRows } from "@/lib/student/progress";
 import { notesMeta } from "@/lib/student/reader";
+import { blockPlate, idsIn, modulesOf, scopeOf, summary, type ScopeParams } from "@/lib/student/scope";
+import { TopicShelf } from "./TopicShelf";
 
-const TABS = [["lecture", "Lecture notes", "One set of notes for each topic."], ["textbook", "Textbook notes", "Only the textbook pages that belong to the topic."], ["revision", "Revision notes", "Short notes for quick revision."]] as const;
+const KINDS = [
+  ["lecture", "Lecture notes", "One set of notes for each topic, in the order it is taught.", "Physiology"],
+  ["textbook", "Textbook notes", "Only the textbook pages that belong to the topic you are on.", "Minors"],
+  ["revision", "Revision notes", "Short notes for quick revision before a test.", "Histology"],
+] as const;
 
-export default async function NotesTab({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+const hrefOf = (n: NoteItem) => (n.kind === "textbook" ? `/read/chapter/${n.id}?topic=${n.topic_id}` : `/read/note/${n.id}`);
+
+/** CME Notes: the kind first, then block, module, subject and topic, one drawn screen per step. */
+export default async function Notes({ searchParams }: { searchParams: Promise<ScopeParams & { kind?: string }> }) {
   const sp = await searchParams;
-  const [kind, label, about] = TABS.find((t) => t[0] === sp.kind) ?? TABS[0];
-  const [cat, rows] = await Promise.all([getCatalog(), getProgressRows()]);
-  const items = cat.notes.filter((n) => n.kind === kind);
-  const pages = await notesMeta(items);
-  // Grouped by module in curriculum order; notes without a topic close the list.
-  const groups = [...cat.blocks.flatMap((b) => cat.modules.filter((m) => m.block_id === b.id)).map((m) => ({
-    title: m.title,
-    items: cat.subjects.filter((s) => s.module_id === m.id).flatMap((s) => cat.topics.filter((t) => t.subject_id === s.id)).flatMap((t) => items.filter((n) => n.topic_id === t.id)),
-  })), { title: "General", items: items.filter((n) => !placeOf(cat, n.topic_id)) }].filter((g) => g.items.length);
-  const row = (n: NoteItem) => {
-    const p = placeOf(cat, n.topic_id), st = p && subjectStyle(p.subject.title);
-    return (
-      <div key={`${n.id}-${n.topic_id}`} className="contents-row">
-        {st ? <span className="art" style={{ ["--tint" as string]: st.tint, ["--spine" as string]: st.color }}><Plate of={p.subject.title} /></span> : <Icon name="book" size={20} />}
-        <span className="grow">
-          {n.locked ? <b className="muted">{n.title}</b> : <Link className="cover" href={n.kind === "textbook" ? `/read/chapter/${n.id}?topic=${n.topic_id}` : `/read/note/${n.id}`}><b>{n.title}</b></Link>}
-          <small>{[p && `${p.subject.title}, ${p.topic.title}`, pages.get(n)].filter(Boolean).join(", ")}</small>
-        </span>
-        {n.locked ? <span className="over"><LockedLink /></span> : <Icon name="chev" size={17} />}
-      </div>);
-  };
-  return (
+  const kind = KINDS.find(([k]) => k === sp.kind);
+  if (!kind) return (
     <>
-      <h1>Notes</h1>
-      <p className="lede" style={{ marginBottom: 16 }}>{about}</p>
-      <nav className="tabs" aria-label="Kinds of notes" >
-        {TABS.map(([k, l]) => <Link key={k} href={`/notes?kind=${k}`} aria-current={k === kind ? "page" : undefined}>{l}</Link>)}
-      </nav>
-      {groups.length === 0 ? <><ExamplePage /><div className="sec-head"><h2>{label} by module</h2></div><ModuleCards cat={cat} tree={trackerTree(cat, rows)} /></>
-        : groups.map((g) => <section key={g.title} className="contents" aria-label={g.title}><h3>{g.title}</h3>{g.items.map(row)}</section>)}
-    </>
-  );
+      <div className="page-title-row"><span className="mini big"><Icon name="file" size={28} /></span><div><h1>CME Notes</h1><p>Three kinds of notes, read inside the website.</p></div></div>
+      <Banner title="Notes for understanding and for the exam" text="Every topic has its own notes, next to its MCQs." of="Foundation" chips={[["layers", "Follows your curriculum"], ["shield", "Checked by a second person"], ["bot", "Ask about any line"]]} />
+      <div className="doors">{KINDS.map(([k, t, d, plate]) => <DoorCard key={k} href={`/notes?kind=${k}`} of={plate} title={t} text={d} />)}</div>
+    </>);
+
+  const [k, label, about] = kind, [cat, rows] = await Promise.all([getCatalog(), getProgressRows()]);
+  const { block, mod, subject } = scopeOf(cat, sp), items = cat.notes.filter((n) => n.kind === k), of = (ids: string[]) => items.filter((n) => n.topic_id && ids.includes(n.topic_id));
+  const at = (q: string) => `/notes?kind=${k}${q}`;
+  const trail: [string, string?][] = [["CME Notes", "/notes"], [label, at("")], ...(block ? [[block.title, at(`&block=${block.id}`)] as [string, string]] : []), ...(mod ? [[mod.title, at(`&module=${mod.id}`)] as [string, string]] : []), ...(subject ? [[subject.title] as [string]] : [])];
+  trail[trail.length - 1] = [trail.at(-1)![0]];
+  const here = subject ? `&subject=${subject.id}` : mod ? `&module=${mod.id}` : block ? `&block=${block.id}` : "";
+  const kinds = <nav className="seg" aria-label="Kind of notes">{KINDS.map(([x, t]) => <Link key={x} href={`/notes?kind=${x}${here}`} aria-current={x === k ? "page" : undefined}>{t}</Link>)}</nav>;
+  const band = (icon: IconName, title: string, sub: string, facts: [IconName, number, string][], pct?: { done: number; total: number; pct: number }) => (
+    <section className="navy-band" aria-label={title}><span className="mini big"><Icon name={icon} size={28} /></span><div className="grow"><h2>{title}</h2><p>{sub}</p></div>
+      {pct && pct.done > 0 && <div className="band-prog"><small>Overall progress</small><Bar pct={pct.pct} /><small>{pct.done} of {pct.total} topics done</small></div>}
+      <dl>{facts.filter(([, n]) => n > 0).map(([i, n, l]) => <div key={l}><Icon name={i} size={20} /><dd>{n}</dd><dt>{l}{n === 1 ? "" : "s"}</dt></div>)}</dl></section>);
+
+  // ---- topics of a subject ----
+  if (subject && mod && block) {
+    const st = subjectStyle(subject.title), topics = cat.topics.filter((t) => t.subject_id === subject.id), mine = of(topics.map((t) => t.id)), pages = await notesMeta(mine);
+    const cards = mine.map((n) => ({ id: `${n.id}-${n.topic_id}`, topic: placeOf(cat, n.topic_id)!.topic.title, title: n.title, meta: pages.get(n) ?? "", href: n.locked ? null : hrefOf(n) }));
+    return (
+      <><Crumbs items={trail} /><Banner tone="light" icon="file" title={label} text={about} of={subject.title} />
+        {band(st.icon, subject.title, `${mod.title} module, ${block.title}`, [["list", topics.length, "topic"], ["file", mine.length, k === "textbook" ? "part" : "note"]])}
+        <div className="section-row"><div><h2 className="block-title">Select a topic</h2><p>{subject.title === "Minors" ? `${MINORS_HINT}.` : `${label} for each topic of ${subject.title}.`}</p></div>{kinds}</div>
+        {cards.length ? <TopicShelf cards={cards} plate={subject.title} tint={st.tint} color={st.color} /> : <p className="none boxed">No {label.toLowerCase()} are published in {subject.title} for {mod.title}.</p>}</>);
+  }
+
+  // ---- subjects of a module ----
+  if (mod && block) {
+    const subjects = cat.subjects.filter((s) => s.module_id === mod.id);
+    return (
+      <><div className="section-row top"><h1>Notes</h1>{kinds}</div><Crumbs items={trail} />
+        {band("layers", mod.title, `${block.title}, ${label.toLowerCase()}`, [["layers", subjects.length, "subject"], ["file", of(idsIn(cat, { module: mod.id })).length, "note"]])}
+        <h2 className="block-title">Select a subject</h2>
+        <div className="doors">{subjects.map((s) => { const n = of(idsIn(cat, { subject: s.id })).length, st = subjectStyle(s.title); return <DoorCard key={s.id} href={at(`&subject=${s.id}`)} of={s.title} title={s.title} tint={st.tint} spine={st.color} text={n ? plural(n, k === "textbook" ? "part" : "note") : s.title === "Minors" ? MINORS_HINT : undefined} />; })}</div></>);
+  }
+
+  // ---- modules of a block ----
+  if (block) {
+    const s = summary(cat, rows, idsIn(cat, { block: block.id })), mods = modulesOf(cat, block.id);
+    return (
+      <><div className="page-title-row"><span className="mini big"><Icon name="file" size={28} /></span><div><h1>{label}</h1><p>{about}</p></div></div>
+        <nav className="block-tabs" aria-label="Blocks">{cat.blocks.map((b) => <Link key={b.id} href={at(`&block=${b.id}`)} aria-current={b.id === block.id ? "page" : undefined}><Icon name="layers" size={22} /><span><b>{b.title}</b><small>{listWords(modulesOf(cat, b.id).map((m) => m.title))}</small></span></Link>)}</nav>
+        <Crumbs items={trail} />
+        {band("layers", block.title, listWords(mods.map((m) => m.title)), [["layers", mods.length, "module"], ["list", s.topics, "topic"], ["file", of(idsIn(cat, { block: block.id })).length, "note"]], { done: s.done, total: s.topics, pct: s.pct })}
+        <div className="section-row"><h2 className="block-title">Select a module</h2><Link className="btn-ghost" href={`/browse?block=${block.id}`}>{block.title} overview</Link></div>
+        <div className="doors two-up">{mods.map((m) => { const ids = idsIn(cat, { module: m.id }), x = summary(cat, rows, ids); return <DoorCard key={m.id} href={at(`&module=${m.id}`)} of={m.title} title={m.title} text={<><span className="tags"><Count icon="layers" n={cat.subjects.filter((q) => q.module_id === m.id).length} one="subject" /><Count icon="list" n={x.topics} one="topic" /><Count icon="file" n={of(ids).length} one="note" /></span>{x.done > 0 && <Bar pct={x.pct} />}</>} />; })}</div></>);
+  }
+
+  // ---- blocks ----
+  const loose = items.filter((n) => !placeOf(cat, n.topic_id));
+  return (
+    <><Crumbs items={trail} /><Banner tone="light" icon="file" title={label} text={about} of="Minors" />
+      <div className="section-row"><h2 className="block-title">Select a block</h2>{kinds}</div>
+      <div className="doors">{cat.blocks.map((b) => <DoorCard key={b.id} href={at(`&block=${b.id}`)} of={blockPlate(cat, b.id)} title={b.title} text={listWords(modulesOf(cat, b.id).map((m) => m.title))} />)}</div>
+      {loose.length > 0 && <section className="card" aria-label="General"><h2>General</h2><ul className="lines">{loose.map((n) => <li key={n.id}><Icon name="file" size={20} />{n.locked ? <b className="grow muted">{n.title}</b> : <Link className="grow" href={hrefOf(n)}><b>{n.title}</b></Link>}</li>)}</ul></section>}</>);
 }

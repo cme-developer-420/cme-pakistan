@@ -39,6 +39,13 @@ export default async function SettingsPage() {
           <button className="btn-primary">Save</button>
         </form>
 
+        <form action={saveSettings} className="card form" aria-label="Flashcards">
+          <h2>Flashcards</h2>
+          <p className="muted">How many cards a student may start for the first time each day. Cards that come back for review are not limited. While this is empty, no card can be published.</p>
+          <label>New flashcards a day<input name="flashcard_new_per_day" type="number" min={1} max={999} defaultValue={s.flashcard_new_per_day} /></label>
+          <button className="btn-primary">Save</button>
+        </form>
+
         {viewer.role === "superadmin" && (
           <section className="card">
             <h2>Team members and roles</h2>

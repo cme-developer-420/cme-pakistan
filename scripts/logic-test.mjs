@@ -153,3 +153,39 @@ test("chunking: pages split at sentence ends under 1200 chars, tiny pages skippe
   assert.ok(parts.length >= 2 && parts.every((x) => x.length <= 1200) && parts.join(" ") === long);
   assert.deepEqual(C.pagesOf("p1 text\n\np2 text"), ["p1 text", "p2 text"]);
 });
+
+// ---- FSRS-5 and the study planner ----
+const F = await import(root + "lib/student/fsrs.ts");
+const PL = await import(root + "lib/student/plan-days.ts");
+test("FSRS: a new card gets the published first stabilities; 90% recall when t = S", () => {
+  const o = F.outcomes(null, 0);
+  assert.deepEqual([1, 2, 3, 4].map((g) => o[g].stability), [0.40255, 1.18385, 3.173, 15.69105]);
+  assert.deepEqual([1, 2, 3, 4].map((g) => o[g].days), [0, 1, 3, 16]);
+  assert.ok(Math.abs(o[1].difficulty - 7.1949) < 1e-9); assert.ok(Math.abs(F.recall(12, 12) - 0.9) < 1e-9);
+});
+test("FSRS: worked example, Good after 3 days, checked by hand from the formulas", () => {
+  const s = 3.173, d = 5.2824, r = (1 + (19 / 81) * (3 / s)) ** -0.5;
+  const want = s * (Math.exp(1.54575) * (11 - d) * s ** -0.1192 * (Math.exp(1.01925 * (1 - r)) - 1) + 1);
+  const got = F.outcomes({ stability: s, difficulty: d }, 3)[3];
+  assert.ok(Math.abs(got.stability - want) < 1e-9 && got.days > 3, `${got.stability} ${want}`);
+});
+test("FSRS: Hard ≤ Good < Easy, Again never raises stability, difficulty stays in 1..10, over many states", () => {
+  for (const s of [0.02, 0.4, 3, 20, 400, 9000]) for (const d of [1, 3.3, 7, 10]) for (const t of [0, 1, 4, 60, 900]) {
+    const o = F.outcomes({ stability: s, difficulty: d }, t);
+    assert.ok(o[2].days <= o[3].days && o[3].days < o[4].days && o[1].days === 0);
+    if (t >= 1) assert.ok(o[1].stability <= s + 1e-9);
+    for (const g of [1, 2, 3, 4]) assert.ok(o[g].difficulty >= 1 && o[g].difficulty <= 10 && Number.isFinite(o[g].stability) && o[g].stability > 0);
+  }
+});
+test("planner: every topic once, only on study days, days evenly filled", () => {
+  const topics = Array.from({ length: 17 }, (_, i) => ({ id: `t${i}`, subject: `s${i % 3}` })), days = PL.daysBetween("2027-01-01", "2027-01-07").filter((d) => d !== "2027-01-03");
+  const items = PL.spread(topics, days, "mixed");
+  assert.equal(items.length, 17); assert.equal(new Set(items.map((i) => i.topic_id)).size, 17); assert.ok(items.every((i) => days.includes(i.day)));
+  const per = days.map((d) => items.filter((i) => i.day === d).length); assert.ok(Math.max(...per) - Math.min(...per) <= 1);
+});
+test("planner: one subject a day, and it says no when there are fewer days than subjects", () => {
+  const topics = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, subject: `s${i % 3}` })), subj = (id) => topics.find((t) => t.id === id).subject;
+  const items = PL.spread(topics, ["d1", "d2", "d3", "d4"], "single");
+  for (const d of ["d1", "d2", "d3", "d4"]) assert.ok(new Set(items.filter((i) => i.day === d).map((i) => subj(i.topic_id))).size <= 1);
+  assert.equal(PL.spread(topics, ["d1", "d2"], "single"), null);
+});

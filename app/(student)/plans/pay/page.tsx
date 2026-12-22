@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { Icon } from "@/components/Icon";
+import { Crumbs } from "@/components/ui";
 import { allowRate, requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { AI_PITCH, PLAN_CONFIG, isMissingFn, normalizePromo, promoMessage } from "@/lib/plans";
+import { PLAN_CONFIG, PLAN_POINTS, isMissingFn, normalizePromo, promoMessage } from "@/lib/plans";
 import { pktDay } from "@/lib/time";
 import { redeemFreePromo, submitPayment } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const UNLOCKS = ["Every published MCQ, with all options explained", "Lecture, textbook and revision notes", "Quiz Builder and Mock Exams"];
 /** What Copy puts on the clipboard: the account number of a line when it has one, else the text after its label. */
 const copyValue = (line: string) => (/PK\d{2}[A-Z0-9 ]{16,}|\d[\d -]{6,}\d/i.exec(line)?.[0] ?? line.split(/:\s*/).slice(-1)[0]).trim();
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
@@ -51,7 +51,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
 
   return (
     <>
-      <Link href="/plans" className="back-link"><Icon name="back" size={16} /> Plans</Link>
+      <Crumbs items={[["Plans", "/plans"], [c.label]]} />
       <h1 className="page-title">{free ? `Activate ${c.label}` : `Get ${c.label}`}</h1>
       {sp.error && <p className="error" role="alert">{sp.error}</p>}
       <div className="pay-layout">
@@ -113,7 +113,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
 
         <aside className={`order${yearly ? " gold" : ""}`} aria-label="Order summary">
           <h2>{c.label} plan</h2>
-          <ul className="ticks">{UNLOCKS.map((u) => <li key={u}><Icon name="check" size={16} />{u}</li>)}<li><Icon name="check" size={16} />{AI_PITCH[plan]}</li></ul>
+          <ul className="ticks">{PLAN_POINTS[plan].map((u) => <li key={u}><Icon name="check" size={16} />{u}</li>)}</ul>
           <dl>
             <dt>{yearly ? "12 months" : "1 month"}</dt><dd>{promo && promo.discount > 0 ? <s>{rs(c.pricePkr)}</s> : rs(c.pricePkr)}</dd>
             {promo && promo.discount > 0 && <><dt>Promo {code}</dt><dd>{promo.discount}% off</dd></>}

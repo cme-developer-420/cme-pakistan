@@ -1,51 +1,67 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { ExampleHall } from "@/components/Examples";
+import { Banner, Crumbs, DoorCard, listWords, Strip } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { plural } from "@/lib/student/catalog";
+import { getCatalog, plural, type Catalog } from "@/lib/student/catalog";
 import { startMock } from "@/lib/student/mock-actions";
+import { blockPlate, modulesOf } from "@/lib/student/scope";
 import { isTestTitle, seesTest } from "@/lib/student/test-content";
 import { pktDay } from "@/lib/time";
 
-const RULES = [
-  ["One timer for the whole exam", "It keeps running if you close the page. Your answers are saved as you go."],
-  ["Move between questions freely", "Flag one and come back to it from the question palette."],
-  ["No notes, hints or AI Tutor", "The same conditions as the hall."],
-  ["Marked the moment you submit", "Then every option of every question is explained."],
-] as const;
+type Mock = { id: string; title: string; question_count: number; time_limit_minutes: number; scope: { label?: string } };
+const span = (m: number) => (m >= 60 && m % 60 === 0 ? plural(m / 60, "hour") : plural(m, "minute"));
 
-export default async function Mocks() {
-  const v = await requireViewer();
-  const free = v.plan === "free";
-  const [{ data }, { data: mine }] = await Promise.all([
+/** Block a mock belongs to: its scope label is a path of the tree ("Block A › Blood") or a title in it. Null = whole year. */
+function blockOf(cat: Catalog, label = "") {
+  const parts = label.split(/[›>/,]/).map((x) => x.trim().toLowerCase()), has = (t: string) => parts.includes(t.toLowerCase());
+  return cat.blocks.find((b) => has(b.title)) ?? cat.blocks.find((b) => modulesOf(cat, b.id).some((m) => has(m.title))) ?? null;
+}
+
+/** Mock Exams: choose a block, then CME mock tests or past papers. A mock is always the exam hall: no notes, no help. */
+export default async function Mocks({ searchParams }: { searchParams: Promise<{ block?: string; view?: string }> }) {
+  const sp = await searchParams, v = await requireViewer(), free = v.plan === "free";
+  const [cat, { data }, { data: mine }] = await Promise.all([
+    getCatalog(),
     (await createClient()).from("mock_exams").select("id,title,question_count,time_limit_minutes,scope").eq("status", "published").order("published_at", { ascending: false }),
     createAdminClient().from("mock_sessions").select("id,mock_id,score,total,submitted_at").eq("student_id", v.id).order("started_at", { ascending: false }).limit(200),
   ]);
-  const mocks = (data ?? []).filter((m) => seesTest(v.email) || !isTestTitle(m.title));
+  const mocks = ((data ?? []) as Mock[]).filter((m) => seesTest(v.email) || !isTestTitle(m.title)), block = cat.blocks.find((b) => b.id === sp.block), papers = sp.view === "papers";
+  const locked = free && <section className="unlock-bar unlock"><p><Icon name="lock" size={18} />Mock exams are part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section>;
+  const row = (m: Mock) => {
+    const own = (mine ?? []).filter((x) => x.mock_id === m.id), running = own.some((x) => !x.submitted_at), past = own.filter((x) => x.submitted_at).slice(0, 3);
+    return (
+      <article key={m.id} className="mock-card"><span className="mini big"><Icon name="checkfile" size={26} /></span>
+        <div className="grow"><h3>{m.title}</h3><p>{m.scope.label || "Whole year"}</p>{past.map((x) => <Link key={x.id} className="link" href={`/mock/${x.id}/result`}>Scored {x.score} of {x.total} on {pktDay(x.submitted_at!)}</Link>)}</div>
+        <span className="fact"><Icon name="clock" size={19} />{span(m.time_limit_minutes)}</span><span className="fact"><Icon name="help" size={19} />{plural(m.question_count, "MCQ")}</span>
+        {free ? <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><button className="btn-navy">{running ? "Resume exam" : "Start exam"}</button></form>}
+      </article>);
+  };
+
+  if (!block) {
+    const wide = mocks.filter((m) => !blockOf(cat, m.scope.label));
+    return (
+      <>
+        <Banner title="Mock exams" icon="checkfile" of="CVS" text="Timed exams under the same conditions as the hall, marked the moment you submit." />
+        {locked}
+        <h2 className="block-title">Select a block</h2>
+        <div className="doors">{cat.blocks.map((b) => { const n = mocks.filter((m) => blockOf(cat, m.scope.label)?.id === b.id).length; return <DoorCard key={b.id} href={`/mocks?block=${b.id}`} of={blockPlate(cat, b.id)} title={b.title} text={`${listWords(modulesOf(cat, b.id).map((m) => m.title))}${n ? `, ${plural(n, "mock exam")}` : ""}`} />; })}</div>
+        {wide.length > 0 && <section aria-label="Whole year"><h2 className="block-title">Whole year</h2><div className="mock-list">{wide.map(row)}</div></section>}
+        <Strip items={[["timer", "Real exam conditions", "One timer that keeps running"], ["layers", "Follows your curriculum", "Block, module or subject"], ["chart", "Marked at once", "Every option explained after"], ["target", "Find weak areas", "Wrong answers go to Saved Work"]]} />
+      </>);
+  }
+  const list = mocks.filter((m) => blockOf(cat, m.scope.label)?.id === block.id), at = `/mocks?block=${block.id}`;
   return (
     <>
-      <h1>Mock Exams</h1>
-      <p className="lede">Timed papers that feel like the hall and are marked the moment you submit.</p>
-      {free && <section className="unlock-bar unlock"><p><Icon name="lock" size={18} />Mock exams are part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section>}
-      {mocks.length > 0 && (
-        <section className="contents" aria-label="Exams" style={{ marginBottom: 40 }}>
-          {mocks.map((m) => {
-            const own = (mine ?? []).filter((x) => x.mock_id === m.id), open = own.some((x) => !x.submitted_at), past = own.filter((x) => x.submitted_at).slice(0, 3);
-            return (
-              <div key={m.id} className="contents-row mock-row">
-                <span className="grow"><b className="mod-name">{m.title}</b><small>{[(m.scope as { label?: string }).label, plural(m.question_count, "question"), plural(m.time_limit_minutes, "minute")].filter(Boolean).join(", ")}</small>
-                  {past.map((x) => <Link key={x.id} className="link" href={`/mock/${x.id}/result`}>Scored {x.score} of {x.total} on {pktDay(x.submitted_at!)}</Link>)}</span>
-                {free ? <span className="lock"><Icon name="lock" size={16} /></span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><button className="btn-primary">{open ? "Resume exam" : "Start exam"}</button></form>}
-              </div>);
-          })}
-        </section>)}
-      {(free || mocks.length === 0) && <ExampleHall />}
-      <section aria-label="How a mock exam works">
-        <div className="sec-head"><h2>How a mock works</h2></div>
-        <ul className="rule-list" style={{ marginTop: 0 }}>{RULES.map(([t, d]) => <li key={t}><b>{t}</b><small>{d}</small></li>)}</ul>
-      </section>
-    </>
-  );
+      <Crumbs items={[["Mock Exams", "/mocks"], [block.title]]} />
+      <Banner tone="light" icon="checkfile" title={`${block.title} mock exams`} text={`${listWords(modulesOf(cat, block.id).map((m) => m.title))}.`} of={blockPlate(cat, block.id)} />
+      <nav className="block-tabs" aria-label="Blocks">{cat.blocks.map((b) => <Link key={b.id} href={`/mocks?block=${b.id}${papers ? "&view=papers" : ""}`} aria-current={b.id === block.id ? "page" : undefined}><Icon name="layers" size={24} /><span><b>{b.title}</b><small>{listWords(modulesOf(cat, b.id).map((m) => m.title))}</small></span></Link>)}</nav>
+      {locked}
+      <nav className="two-doors" aria-label="Kind of exam">
+        <Link href={`${at}&view=papers`} aria-current={papers ? "page" : undefined}><span className="mini big"><Icon name="file" size={28} /></span><span><b>Past papers</b><small>University papers of {block.title}</small></span></Link>
+        <Link href={at} aria-current={papers ? undefined : "page"}><span className="mini big"><Icon name="cap" size={28} /></span><span><b>CME mock tests</b><small>Written and checked by the CME team</small></span></Link></nav>
+      {papers ? <section aria-label="Past papers"><h2 className="block-title">Past papers, {block.title}</h2><p className="none boxed">There are no past papers on CME. Nothing here is a real paper until its answer key has been checked.</p></section>
+        : <section aria-label="CME mock tests"><h2 className="block-title">CME mock tests, {block.title}</h2>{list.length ? <div className="mock-list">{list.map(row)}</div> : <p className="none boxed">No mock test is published for {block.title}.</p>}</section>}
+    </>);
 }

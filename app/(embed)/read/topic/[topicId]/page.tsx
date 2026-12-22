@@ -15,7 +15,7 @@ export default async function TopicNotesPanel({ params, searchParams }: { params
   const viewer = await requireViewer();
   const kind = sp.kind === "textbook" ? "textbook" : "lecture";
   const items = await topicItems(topicId, kind);
-  if (!items.length) return <p className="empty">{kind === "textbook" ? "No textbook notes are published for this topic yet." : "No lecture notes are published for this topic yet."}</p>;
+  if (!items.length) return <p className="empty">{kind === "textbook" ? "No textbook notes are published for this topic." : "No lecture notes are published for this topic."}</p>;
   const pick = items.find((i) => i.id === sp.item) ?? items.find((i) => !i.locked) ?? items[0];
   const r = pick.locked ? null : kind === "textbook" ? await openChapterForTopic(viewer, pick.id, topicId) : await openNote(pick.id);
   return (
