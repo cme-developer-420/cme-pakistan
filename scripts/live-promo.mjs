@@ -36,7 +36,9 @@ try {
   ok("paid dashboard: sidebar 'AI Tutor' is a button that opens the panel (no /tutor link)", r.status === 200 && !T(r).includes('href="/tutor') && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,400}AI Tutor/.test(T(r)));
   ok("paid dashboard: floating doctor opens the panel", T(r).includes('aria-label="Open AI Tutor"'));
   r = await F.get("/");
-  ok("Free: doctor icon and sidebar AI Tutor are locked and go to Plans", T(r).includes('aria-label="AI Tutor — locked on Free, see plans"') && /<a class="nav-link" title="AI Tutor is part of the paid plans" href="\/plans"/.test(T(r)));
+  ok("Free: AI button and sidebar AI Tutor are locked and open the page that shows what it does", T(r).includes('aria-label="AI Tutor, part of the paid plans"') && /<a[^>]*href="\/ai-tutor"[^>]*>[\s\S]{0,900}?AI Tutor/.test(T(r)) && !T(r).includes('aria-label="Open AI Tutor"'));
+  r = await F.get("/ai-tutor");
+  ok("Free AI Tutor page: an example and a link to Plans, no question box", r.status === 200 && visible(r).includes("Example conversation") && T(r).includes('href="/plans"') && !/<textarea/.test(T(r)));
 
   // ---- no AI limit numbers anywhere student-facing ----
   r = await P.get("/plans");
@@ -53,7 +55,7 @@ try {
   // ---- payment + contact details from Settings replace placeholders ----
   await svc.from("site_settings").update({ value: "" }).in("key", KEYS);
   r = await P.get("/contact");
-  ok("before saving: contact shows 'coming soon'", visible(r).includes("The CME number is coming soon"));
+  ok("before saving: contact says plainly there is no number yet, nothing invented", visible(r).includes("The number appears here once the team publishes it") && !T(r).includes('href="tel:'));
   const BANK = `TEST Bank ${tag}\nAccount title TEST CME\nIBAN TEST-0000`, EP = `TEST Easypaisa ${tag} 0300-0000000`, PHONE = "0300-TEST-1234";
   r = await A.submit("/admin/settings", 'name="contact_number"', { contact_number: PHONE, bank_details: BANK, easypaisa_details: EP });
   ok("admin saves Easypaisa, bank and contact details in Settings", r.status === 303 || r.status === 200, r.status);
@@ -99,7 +101,7 @@ try {
     const s1 = await mkUser("promo-s1"); users.push(s1); const S1 = await new Session(s1).signIn();
     const s2 = await mkUser("promo-s2"); users.push(s2); const S2 = await new Session(s2).signIn();
     r = await S1.get(`/plans/pay?plan=yearly&code=${C.free.toLowerCase()}`);
-    ok("100% code on the buy page: 'nothing to pay' + Activate button, no screenshot form", visible(r).includes("there is nothing to pay") && visible(r).includes("Activate Yearly") && !T(r).includes("Send for verification"));
+    ok("100% code on the buy page: 'nothing to pay' + Activate button, no screenshot form", visible(r).toLowerCase().includes("there is nothing to pay") && visible(r).includes("Activate Yearly") && !T(r).includes("Send for verification"));
     r = await S1.submit(`/plans/pay?plan=yearly&code=${C.free}`, 'aria-label="Activate with promo code"', {});
     ok("student 1: Yearly given at once", r.loc?.includes("/plans?activated=yearly") && (await planOf(s1)) === "yearly", r.loc);
     const { data: sub1 } = await svc.from("subscriptions").select("plan, starts_at, ends_at, payment_id").eq("student_id", s1.id);

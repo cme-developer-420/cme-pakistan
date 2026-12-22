@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Icon } from "./Icon";
@@ -14,6 +15,19 @@ type Props = {
   compact?: boolean;     // notes panel inside Tutor mode
 };
 
+type Entry = { title: string; page: number };
+/** The file's own bookmarks when it has them, else its pages. Fills the contents rail of the reader. */
+async function contentsOf(doc: PDFDocumentProxy, pageFrom: number): Promise<Entry[]> {
+  const out: Entry[] = [];
+  for (const o of (await doc.getOutline().catch(() => null)) ?? []) {
+    try {
+      const dest = typeof o.dest === "string" ? await doc.getDestination(o.dest) : o.dest;
+      if (dest?.[0]) out.push({ title: o.title, page: (await doc.getPageIndex(dest[0])) + 1 });
+    } catch { /* a broken bookmark is left out */ }
+  }
+  return out.length ? out : Array.from({ length: doc.numPages }, (_, i) => ({ title: `Page ${pageFrom + i}`, page: i + 1 }));
+}
+
 /** In-site PDF reader: pages rendered on demand, selectable text, no download control. */
 export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Props) {
   const router = useRouter();
@@ -21,6 +35,8 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [ratio, setRatio] = useState(1.414);
   const [error, setError] = useState<"" | "expired" | "failed">("");
+  const [contents, setContents] = useState<Entry[]>([]);
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -34,12 +50,14 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
         const first = await loaded.getPage(1);
         const vp = first.getViewport({ scale: 1 });
         if (live) { setRatio(vp.height / vp.width); setDoc(loaded); }
+        const target = document.getElementById("reader-contents");
+        if (target && live) { const list = await contentsOf(loaded, pageFrom); if (live) { setContents(list); setRail(target); } }
       } catch (e) {
         if (live) setError(/403|expired|Unexpected server response/i.test(String(e)) ? "expired" : "failed");
       }
     })();
     return () => { live = false; task?.destroy(); };
-  }, [url]);
+  }, [url, pageFrom]);
 
   useEffect(() => {
     const el = box.current; if (!el) return;
@@ -62,6 +80,7 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact }: Prop
 
   return (
     <div ref={box} className={`pdf${compact ? " compact" : ""}`} onContextMenu={(e) => e.preventDefault()}>
+      {rail && createPortal(contents.map((c, i) => <button key={i} type="button" className="rail-link" onClick={() => box.current?.querySelectorAll(".pdf-wrap")[c.page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{c.title}</button>), rail)}
       {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
       {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} />)}
       {ask && (aiLocked
@@ -79,6 +98,7 @@ function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: n
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    let fit: ResizeObserver | null = null;
     // One render per element (guards React's double effect run in development and re-renders).
     const io = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting || el.dataset.state) return;
@@ -97,6 +117,7 @@ function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: n
         const text = document.createElement("div"); text.className = "textLayer";
         el.style.setProperty("--total-scale-factor", String(vp.scale));
         el.replaceChildren(canvas, text);
+        fit = new ResizeObserver(() => el.style.setProperty("--total-scale-factor", String(el.clientWidth / base.width))); fit.observe(el); // the AI side panel narrows the page
         await new TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
         el.dataset.state = "done";
       } catch (e) {
@@ -105,7 +126,7 @@ function Page({ doc, n, label, ratio, onExpired }: { doc: PDFDocumentProxy; n: n
       }
     }, { rootMargin: "800px 0px" });
     io.observe(el);
-    return () => io.disconnect();
+    return () => { io.disconnect(); fit?.disconnect(); };
   }, [doc, n, attempt]);
   return (
     <figure className="pdf-wrap">

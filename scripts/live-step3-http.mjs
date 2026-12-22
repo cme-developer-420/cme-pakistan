@@ -61,7 +61,7 @@ await svc.from("profiles").update({ account_status: "active" }).eq("id", uid);
 
 // plans
 const P = new Jar(LAPTOP); await P.login();
-const planText = async () => (await (await P.get("/")).text()).match(/(Free|Monthly|Yearly)(?:<!-- -->)? plan/)?.[1];
+const planText = async () => (await (await P.get("/")).text()).match(/(Free|Monthly|Yearly)(?:<!-- -->)? (?:plan|preview)/)?.[1];
 ok("new user lands on Free preview", (await planText()) === "Free");
 const { data: sub } = await svc.from("subscriptions").insert({ student_id: uid, plan: "monthly", ends_at: new Date(Date.now() + 30 * 864e5).toISOString() }).select("id").single();
 ok("active monthly subscription -> Monthly (server-derived)", (await planText()) === "Monthly");

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { pktDate } from "@/lib/time";
 import { Icon } from "./Icon";
-import { accountNav, BottomNav, libraryNav, mainNav, NavLinks } from "./NavLinks";
+import { accountNav, BottomNav, libraryNav, mainNav, NavLinks, ScrollReset } from "./NavLinks";
 import { Robot } from "./Robot";
 import { Wordmark } from "./Wordmark";
 
@@ -13,6 +13,7 @@ export function StudentShell({ children, name, year, planLabel, plan, endsAt }: 
   const today = new Date(`${pktDate()}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return (
     <div className="shell">
+      <ScrollReset />
       <aside className="sidebar" aria-label="Sidebar">
         <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark priority width={116} /></Link>
         <nav aria-label="Main">
@@ -22,11 +23,7 @@ export function StudentShell({ children, name, year, planLabel, plan, endsAt }: 
         </nav>
         <div className="nav-spacer" />
         {plan === "free" && (
-          <div className="plan-chip">
-            <b>Free plan</b>
-            <p>A free preview is open. The rest is on Yearly.</p>
-            <Link href="/plans" className="btn">See plans</Link>
-          </div>
+          <div className="plan-chip"><b>Free preview</b><span>The rest is on Yearly</span></div>
         )}
         <nav aria-label="Account"><NavLinks items={accountNav} /></nav>
         <Link href="/settings" className="side-user">

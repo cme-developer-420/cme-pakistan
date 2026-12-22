@@ -270,3 +270,17 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Bugs found on the way: a dropped database connection signed students out as "suspended"; practice and mock answers reported "saved" even when the write failed. Both fixed.
 - Checks on the final build: tsc, eslint, build clean; logic 16/16; db-proof 129/129; live-design 33/33 + 22/22; 3-http 24/24; 4a 34/34; 4b 12/12; 56 33/33; 7 17/17; 8 35/35 (stand-in AI provider); 9 28/28; promo 57/57. The failed-write path itself was not simulated.
 - Left as is: Hallmark's colour-literal findings (187, not visible to users); Inter and the cream paper are V4 and locked.
+
+## 22 Dec 2026 — Premium design run (every student screen, admin panel inherits it)
+- Direction and rules: `docs/DESIGN.md`, section "Design system update". No backend, plan, limit or migration change.
+- New: `components/Plate.tsx` (11 line drawings), `AiMark`, `ExampleQuestion`, `Examples`, `ModuleCards`, `CopyButton`,
+  `/ai-tutor` (Free example page). Removed: `DoctorRobot`.
+- No student screen says "being prepared" or "coming soon"; `live-design.mjs` checks this on every page.
+- Admin Settings has two new optional fields: `contact_hours`, `contact_reply` (shown on Talk to a real person when filled).
+- Tutor mode shows "Checking your answer" while the server replies.
+- Pictures: before = `docs/design-2026-12-22/after`, after = `docs/design-premium/after` (`node scripts/shots.mjs after`).
+  `*-with-sample-details-*` show TEST payment details, not real ones.
+- Checks: tsc, eslint, build clean; logic 16/16; db-proof 129/129; live-design access 35/35, student 22/22;
+  3-http 24/24; 4a 34/34; 4b 12/12; 56 33/33; 7 17/17; 8 35/35; 9 28/28; promo 58/58.
+- Open: contact number, bank and Easypaisa details are empty; no real content is published; no terms or privacy page exists;
+  the example MCQ's four option explanations need the content team's review; password reset email still unproven end to end.

@@ -28,9 +28,13 @@ export default async function SettingsPage() {
       <div className="stack">
         <form action={saveSettings} className="card form">
           <h2>Contact and payment details</h2>
-          <p className="muted">Shown to students on the payment page and on “Talk to a real person” as soon as you save. While a field is empty, students see “coming soon”.</p>
+          <p className="muted">Shown to students on the payment page and on “Talk to a real person” as soon as you save. A field left empty is not shown.</p>
           <label>“Talk to a real person” number<input name="contact_number" defaultValue={s.contact_number} /></label>
-          <label>Bank account details<textarea name="bank_details" defaultValue={s.bank_details} /></label>
+          <div className="field-row">
+            <label>Hours you answer<input name="contact_hours" defaultValue={s.contact_hours} placeholder="Monday to Saturday, 10 am to 8 pm" /></label>
+            <label>How soon students hear back<input name="contact_reply" defaultValue={s.contact_reply} placeholder="Within one working day" /></label>
+          </div>
+          <label>Bank account details<textarea name="bank_details" defaultValue={s.bank_details} /><small className="muted">One detail on each line, for example the title, the account number and the IBAN. Students get a Copy button on every line.</small></label>
           <label>Easypaisa details<textarea name="easypaisa_details" defaultValue={s.easypaisa_details} /></label>
           <button className="btn-primary">Save</button>
         </form>

@@ -24,7 +24,7 @@ try {
   const stu = await mkUser("pay"); users.push(stu);
   const S = await new Session(stu).signIn();
   let r = await S.get("/plans/pay?plan=yearly");
-  ok("no account details in settings → 'coming soon' state, no form, never invented numbers", r.status === 200 && r.text.includes("Payment details coming soon") && !r.text.includes("Send for verification"));
+  ok("no account details in settings → plain statement, no form, never invented numbers", r.status === 200 && r.text.includes("Payments open when the team publishes its Easypaisa and bank accounts") && !r.text.includes("Send for verification"));
 
   await svc.from("site_settings").update({ value: "TEST Easypaisa placeholder — not a real account" }).eq("key", "easypaisa_details");
   await svc.from("site_settings").update({ value: "TEST Bank placeholder — not a real account" }).eq("key", "bank_details");

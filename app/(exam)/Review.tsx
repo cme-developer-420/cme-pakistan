@@ -1,9 +1,13 @@
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { getCatalog } from "@/lib/student/catalog";
 import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 
 const SURE = ["", "You were not sure", "You were fairly sure", "You were sure"];
 
 /** Every question after the end: the choice made, the right answer, and why each option is right or wrong. */
-export function Review({ items, answers, keys }: { items: QItem[]; answers: Record<string, AnswerState>; keys: Record<string, Key> }) {
+export async function Review({ items, answers, keys }: { items: QItem[]; answers: Record<string, AnswerState>; keys: Record<string, Key> }) {
+  const topics = new Map((await getCatalog()).topics.map((t) => [t.id, t.title]));
   return (
     <section className="card" style={{ marginTop: 24 }}>
       <h2>Review</h2>
@@ -17,6 +21,7 @@ export function Review({ items, answers, keys }: { items: QItem[]; answers: Reco
               <li key={o.id} className={o.id === k?.correctId ? "right" : o.id === a?.o ? "chosen" : undefined}>
                 <b>{o.label}</b><span>{o.text}{o.id === k?.correctId && <small className="status-ok">Correct answer</small>}{o.id === a?.o && !right && <small className="status-err">Your answer</small>}<span className="muted">{k?.explanations[o.id]}</span></span>
               </li>))}</ul>
+            {topics.has(q.topicId) && <Link className="read-more" href={`/topic/${q.topicId}`}><Icon name="book" size={16} />Read about this: {topics.get(q.topicId)}</Link>}
           </article>);
       })}
     </section>

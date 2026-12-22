@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { Icon } from "@/components/Icon";
-import { LockedLink, StatePill, subjectStyle } from "@/components/ui";
+import { PlateFigure } from "@/components/Plate";
+import { Bar, LockedLink, StatePill, subjectStyle } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { getCatalog, placeOf, plural } from "@/lib/student/catalog";
+import { countLine, getCatalog, placeOf, plural } from "@/lib/student/catalog";
 import { getProgressRows, topicState } from "@/lib/student/progress";
 import { notesMeta } from "@/lib/student/reader";
 import { setNotesDone } from "@/lib/student/actions";
@@ -41,19 +42,26 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
         <Link href={`/browse/${block.id}?module=${mod.id}`}>{block.title}, {mod.title}</Link><Icon name="chev" size={13} />
         <Link href={`/browse/${block.id}?module=${mod.id}&subject=${subject.id}`} style={{ color: st.color }}>{subject.title}</Link>
       </nav>
-      <div className="topic-head"><h1>{topic.title}</h1><StatePill state={topicState(cat, rows, id)} /></div>
+      <section className="hero slim" aria-label={topic.title}>
+        <PlateFigure of={subject.title} />
+        <small>{mod.title}, {subject.title}</small>
+        <h1>{topic.title}</h1>
+        <div className="hero-meta"><StatePill state={topicState(cat, rows, id)} />{tried > 0 && c.mcqs > 0 && <div className="hero-progress" style={{ margin: 0, flex: "0 1 240px" }}><Bar pct={Math.min(100, Math.round((tried / c.mcqs) * 100))} /></div>}{countLine(c) && <small>{countLine(c)}</small>}</div>
+      </section>
 
       <div className="grid-topic">
         <div>
+          {topic.learning_objectives.length > 0 && (
+            <section className="callout" style={{ marginTop: 0 }}><h2>After this topic you should be able to</h2><ul>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
           {GROUPS.map(([kind, label]) => {
             const items = notes.filter((n) => n.kind === kind);
-            if (kind === "revision" && !items.length) return null;
+            if (!items.length) return null;
             return (
               <section key={kind} className="contents" aria-label={label}>
                 <h3>{label}</h3>
-                {items.length === 0 && <p className="contents-later">Being prepared for this topic.</p>}
                 {items.map((r) => (
-                  <div key={r.id} className="contents-row" style={{ ["--spine" as string]: st.color }}>
+                  <div key={r.id} className="contents-row">
+                    <Icon name={kind === "textbook" ? "library" : "book"} size={20} />
                     <span className="grow">
                       {r.locked ? <b className="muted">{r.title}</b> : <Link className="cover" href={r.kind === "textbook" ? `/read/chapter/${r.id}?topic=${id}` : `/read/note/${r.id}`}><b>{r.title}</b></Link>}
                       {pages.get(r) && <small>{pages.get(r)}</small>}
@@ -62,13 +70,12 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
                   </div>))}
               </section>);
           })}
-          {topic.learning_objectives.length > 0 && (
-            <section className="card"><h2>Learning objectives</h2><ul style={{ margin: "10px 0 0", paddingLeft: 20, display: "grid", gap: 6 }}>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
+          {notes.length === 0 && <p className="muted" style={{ margin: 0 }}>The notes of this topic open here when they are published.</p>}
         </div>
 
         <aside className="card" aria-label="MCQs and completion">
           <h2>{c.mcqs ? plural(c.mcqs, "MCQ") : "MCQs"}</h2>
-          <p className="muted" style={{ margin: "4px 0 16px" }}>{c.mcqs === 0 ? "Being prepared for this topic." : tried > 0 ? `You have tried ${tried}.` : "Every option is explained."}</p>
+          <p className="muted" style={{ margin: "4px 0 16px" }}>{c.mcqs === 0 ? "They open here when they are published." : tried > 0 ? `You have tried ${tried}.` : "Every option is explained."}</p>
           {c.mcqs > 0 && (canOpen ? (
             <div className="stack" style={{ gap: 8 }}>
               <Link className="btn-link block" href={`/qbank/start?topic=${id}&mode=tutor`}>Start in Tutor mode</Link>

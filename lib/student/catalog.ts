@@ -55,3 +55,11 @@ export const placeOf = (cat: Catalog, topicId: string | null) => {
 export const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 /** "8 MCQs, 3 notes"; whatever is missing is left out, never shown as 0. */
 export const countLine = (c: { mcqs: number; notes: number }) => [c.mcqs && plural(c.mcqs, "MCQ"), c.notes && plural(c.notes, "note")].filter(Boolean).join(", ");
+
+/** Topics with something this plan can open; null on the paid plans (everything). Free: RLS returns only the preview. */
+export const getOpenTopics = cache(async (): Promise<Set<string> | null> => {
+  const [viewer, cat] = await Promise.all([requireViewer(), getCatalog()]);
+  if (viewer.plan !== "free") return null;
+  const { data } = await (await createClient()).from("mcqs").select("topic_id").limit(100);
+  return new Set([...(data ?? []).map((m) => m.topic_id as string), ...cat.notes.filter((n) => !n.locked && n.topic_id).map((n) => n.topic_id!)]);
+});

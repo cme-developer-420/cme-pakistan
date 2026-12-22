@@ -11,7 +11,7 @@ type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
 export type RunnerProps = {
   sessionId: string; mode: Mode; items: QItem[]; initial: Record<string, AnswerState>; revealed: Revealed;
-  bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; exitHref: string; aiLocked?: boolean;
+  bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; exitHref: string; aiLocked?: boolean; topics?: Record<string, string>;
 };
 
 const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ":" : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`; };
@@ -115,7 +115,7 @@ export function Runner(p: RunnerProps) {
         <span className="grow" />
         {isMock && <span className="muted small hide-m" aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "All answers saved" : saving === "error" ? "Not saved. Check your connection." : ""}</span>}
         <span className={`runner-timer${isMock && remaining !== null && remaining < 60000 ? " low" : ""}`} aria-live="off"><Icon name="clock" size={16} />{isMock && remaining !== null ? <>{fmt(remaining)} left</> : fmt(p.startedAgoMs + now)}</span>
-        <button className="btn-primary" style={{ padding: "0 18px" }} disabled={pending} onClick={() => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions are unanswered.` : "Finish this session and see your results?")) finish(); }}>{isMock ? "Submit exam" : "Finish"}</button>
+        <button className="btn-ghost finish" disabled={pending} onClick={() => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions are unanswered.` : "Finish this session and see your results?")) finish(); }}>{isMock ? "Submit exam" : "Finish"}</button>
       </header>
       <div className="runner-views" role="tablist" aria-label="Views">
         <button role="tab" aria-selected={view === "q"} onClick={() => setView("q")}>Question</button>
@@ -161,7 +161,7 @@ export function Runner(p: RunnerProps) {
                   <b>{o.label}</b><span style={{ flex: 1 }}>{o.text}</span>
                   {k && o.id === k.correctId && <Icon name="check" size={20} />}{k && isChosen && o.id !== k.correctId && <Icon name="x" size={20} />}
                 </button>
-                {k && <p className="why"><b>{o.id === k.correctId ? "Why this is correct: " : "Why not: "}</b>{k.explanations[o.id]}</p>}
+                {k && <p className="why"><b>{o.id === k.correctId ? "Why this is right. " : "Why not. "}</b>{k.explanations[o.id]}</p>}
               </div>);
           })}
         </div>
@@ -170,7 +170,8 @@ export function Runner(p: RunnerProps) {
             <span><b>How sure are you?</b> {isTutor ? "Optional. Pick this before your answer; you will see it next to your result." : "Optional. You will see it next to your result."}</span>
             <span className="chips">{CONFIDENCE.map((l, i) => <button key={l} type="button" aria-pressed={(conf ?? answers[q.id]?.c) === i + 1} className="chip" onClick={() => pickConfidence(i + 1)}>{l}</button>)}</span>
           </div>)}
-        {rev && <p className={`notice${rev.chosen === rev.key.correctId ? " ok" : ""}`} style={{ marginTop: 16 }} role="status">{rev.chosen === rev.key.correctId ? "Correct." : `You chose ${q.options.find((o) => o.id === rev.chosen)?.label ?? "another option"}. The correct answer is ${q.options.find((o) => o.id === rev.key.correctId)?.label ?? "marked above"}.`}</p>}
+        {isTutor && !rev && saving === "saving" && answers[q.id]?.o && <p className="muted small" role="status" style={{ margin: "16px 0 0" }}>Checking your answer</p>}
+        {rev && <p className={`verdict${rev.chosen === rev.key.correctId ? " ok" : ""}`} role="status">{rev.chosen === rev.key.correctId ? "You chose the correct answer." : `You chose ${q.options.find((o) => o.id === rev.chosen)?.label ?? "another option"}. The correct answer is ${q.options.find((o) => o.id === rev.key.correctId)?.label ?? "marked above"}.`}</p>}
         {isTutor && rev && rev.chosen !== rev.key.correctId && (
           p.aiLocked
             ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} /> AI explanation is on paid plans</a>
@@ -193,16 +194,16 @@ export function Runner(p: RunnerProps) {
         {reporting && (
           <form className="form card" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.ok ? `Thank you. We have your report on ${q.publicId}.` : r.error ?? ""); if (r.ok) setReporting(false); }); }}>
             <label>What is wrong with {q.publicId}?<textarea name="reason" required maxLength={1000} /></label><button className="btn-primary">Send report</button></form>)}
-        {isTutor && notesOpen === false && <button className="btn-ghost open-notes-m" onClick={openNotes}><Icon name="book" size={16} /> Open notes</button>}
+        {isTutor && notesOpen === false && <button className="btn-ghost open-notes-m" onClick={openNotes}><Icon name="book" size={16} /> {rev && p.topics?.[q.topicId] ? `Read about this: ${p.topics[q.topicId]}` : "Open notes"}</button>}
       </div></main>
 
       {isTutor && (
         <aside className="runner-notes" aria-label="Notes">
           {!notesOpen ? (
             <div className="notes-closed">
-              <h2>Notes for this topic</h2>
-              <p className="muted" style={{ margin: 0 }}>Opening them before you answer counts as help.</p>
-              <button className="btn-primary" onClick={openNotes}><Icon name="book" size={18} /> Open notes</button></div>
+              <h2>{rev ? "Read about this" : "Notes"}</h2>
+              <p className="muted" style={{ margin: 0 }}>{rev ? p.topics?.[q.topicId] ?? "The notes of this topic" : "Opening them before you answer counts as help."}</p>
+              <button className="btn-ghost" onClick={openNotes}><Icon name="book" size={18} /> Open notes</button></div>
           ) : (
             <div className="notes-open">
               <div className="tabs" role="tablist"><button role="tab" aria-selected={notesTab === "lecture"} onClick={() => setNotesTab("lecture")} className="chip">Lecture notes</button><button role="tab" aria-selected={notesTab === "textbook"} onClick={() => setNotesTab("textbook")} className="chip">Textbook notes</button><button className="chip" onClick={() => { setNotesOpen(false); setView("q"); }}>Close</button></div>

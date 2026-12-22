@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+/** Headings, chapter titles, prices and figures; has proper lining and tabular numerals. */
+const display = Source_Serif_4({ subsets: ["latin"], display: "swap", variable: "--font-display", axes: ["opsz"] });
 
 export const metadata: Metadata = {
   title: "CME Pakistan",
@@ -13,7 +15,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${display.variable}`}>
       <body>{children}</body>
     </html>
   );

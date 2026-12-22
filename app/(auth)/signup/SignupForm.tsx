@@ -29,6 +29,7 @@ export function SignupForm() {
       <PasswordField autoComplete="new-password" minLength={8} maxLength={72} placeholder="Choose a password" hint={PASSWORD_RULE} />
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <button className="btn-primary" disabled={pending}>{pending ? "Creating…" : "Create account"}</button>
+      <p className="auth-safe"><Icon name="shield" size={18} /><span>Your details are used only to run your CME account. Only the CME team can see your number, and it is never shown to other students.</span></p>
     </form>
   );
 }

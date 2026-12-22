@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import { openTutor } from "./TutorPanel";
 
@@ -14,7 +15,7 @@ export const mainNav: Item[] = [
   { href: "/notes", label: "Notes", icon: "book" },
   { href: "/quiz-builder", label: "Quiz Builder", icon: "sliders" },
   { href: "/mocks", label: "Mock Exams", icon: "timer" },
-  { href: "/plans", label: "AI Tutor", icon: "bot", tutor: true }, // opens the AI Tutor panel; Free goes to Plans
+  { href: "/ai-tutor", label: "AI Tutor", icon: "bot", tutor: true }, // opens the AI Tutor panel; Free sees what it does
 ];
 
 export const libraryNav: Item[] = [
@@ -52,7 +53,7 @@ export function NavLinks({ items, size = 19, aiLocked = true }: { items: Item[];
           </button>
         );
         if (i.tutor) return (
-          <Link key={i.label} href="/plans" className="nav-link" title="AI Tutor is part of the paid plans">
+          <Link key={i.label} href={i.href} className="nav-link" title="AI Tutor is part of the paid plans" aria-current={path === i.href ? "page" : undefined}>
             <Icon name={i.icon} size={size} /><span>{i.label}</span><Icon name="lock" size={14} /><LinkPending />
           </Link>
         );
@@ -72,6 +73,20 @@ export function NavLinks({ items, size = 19, aiLocked = true }: { items: Item[];
       })}
     </>
   );
+}
+
+/** Every new screen starts at its top; Back and Forward keep the place the browser remembers. */
+export function ScrollReset() {
+  const path = usePathname(), last = useRef(path), back = useRef(false);
+  useEffect(() => {
+    const pop = () => { back.current = true; };
+    window.addEventListener("popstate", pop); return () => window.removeEventListener("popstate", pop);
+  }, []);
+  useEffect(() => {
+    if (last.current !== path && !back.current && !window.location.hash) window.scrollTo(0, 0);
+    last.current = path; back.current = false;
+  }, [path]);
+  return null;
 }
 
 /** Phone bar: Home, MCQs, the docked doctor (Robot sits in the empty middle slot), Notes, More (every other section). */

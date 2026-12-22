@@ -30,7 +30,7 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
     <div className="stack">
       <form className="inline-form" role="search">
         <input name="q" defaultValue={q} placeholder="Find by ID (CME-1042), word or topic" aria-label="Search questions" style={{ minHeight: 44, minWidth: 260, padding: "0 12px", border: "1px solid var(--border)", borderRadius: 10 }} />
-        <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" style={{ minHeight: 44 }}>
+        <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" style={{ minHeight: 44, padding: "0 12px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "var(--surface)", font: "inherit" }}>
           <option value="">Any status</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
         </select>
         <button className="btn-ghost">Search</button>

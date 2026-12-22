@@ -1,5 +1,5 @@
 // Design screenshots, desktop + mobile, through the installed Chrome (no extra dependency).
-//   node scripts/shots.mjs before            all screens into docs/design-2026-12-22/before
+//   node scripts/shots.mjs before            all screens into docs/design-premium/before
 //   node scripts/shots.mjs after home,plans  only the named screens
 // Needs the dev server and the TEST seed. "new" = a fresh Free student (deleted again), "paid" = the TEST Yearly
 // student, "admin" = a temporary superadmin with MFA (deleted again).
@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { BASE, PASS, Session, svc } from "./live-lib.mjs";
 
 const [, , set = "after", only = ""] = process.argv;
-const OUT = join("docs", "design-2026-12-22", set); mkdirSync(OUT, { recursive: true });
+const OUT = join("docs", "design-premium", set); mkdirSync(OUT, { recursive: true });
 const pick = only ? only.split(",") : null;
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,7 +26,7 @@ const SCREENS = [
   ["login", null, "/login"], ["signup", null, "/signup"], ["forgot-password", null, "/forgot-password"],
   ["home", "new", "/"], ["browse", "new", "/browse"], ["block", "new", `/browse/${block}?module=${mod}`], ["qbank", "new", "/qbank"], ["quiz-builder", "new", "/quiz-builder"],
   ["mocks", "new", "/mocks"], ["notes", "new", "/notes"], ["plans", "new", "/plans"], ["pay", "new", "/plans/pay?plan=yearly"], ["search", "new", "/search?q=Blood"],
-  ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
+  ["ai-tutor", "new", "/ai-tutor"], ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
   ["paid-home", "paid", "/"], ["paid-block", "paid", `/browse/${block}?module=${mod}`], ["paid-topic", "paid", `/topic/${topic}`], ["paid-qbank", "paid", "/qbank"],
   ["paid-quiz-builder", "paid", "/quiz-builder"], ["paid-mocks", "paid", "/mocks"], ["paid-notes", "paid", "/notes"], ["paid-reader", "paid", `/read/note/${note}`, null, 5000],
   ["paid-plans", "paid", "/plans"], ["paid-review", "paid", "/qbank/review"], ["paid-analytics", "paid", "/analytics"], ["paid-bookmarks", "paid", "/bookmarks"],
@@ -67,43 +67,46 @@ try {
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const p = wait.get(m.id); wait.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); } };
   const send = (method, params = {}, sessionId) => new Promise((res, rej) => { wait.set(++id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 
-  const run = async (device, person) => {
+  const run = async (device, person, part, parts) => {
     const mobile = device === "mobile";
     const { browserContextId } = await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const s = (m, p) => send(m, p, sessionId);
     const ev = async (expression) => (await s("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
-    const W = mobile ? 390 : 1440, H = mobile ? 844 : 900;
+    const [W, H] = mobile ? [390, 844] : (process.env.VIEW ?? "1440x900").split("x").map(Number); // VIEW=1366x630 checks a small laptop
     await s("Page.enable"); await s("Runtime.enable");
     await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 2 : 1, mobile });
     if (mobile) await s("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/150 Mobile Safari/537.36" });
     if (person) for (const [name, value] of Object.entries(who[person].jar)) await s("Network.setCookie", { name, value, url: BASE });
-    for (const [name, , path, js, ms = 700, mode] of SCREENS.filter((x) => (x[1] ?? "") === (person ?? ""))) {
+    for (const [name, , path, js, ms = 700, mode] of SCREENS.filter((x) => (x[1] ?? "") === (person ?? "")).filter((_, i) => i % parts === part)) {
       for (let go = 1; go <= 3; go++) try { // a dropped connection to Supabase gets another try
         await s("Page.navigate", { url: "about:blank" });
         await s("Page.navigate", { url: BASE + path });
         for (let i = 0; i < 240; i++) { await sleep(250); if (await ev("location.href !== 'about:blank' && document.readyState === 'complete' && !document.querySelector('.sk')").catch(() => false)) break; }
-        if (person && await ev("location.pathname === '/login' || !!document.querySelector('.sk') || document.body.innerText.includes('This page did not load')")) throw new Error("page did not load");
+        if (person && await ev("location.pathname === '/login' || !!document.querySelector('.sk') || document.body.innerText.includes('This page did not load') || location.protocol === 'chrome-error:'")) throw new Error("page did not load");
         await sleep(js ? 1500 : 600);
         await ev("document.head.insertAdjacentHTML('beforeend','<style>nextjs-portal{display:none!important}*{animation:none!important}</style>')");
         if (["admin-students", "admin-payments", "admin-settings"].includes(name)) await ev("document.head.insertAdjacentHTML('beforeend','<style>table.t tbody,.person,.log{filter:blur(6px)}</style>')"); // real people: never in a saved picture
         if (js) await ev(js);
         await sleep(ms);
         const h = mode === "view" ? H : Math.min(2600, Math.max(H, await ev("document.documentElement.scrollHeight")));
+        if (h > H && person) await s("Emulation.setDeviceMetricsOverride", { width: W, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }).then(() => sleep(250)); // so the anchored sidebar covers the whole picture
         const over = await ev("document.documentElement.scrollWidth - innerWidth");
+        if (!mobile && person === "new" && h === H) { const low = await ev("Math.round(document.querySelector('.side-user')?.getBoundingClientRect().bottom ?? 0)"); if (low > H) console.log(`${name}: profile row ends ${low - H}px below the screen`); }
         const { data } = await s("Page.captureScreenshot", { format: "webp", quality: 72, captureBeyondViewport: true, clip: { x: 0, y: 0, width: W, height: h, scale: 1 } });
         writeFileSync(join(OUT, `${name}-${device}.webp`), Buffer.from(data, "base64"));
+        if (h > H && person) await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 2 : 1, mobile });
         console.log(`${device} ${name} ${h}px${over > 0 ? `  SIDEWAYS SCROLL ${over}px` : ""}`);
         break;
       } catch (e) { if (go === 3) console.log(`${device} ${name} FAILED ${e.message}`); }
     }
     await send("Target.disposeBrowserContext", { browserContextId });
   };
-  await Promise.all([null, "new", "paid", "admin"].filter((p) => p === null || need.has(p)).map(async (p) => { await Promise.all([run("desktop", p), run("mobile", p)]); }));
+  await Promise.all([null, "new", "paid", "admin"].filter((p) => p === null || need.has(p)).map(async (p) => { const parts = p === "new" ? 3 : 1; await Promise.all(Array.from({ length: parts }, (_, i) => [run("desktop", p, i, parts), run("mobile", p, i, parts)]).flat()); }));
 } finally {
   ws?.close(); chrome?.kill(); await sleep(800);
-  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  if (profile) try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { console.log("Chrome kept its temporary folder:", profile); }
   for (const u of temp) { const r = await svc.auth.admin.deleteUser(u); if (r.error) console.log("temporary user kept:", u, r.error.message); }
 }
 process.exit(0);

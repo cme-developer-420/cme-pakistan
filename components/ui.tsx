@@ -7,7 +7,7 @@ export const SUBJECT_STYLE: Record<string, { icon: Parameters<typeof Icon>[0]["n
   Biochemistry: { icon: "flask", color: "#6a4fa0", tint: "#ebe5f6" },
   Histology: { icon: "microscope", color: "#a64a78", tint: "#f6e2ec" },
   Embryology: { icon: "baby", color: "#b9791b", tint: "#f8ecd6" },
-  Minors: { icon: "layers", color: "#12857f", tint: "#dcf1ef" },
+  Minors: { icon: "layers", color: "#4b5f86", tint: "#e4e9f2" },
 };
 export const subjectStyle = (t: string) => SUBJECT_STYLE[t] ?? SUBJECT_STYLE.Minors;
 

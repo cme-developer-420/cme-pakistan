@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { askAction, conversationAction, explainAction, historyAction, usageAction, type PastChat } from "@/lib/ai/actions";
 import type { AskReply, Source, UsageView } from "@/lib/ai/tutor";
 import type { HighlightMode, Mode } from "@/lib/ai/prompt";
-import { DoctorRobot } from "./DoctorRobot";
+import { AiMark } from "./AiMark";
 import { Icon } from "./Icon";
 
 type Msg = { q: string; a?: string | null; refused?: boolean; sources?: Source[]; error?: string };
@@ -58,7 +58,7 @@ function UsageNote({ u }: { u: UsageView }) {
   );
 }
 
-/** Paid plans: the floating doctor opens this small chat panel (not a page). Free never reaches it (Robot links to Plans). */
+/** Paid plans: the floating doctor opens this small chat panel (not a page). Free never reaches it. */
 export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
   const path = usePathname();
   const topicId = /^\/topic\/([0-9a-f-]{36})/.exec(path)?.[1] ?? null;
@@ -126,11 +126,11 @@ export function TutorPanel({ showButton = true }: { showButton?: boolean }) {
 
   return (
     <>
-      {showButton && !open && <button type="button" className="robot" aria-label="Open AI Tutor" title="AI Tutor" onClick={() => setOpen(true)}><DoctorRobot /></button>}
+      {showButton && !open && <button type="button" className="robot" aria-label="Open AI Tutor" title="AI Tutor" onClick={() => setOpen(true)}><AiMark /></button>}
       {open && (
         <aside className="tutor-panel" role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
-            <span className="drawer-bot"><DoctorRobot size={34} /></span>
+            <span className="drawer-bot"><AiMark /></span>
             <div><b>AI Tutor</b><span>Only from CME material</span></div>
             <button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={newChat}><Icon name="plus" size={19} /></button>
             <button type="button" className="icon-btn" aria-label="Past conversations" title="Past conversations" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "chat" : "history")}><Icon name="clock" size={19} /></button>

@@ -193,3 +193,17 @@ Removed); phone-usable for payments and publishing.
 - Payment: pending state persistent until admin decision; no fake success.
 - Accessibility basics: focus states, labels, contrast on navy/light,
   keyboard navigation for MCQ options.
+
+## Design system update (Faizan, 22 Dec 2026, premium design run; the later decision wins)
+
+- Look: a premium medical textbook meets a study dashboard. Navy for authority and headings, cream page
+  for reading, white cards. Serif (Source Serif 4) for headings, chapter titles, prices and figures; Inter
+  for interface text.
+- One action colour: gold with navy text (`--action`). Green only for correct and completed. Amber and red
+  only for review and wrong. No bright royal blue, no cyan or purple.
+- Module and subject artwork are the line drawings in `components/Plate.tsx`, always with a caption in banners.
+- The floating robot is now the AI mark (`components/AiMark.tsx`), a speech mark with a pulse line. On Free it
+  opens `/ai-tutor`, which shows an example and links to Plans.
+- No student screen says "being prepared" or "coming soon". Without content it shows the real structure or an
+  example marked as an example. Example medicine comes only from `docs/AI-TEST-PACK.md`.
+- Free preview size and AI limits are never shown to students as numbers.

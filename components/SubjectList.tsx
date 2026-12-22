@@ -3,26 +3,26 @@ import type { Catalog } from "@/lib/student/catalog";
 import { countLine, plural, subjectTotals } from "@/lib/student/catalog";
 import { rollup, type ProgressRows } from "@/lib/student/progress";
 import { Icon } from "./Icon";
-import { Bar, MINORS_HINT, listWords, subjectStyle } from "./ui";
+import { Plate } from "./Plate";
+import { Bar, MINORS_HINT, subjectStyle } from "./ui";
 
-/** Subjects of one module as a contents list. Subjects without topics share one closing line; progress shows only once it exists. */
-export function SubjectList({ cat, rows, moduleId, activeId }: { cat: Catalog; rows: ProgressRows; moduleId: string; activeId?: string }) {
+/** Subjects of one module: plate, counts, lock and progress. `open` = topics this plan can open (null = all of them). */
+export function SubjectList({ cat, rows, moduleId, open }: { cat: Catalog; rows: ProgressRows; moduleId: string; open: Set<string> | null }) {
   const mod = cat.modules.find((m) => m.id === moduleId)!;
-  const subjects = cat.subjects.filter((s) => s.module_id === moduleId).map((s) => ({ ...s, tot: subjectTotals(cat, s.id), r: rollup(cat, rows, cat.topics.filter((t) => t.subject_id === s.id).map((t) => t.id)) }));
-  const ready = subjects.filter((s) => s.tot.topics > 0), later = subjects.filter((s) => s.tot.topics === 0);
   return (
     <div className="contents">
-      {ready.map((s) => {
-        const st = subjectStyle(s.title);
+      {cat.subjects.filter((s) => s.module_id === moduleId).map((s) => {
+        const st = subjectStyle(s.title), ids = cat.topics.filter((t) => t.subject_id === s.id).map((t) => t.id);
+        const tot = subjectTotals(cat, s.id), r = rollup(cat, rows, ids);
+        const meta = [tot.topics > 0 && plural(tot.topics, "topic"), countLine(tot)].filter(Boolean).join(", ");
         return (
-          <Link key={s.id} href={`/browse/${mod.block_id}?module=${mod.id}&subject=${s.id}`} className="contents-row" style={{ ["--spine" as string]: st.color }} aria-current={s.id === activeId ? "true" : undefined}>
-            <Icon name={st.icon} size={20} />
-            <span className="grow"><b>{s.title}</b>{s.title === "Minors" && <small>{MINORS_HINT}</small>}<small>{[plural(s.tot.topics, "topic"), countLine(s.tot)].filter(Boolean).join(", ")}</small></span>
-            {s.r.done > 0 && <span className="contents-bar"><Bar pct={s.r.pct} color={st.color} /><small>{s.r.done} of {s.r.total} done</small></span>}
-            <Icon name="chev" size={17} />
+          <Link key={s.id} href={`/browse/${mod.block_id}?module=${mod.id}&subject=${s.id}`} className="contents-row">
+            <span className="art" style={{ ["--tint" as string]: st.tint, ["--spine" as string]: st.color }}><Plate of={s.title} /></span>
+            <span className="grow"><b>{s.title}</b><small>{meta || (s.title === "Minors" && MINORS_HINT)}</small></span>
+            {r.done > 0 && <span className="contents-bar"><Bar pct={r.pct} /><small>{r.done} of {r.total} done</small></span>}
+            {open && !ids.some((id) => open.has(id)) ? <span className="lock" title="Part of the paid plans"><Icon name="lock" size={16} /><span className="sr-only">Part of the paid plans</span></span> : <Icon name="chev" size={17} />}
           </Link>);
       })}
-      {later.length > 0 && <p className="contents-later">{ready.length ? `Still being prepared: ${listWords(later.map((s) => s.title))}.` : `${mod.title} covers ${listWords(later.map((s) => s.title))}. Topics are being prepared.`}{later.some((s) => s.title === "Minors") && ` Minors are ${MINORS_HINT.charAt(0).toLowerCase() + MINORS_HINT.slice(1)}.`}</p>}
     </div>
   );
 }

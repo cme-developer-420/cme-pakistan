@@ -29,7 +29,7 @@ try {
   ok("admin login lands in /admin", to(r, "/admin"), `${r.status} ${r.loc}`);
   r = await L.get("/admin"); ok("still MFA first: password alone is sent to /admin/mfa", to(r, "/admin/mfa"), r.loc);
   const A = await new Session(boss).signIn({ mfa: true });
-  for (const p of ["/", "/browse", "/qbank", "/notes", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/settings", "/analytics", `/topic/${topic}`, `/read/note/${note}`, `/read/topic/${topic}?kind=lecture&embed=1`]) {
+  for (const p of ["/", "/browse", "/qbank", "/notes", "/quiz-builder", "/mocks", "/ai-tutor", "/plans", "/plans/pay?plan=yearly", "/settings", "/analytics", `/topic/${topic}`, `/read/note/${note}`, `/read/topic/${topic}?kind=lecture&embed=1`]) {
     r = await A.get(p); ok(`admin on ${p.split("?")[0].replace(/[0-9a-f-]{36}/, "<id>")} is sent to /admin`, to(r, "/admin"), `${r.status} ${r.loc}`);
   }
   r = await A.get("/admin");
@@ -53,8 +53,9 @@ try {
   const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
   ok("free preview size is never a number", !bad(nums), bad(nums));
   ok("no 0% for a student who has not started", !bad((x) => /(^|[^0-9])0%</.test(body(x))), bad((x) => /(^|[^0-9])0%</.test(body(x))));
-  ok("first screen has one clear step", /See the curriculum/.test(body(pages["/"])) && (body(pages["/"]).match(/class="hero"/g) ?? []).length === 1);
-  ok("free sees Quiz Builder and Mock previews that differ, nothing sendable", /Which questions/.test(body(pages["/quiz-builder"])) && !/name="(mode|count|pool)"/.test(pages["/quiz-builder"].text) && /How a mock works/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
+  ok("no screen says being prepared or coming soon", !bad((x) => /being prepared|coming soon/i.test(body(x))), bad((x) => /being prepared|coming soon/i.test(body(x))));
+  ok("first screen has one clear step", /class="hero"[\s\S]*?class="btn"[^>]*>(Open|Resume)/.test(body(pages["/"])) && (body(pages["/"]).match(/class="hero"/g) ?? []).length === 1);
+  ok("free sees Quiz Builder and Mock previews that differ, nothing sendable", /Number of questions/.test(body(pages["/quiz-builder"])) && /Unlock Quiz Builder/.test(body(pages["/quiz-builder"])) && !/name="(mode|count|pool)"/.test(pages["/quiz-builder"].text) && /How a mock works/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
   for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`], ["chapter", `/read/chapter/${chapter}?topic=${topic}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
   r = await S.get(`/qbank/start?mcq=${mcq}&mode=tutor`); ok("TEST question cannot be started by link", !/\/session\//.test(r.loc ?? ""), r.loc);
   ok("no session was created for it", ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0);

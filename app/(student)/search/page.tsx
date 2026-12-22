@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Empty, LockedLink } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
-import { countLine, getCatalog, placeOf } from "@/lib/student/catalog";
+import { countLine, getCatalog, placeOf, plural } from "@/lib/student/catalog";
 
 type Hit = { kind: string; id: string; title: string; topic_id: string | null; locked: boolean; snippet: string | null };
 type Row = { key: string; href: string | null; title: string; where: string; snippet?: string | null };
@@ -36,10 +36,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <button className="btn-primary">Search</button>
       </form>
       {q.length === 1 && <p className="muted" role="status">Type at least 2 letters.</p>}
+      {total > 0 && <p className="hit-count" role="status">{plural(total, "result")} for “{q}”</p>}
+      {q.length < 2 && <div className="try">{["Anatomy", "Physiology", ...cat.modules.map((m) => m.title)].map((t) => <Link key={t} className="chip" href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link>)}</div>}
       {q.length >= 2 && total === 0 && <Empty icon="search" title={`Nothing found for “${q}”`} href="/browse" action="Browse the curriculum">Check the spelling, or try a shorter word.</Empty>}
       {groups.filter(([, r]) => r.length).map(([title, r]) => (
         <section key={title} className="contents" aria-label={title}>
-          <h3>{title}</h3>
+          <h3>{title}<span className="n">{r.length}</span></h3>
           {r.map((x) => (
             <div key={x.key} className="contents-row">
               <span className="grow">{x.href ? <Link className="cover" href={x.href}><b>{x.title}</b></Link> : <b className="muted">{x.title}</b>}<small>{x.where}</small>{x.snippet && <small className="snippet">…{x.snippet}…</small>}</span>
