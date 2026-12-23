@@ -48,14 +48,14 @@ try {
     ["change settings", "/admin/settings", 'name="contact_number"', { contact_number: "HACKED", bank_details: "HACKED", easypaisa_details: "HACKED" }],
   ];
   const state = async () => JSON.stringify([(await svc.from("topics").select("id,title,status").like("title", "TEST topic%").order("id")).data, (await svc.from("subscriptions").select("plan").eq("student_id", free.id)).data, (await svc.from("site_settings").select("key,value").order("key")).data]);
-  const was = await state(), said = [];
+  const was = await state(), said = []; let now; // run it without the payment, promo or 4a suites beside it: they change settings too
   for (const [name, path, match, fields] of FORMS) { const hidden = await grab(path, match);
     await Promise.all([["signed out", N], ["free", F], ["paid", P], ["team without MFA", half]].map(async ([who, s]) => { for (const to of [path, "/", "/settings"]) {
       const fd = new FormData(); hidden.forEach(([k, v]) => fd.append(k, v)); Object.entries(fields).forEach(([k, v]) => fd.set(k, v));
       const r = await fetch(BASE + to, { method: "POST", body: fd, headers: { cookie: s.hdr(), "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/150" }, redirect: "manual" }), t = await r.text(); s.eat(r);
       if (who !== "team without MFA" && /What needs attention|TEST topic HACKED|Check &amp; Publish/.test(t)) said.push(`${who} ${name} ${to}`);
     } })); }
-  ok(`${FORMS.length} real admin forms sent by 4 outsiders to 3 addresses each: nothing changed`, (await state()) === was, (await state()) === was ? "" : "STATE CHANGED"); ok("and none of the answers carries admin content", !said.length, said.join(" "));
+  ok(`${FORMS.length} real admin forms sent by 4 outsiders to 3 addresses each: nothing changed`, (now = await state()) === was, now === was ? "" : now.split("},{").filter((x) => !was.includes(x)).join(" | ")); ok("and none of the answers carries admin content", !said.length, said.join(" "));
   const direct = await B.submit("/admin/content", 'aria-label="Name of TEST topic outsider"', { title: "TEST topic outsider 2", status: "active" }); ok("control: the same form does work for the admin", (await svc.from("topics").select("title").eq("id", topic).single()).data?.title === "TEST topic outsider 2", direct.status);
 
   // ---- Supabase asked directly, past the website ----
@@ -78,11 +78,11 @@ try {
   // ---- what the browser is given ----
   const student = await Promise.all(["/", "/notes", "/quiz-builder", "/planner/new", "/mocks", "/qbank", "/analytics", "/bookmarks", "/plans", "/settings"].map((p) => P.get(p))), adminPages = await Promise.all(["/admin", "/admin/content", "/admin/settings", "/admin/students"].map((p) => B.get(p)));
   const files = [...new Set([...student, ...adminPages, await N.get("/welcome"), await N.get("/login")].flatMap((r) => scripts(r.text)).filter((f) => f.endsWith(".js")))];
-  const js = await Promise.all(files.map(async (f) => (await fetch(BASE + f)).text())), secret = Object.entries(env).filter(([k, v]) => !k.startsWith("NEXT_PUBLIC_") && /KEY|SECRET|TOKEN|ACCOUNT_ID|PASSWORD/.test(k) && String(v).length > 11);
+  const got = await Promise.all(files.map(async (f) => { const r = await fetch(BASE + f); return { ok: r.ok, text: await r.text() }; })), js = got.map((x) => x.text), secret = Object.entries(env).filter(([k, v]) => !k.startsWith("NEXT_PUBLIC_") && /KEY|SECRET|TOKEN|ACCOUNT_ID|PASSWORD/.test(k) && String(v).length > 11);
   const found = secret.filter(([, v]) => js.some((t) => t.includes(v)) || [...student, ...adminPages].some((r) => r.text.includes(v))).map(([k]) => k);
-  ok(`no secret key in ${files.length} public scripts or in any page (${secret.length} keys looked for)`, files.length > 5 && secret.length > 3 && !found.length, found.join(" "));
+  ok(`no secret key in ${files.length} public scripts or in any page (${secret.length} keys looked for)`, files.length > 5 && got.every((x) => x.ok) && secret.length > 3 && !found.length, `${found.join(" ")} ${got.filter((x) => !x.ok).length} not read, ${Math.round(js.join("").length / 1024)} KB read`);
   ok("no service-role token of any kind in the scripts", !js.some((t) => /sb_secret_|service_role/.test(t) || [...t.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)].some((m) => Buffer.from(m[1], "base64url").toString().includes("service_role"))));
-  const maps = await Promise.all(files.slice(0, 6).map(async (f) => (await fetch(BASE + f + ".map")).status)); if (!/localhost/.test(BASE)) ok("source maps are not served", maps.every((x) => x === 404), maps.join(" "));
+  const maps = await Promise.all(files.slice(0, 6).map(async (f) => (await fetch(BASE + f + ".map")).status)); if (!/localhost/.test(BASE)) ok("source maps are not served", maps.every((x) => x === 404 || x === 403), maps.join(" "));
   const sFiles = new Set(student.flatMap((r) => scripts(r.text))), adminOnly = files.filter((f) => !sFiles.has(f)); ok("student pages never load or name an admin script", !student.some((r) => /href="\/admin|app\/admin/.test(r.text)), `${adminOnly.length} admin-side scripts are only named on admin pages`);
   const c = await N.get("/api/cron/cleanup"); ok("the cleanup address refuses without its secret", c.status === 401 || c.status === 403 || c.status === 404, `${c.status} ${c.text.slice(0, 60)}`);
   const hl = await N.get("/api/health"); ok("the health address gives no names, keys or errors", !/key|secret|supabase\.co|cloudflarestorage|error:/i.test(hl.text), hl.text.slice(0, 120));

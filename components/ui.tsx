@@ -114,7 +114,7 @@ export const Strip = ({ items }: { items: [IconName, string, string?][] }) => <u
 export const pctText = (pct: number, word = "complete") => `${pct}% ${word}`;
 
 /** Small landscape picture in front of a row. */
-export const Thumb = ({ of }: { of: string }) => <span className="thumb"><TermPic of={of} sizes="96px" /></span>;
+export const Thumb = ({ of }: { of: string }) => <span className="thumb"><TermPic of={of} sizes="112px" /></span>;
 
 /** A card with nothing in it yet: what will stand here, and at most one thing to do. */
 export const Blank = ({ icon, title, children, action }: { icon: IconName; title: string; children?: ReactNode; action?: ReactNode }) => <div className="blank"><span className="mini big round"><Icon name={icon} size={24} /></span><b>{title}</b>{children && <p>{children}</p>}{action}</div>;

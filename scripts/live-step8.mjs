@@ -9,7 +9,8 @@ import { createServer } from "node:http";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { env } from "./live-env.mjs";
-import { svc, ok, done } from "./live-lib.mjs";
+import { createClient } from "@supabase/supabase-js";
+import { ANON, PASS, URL_, svc, ok, done } from "./live-lib.mjs";
 import { SEED } from "./live-seed.mjs";
 
 for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) process.env[k] = env[k];
@@ -18,9 +19,15 @@ for (const k of ["EMBEDDINGS_API_KEY", "EMBEDDINGS_BASE_URL", "EMBEDDINGS_MODEL"
 const root = pathToFileURL(process.cwd() + "/").href;
 register("data:text/javascript," + encodeURIComponent(`
 export async function resolve(spec, ctx, next) {
+  if (spec === "@/lib/supabase/server") return { url: "data:text/javascript,export const createClient = async () => globalThis.asStudent", shortCircuit: true };
   if (spec.startsWith("@/")) return { url: ${JSON.stringify(root)} + spec.slice(2) + ".ts", shortCircuit: true };
+  if (/^next\\/[a-z]+$/.test(spec)) return next(spec + ".js", ctx);
   return next(spec, ctx);
 }`));
+
+// Highlights are read with the student's own rights: a client signed in as the TEST Yearly student, so the real row policies decide.
+globalThis.asStudent = createClient(URL_, ANON, { auth: { persistSession: false } });
+{ const { error } = await globalThis.asStudent.auth.signInWithPassword({ email: "cme.seed.yearly@gmail.com", password: PASS }); if (error) throw error; }
 
 // ---- provider: local mock (default) or the real one from the three settings; every request recorded ----
 const REAL = process.argv.includes("--real");

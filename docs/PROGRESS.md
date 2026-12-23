@@ -313,3 +313,13 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Rule: a slot is never larger than its file. `scripts/shots.mjs` reports ENLARGED on every screen; `SIZES=1` lists shown size, file size and sharpness.
 - MISSING: a landing hero picture. The only drawing of it is 210 px wide, so the picture was removed. Needed: 1280 x 880 or larger.
 - MISSING: large files of the 15 feature pictures. At the drawings' size they are sharp on a normal screen, softer on phones and other high-density screens.
+
+## 23 Dec 2026 — Ten fixes: two kinds of notes, team-managed topics, working previews, admin closed to outsiders
+- Pictures: `docs/wireframe-correction/fixes-before` and `/fixes-after` (after = the live site).
+- Migration 0021 (run by Faizan 23 Dec): note kinds are `master` and `revision`; every note has a topic; hidden topics leave lists, search and AI; admin rights inside the database need MFA; students read only the settings their screens show.
+- What happened to the old records (all TEST): 3 lecture notes became Master Notes, 1 revision note stayed, 1 textbook chapter became 2 Master Notes (Topic One pages 2 to 3, Topic Two pages 5 to 6). The chapter row, its page ranges and its file are kept, hidden. `node scripts/convert-textbooks.mjs` (dry run without `--go`) does the same for any later chapter.
+- Study planner: Yearly only. Free and Monthly use the form; the message comes at Create and nothing is saved. Quiz Builder: the same for Free. With nothing published a subject can still be ticked, so the preview works on an empty bank.
+- Found and fixed on the way: the mock-exam scope action had no role check; an exam could be marked by someone who knew both its IDs; the database accepted an admin password without MFA.
+- To everyone but the team, `/admin` and everything under it is the ordinary missing page (`proxy.ts`), and each page, action and route still checks role and MFA itself. A technical header on that answer shows only that the address is treated as missing.
+- Checks, live site: outsider 36; design 39 + 22; 3-http 24; 4a 34; 4b 31; 56 35; 7 15; 9 28; promo 59; phase 2 cards 37, plan 19, gates 24. On this computer: logic 21; db-proof 177; 8 36 (stand-in AI). Run `live-outsider` without the payment, promo or 4a suites beside it: they change settings too.
+- Emergency revision, OSPE, past papers: still placement only, no specification.
