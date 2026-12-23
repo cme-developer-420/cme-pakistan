@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { FeaturePic } from "@/components/Pic";
 import { PlanCards } from "@/components/PlanCards";
 import type { IconName } from "@/components/ui";
 import { Wordmark } from "@/components/Wordmark";
@@ -21,8 +20,7 @@ export default function Welcome() {
         <div><div><p className="land-pill"><Icon name="cap" size={17} />For MBBS students in Pakistan</p>
           <h1>Master medicine.<br />Learn smarter.</h1>
           <p className="land-lead">MCQs, notes, flashcards and mock exams that follow your blocks, modules and topics, all in one place.</p>
-          <div className="land-go"><Link href="/signup" className="btn">Start free<Icon name="arrow" size={18} /></Link><a href="#features" className="btn-ghost">Explore features</a></div></div>
-          <div className="land-pic"><FeaturePic name="landing" sizes="(max-width: 900px) 100vw, 640px" priority /></div></div>
+          <div className="land-go"><Link href="/signup" className="btn">Start free<Icon name="arrow" size={18} /></Link><a href="#features" className="btn-ghost">Explore features</a></div></div></div>
       </section>
       <ul className="land-strip" id="features">{FEATURES.map(([i, t, d]) => <li key={t}><Icon name={i} size={28} /><b>{t}</b><small>{d}</small></li>)}</ul>
       <main className="land-plans" id="pricing"><h2>Choose your plan</h2><p>Pay by Easypaisa or bank transfer. A plan starts once the team has checked the payment.</p><PlanCards /></main>

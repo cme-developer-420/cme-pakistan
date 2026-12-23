@@ -33,6 +33,10 @@ const RULES = `(() => { const out = [], seen = (e) => e.getClientRects().length 
     else if (p && /[\\p{L}\\d]$/u.test(p.data) && /^[\\p{L}\\d]/u.test(n.data)) { const inline = (e) => { for (; e; e = e.parentElement) { const s = getComputedStyle(e).display; if (s !== "inline") return e; } }; if (inline(p.parentElement) === inline(n.parentElement) && !/^(flex|grid|inline-flex|inline-grid)$/.test(getComputedStyle(inline(p.parentElement)).display)) out.push("NO SPACE " + p.data.slice(-20) + "|" + n.data.slice(0, 20)); } p = n; }
   return [...new Set(out)].join("; "); })()`;
 
+// Real pixels of every picture against the box it fills. ENLARGED means the file has fewer pixels than the space it covers on a normal screen. SIZES=1 lists them all.
+const SHARP = `(async () => { const out = []; for (const i of document.querySelectorAll("img[data-pic]")) { if (!i.getClientRects().length) continue; const b = { width: i.offsetWidth, height: i.offsetHeight }; const f = await (await fetch(i.currentSrc)).blob(), p = await createImageBitmap(f);
+  const one = Math.min(p.width / b.width, p.height / b.height), row = i.dataset.pic + " shown " + b.width + "x" + b.height + ", file " + p.width + "x" + p.height + " " + (f.size / 1024).toFixed(1) + "KB, " + one.toFixed(2) + " px per px"; if (one < .99) out.push("ENLARGED " + row); else if (LIST) out.push(row); } return [...new Set(out)].join("\\n    "); })()`.replace("LIST", String(Boolean(process.env.SIZES)));
+
 const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
 const SCREENS = [
   ["login", null, "/login"], ["signup", null, "/signup"], ["forgot-password", null, "/forgot-password"],
@@ -113,6 +117,7 @@ try {
         if (!mobile && person === "new" && h === H) { const low = await ev("Math.round(document.querySelector('.plan-chip')?.getBoundingClientRect().bottom ?? 0)"); if (low > H) console.log(`${name}: profile row ends ${low - H}px below the screen`); }
         await ev("Promise.race([Promise.all([...document.images].filter((i) => i.getClientRects().length && !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 6000))])");
         const bad = await ev(RULES); if (bad) console.log(`  ${device} ${name}: ${bad}`);
+        const soft = await ev(SHARP); if (soft) console.log(`  ${device} ${name}:\n    ${soft}`);
         const { data } = await s("Page.captureScreenshot", { format: "webp", quality: 72, captureBeyondViewport: true, clip: { x: 0, y: 0, width: W, height: h, scale: 1 } });
         writeFileSync(join(OUT, `${name}-${device}.webp`), Buffer.from(data, "base64"));
         if (h > H && person) await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 2 : 1, mobile });

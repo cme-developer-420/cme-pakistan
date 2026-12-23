@@ -18,7 +18,6 @@ import cardiovascular from "@/public/pics/cardiovascular.jpg";
 import dashboard from "@/public/pics/dashboard-hero.jpg";
 import flashcards from "@/public/pics/flashcards-card.jpg";
 import foundationHero from "@/public/pics/foundation-hero.jpg";
-import landing from "@/public/pics/landing-hero.jpg";
 import lecture from "@/public/pics/lecture-card.jpg";
 import mcqBank from "@/public/pics/mcq-bank-hero.jpg";
 import mocks from "@/public/pics/mock-tests-hero.jpg";
@@ -38,17 +37,18 @@ const TERM: Record<string, [StaticImageData, string]> = {
   Anatomy: [anatomy, "50% 30%"], Physiology: [physiology, "50% 32%"], Biochemistry: [biochemistry, "35% 40%"], Histology: [histology, "50% 25%"], Embryology: [embryology, "78% 45%"], Minors: [minors, "50% 50%"],
 };
 
-/** Feature pictures, each with its own slot: wide heroes, and the tops of wide cards. */
-const FEATURE = { landing, dashboard, mcqBank, foundationHero, blockAModules, physiologyTopics, cardiovascular, practice, notes, lecture, textbook, revision, revisionHero, flashcards, mocks, planner };
+/** Feature pictures, each with its own slot: wide heroes, and the tops of wide cards. They come from the wireframe drawings at
+ *  their true size (360 to 690px wide), so a slot must never be larger than its file: scripts/shots.mjs reports ENLARGED. */
+const FEATURE = { dashboard, mcqBank, foundationHero, blockAModules, physiologyTopics, cardiovascular, practice, notes, lecture, textbook, revision, revisionHero, flashcards, mocks, planner };
 export type Feature = keyof typeof FEATURE;
 
 /** Every picture sits beside its own title, so it is decoration for a screen reader. The parent sets a landscape box. */
 export function TermPic({ of, sizes, priority }: { of: string; sizes: string; priority?: boolean }) {
   const [src, at] = TERM[of] ?? [];
-  return src ? <Image src={src} alt="" sizes={sizes} priority={priority} style={{ objectPosition: at }} data-pic={of} /> : null;
+  return src ? <Image src={src} alt="" quality={85} sizes={sizes} priority={priority} style={{ objectPosition: at }} data-pic={of} /> : null;
 }
 export function FeaturePic({ name, sizes, priority }: { name: Feature; sizes: string; priority?: boolean }) {
-  return <Image src={FEATURE[name]} alt="" sizes={sizes} priority={priority} data-pic={name} />;
+  return <Image src={FEATURE[name]} alt="" quality={92} sizes={sizes} priority={priority} data-pic={name} />;
 }
-/** Width over height, so a banner can show the whole picture. */
-export const shapeOf = (name: Feature) => FEATURE[name].width / FEATURE[name].height;
+/** Width over height, so a banner can show the whole picture, and its real height, so a tall banner never enlarges it. */
+export const shapeOf = (name: Feature) => ({ shape: (FEATURE[name].width / FEATURE[name].height).toFixed(2), tall: FEATURE[name].height });

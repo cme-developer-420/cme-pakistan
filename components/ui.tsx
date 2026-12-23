@@ -57,7 +57,7 @@ export function Crumbs({ items }: { items: [string, string?][] }) {
 export function Banner({ title, text, chips = [], of, hero, icon, tone = "navy", children }: { title: string; text?: ReactNode; chips?: [IconName, string][]; of?: string; hero?: Feature; icon?: IconName; tone?: "navy" | "light"; children?: ReactNode }) {
   return (
     <section className={`banner ${tone}`} aria-label={title}>
-      {(hero || of) && <div className={`banner-art${hero ? "" : " term"}`} style={hero && { ["--shape" as string]: shapeOf(hero).toFixed(2) }}>{hero ? <FeaturePic name={hero} sizes="(max-width: 900px) 100vw, 760px" priority /> : <TermPic of={of!} sizes="(max-width: 900px) 100vw, 480px" priority />}</div>}
+      {(hero || of) && <div className={`banner-art${hero ? "" : " term"}`} style={hero && { ["--shape" as string]: shapeOf(hero).shape, maxHeight: shapeOf(hero).tall }}>{hero ? <FeaturePic name={hero} sizes="(max-width: 600px) 100vw, 760px" priority /> : <TermPic of={of!} sizes="(max-width: 900px) 100vw, 480px" priority />}</div>}
       {icon && <span className="banner-icon"><Icon name={icon} size={30} /></span>}
       <div className="banner-text">
         <h1>{title}</h1>

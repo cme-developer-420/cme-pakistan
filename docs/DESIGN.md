@@ -219,7 +219,7 @@ Removed); phone-usable for payments and publishing.
 - Blue (`.btn`) for the next step, navy (`.btn-navy`) opens things, green for progress. Zero is a value and is shown.
 - **The wireframes decide content and placement. Pictures only fill the picture slots that are drawn there** (Faizan, 23 Dec 2026).
 - Pictures come only through `components/Pic.tsx`. `TERM`: one picture per block, module and subject, never lent to another name.
-  `FEATURE`: one picture per hero or card slot. The box is always landscape, cover, never stretched; `scripts/shots.mjs` checks this on every screen it photographs.
+  A slot is never larger than its picture file (`scripts/shots.mjs` reports ENLARGED). `FEATURE`: one picture per hero or card slot. The box is always landscape, cover, never stretched; `scripts/shots.mjs` checks this on every screen it photographs.
 - One AI chatbot, opened only by the floating doctor (`components/TutorPanel.tsx`), Highlight Ask AI and Explain my mistake. The doctor has a strip of
   its own beside the page (desktop) or at the end of the bottom bar (phone), so it covers nothing. Hidden in Practice and Mock. No avatar file was supplied: `components/AiMark.tsx` is a line icon.
 - Words next to a value are one string (`{`Open ${title}`}`), so no space is lost in the text layer.

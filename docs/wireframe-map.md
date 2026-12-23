@@ -206,6 +206,6 @@ Pictures: `docs/wireframe-correction/after`. Before: `docs/wireframe-rebuild/aft
 | Mock Exams home | Picture on top, navy foot (p17b) |
 | Planner without a plan | Opens the plan form (p8a) directly |
 | Tutor Mode without an open session | Its own start page: modules and their subjects. Not drawn; replaces the jump to the MCQ Bank |
-| Landing | The books and stethoscope of panel 1 in p2a, cut from the PDF because no landing file was supplied |
+| Landing | No picture: the drawing in p2a is only 210 px wide and no landing file was supplied. The text is centred until one is |
 | Log in, sign up | Not drawn. White and light blue, feature list at the left, form at the right |
 | Footer | Not drawn; asked for in the brief |

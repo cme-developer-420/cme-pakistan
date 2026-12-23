@@ -298,11 +298,18 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 ## 23 Dec 2026 — Design correction run: the wireframes' blue, teal and white
 - Rules: `docs/DESIGN.md`, last section. Differences from the drawings: end of `docs/wireframe-map.md`. No backend, plan, limit or migration change.
 - Pictures: `docs/wireframe-correction/before` and `/after`. `components/Pic.tsx` holds the one-to-one map; `public/pics` the files.
-- PENDING: the 14 original block, module and subject pictures (`docs/pics in website/*.jpeg`) vanished from the folder during the run. Their files in
-  `public/pics` are made from 560 px wide copies. Put the originals back and rebuild those 14 files.
+- The 14 original block, module and subject pictures were missing during this run; they are back and used (next entry).
 - No doctor avatar and no landing picture was supplied: the doctor is a line icon (`components/AiMark.tsx`), the landing picture is cut from the wireframe PDF, page 2.
 - One AI chatbot, opened by the floating doctor only. Tutor Mode has its own start page.
 - Blank dashboard (25 s): not reproduced in 8 visible loads and one 27 s background-tab load (`node scripts/live-hidden-tab.mjs`). The skeleton is now clearly visible and pages no longer fade in from nothing.
 - Copy: 195 places where words and values were separate text pieces are now one string.
 - Phone, throttled: largest item on curriculum 1.29 to 1.49 s, dashboard 1.6 to 2.7 s; no layout shift except 0.021 in the reader.
 - Checks: tsc, eslint, build clean; logic 21; db-proof 157; design 40 + 22; 3-http 24; 4a 34; 4b 12; 56 33; 7 17; 8 35 (stand-in AI); 9 28; promo 59; phase 2 cards 37, plan and notes 30.
+
+## 23 Dec 2026 — Every picture rebuilt at its real size
+- Cause of the blur: the supplied feature crops are 290 to 690 px wide and had been enlarged 2x, then stretched again by their slots.
+- The 14 block, module and subject pictures now come from the originals in `docs/pics in website` (up to 1600 x 900).
+- The 15 feature pictures come from `docs/wireframes/design_wireframes.pdf` at its own pixels: the PDF pages hold more of each drawing than the supplied crops. Nothing is enlarged.
+- Rule: a slot is never larger than its file. `scripts/shots.mjs` reports ENLARGED on every screen; `SIZES=1` lists shown size, file size and sharpness.
+- MISSING: a landing hero picture. The only drawing of it is 210 px wide, so the picture was removed. Needed: 1280 x 880 or larger.
+- MISSING: large files of the 15 feature pictures. At the drawings' size they are sharp on a normal screen, softer on phones and other high-density screens.
