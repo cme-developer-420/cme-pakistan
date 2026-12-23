@@ -39,15 +39,15 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="page-head"><h1>Check &amp; Publish</h1></div>
-      {sp.published && <p className="status-ok">Published.{sp.skipped ? ` ${sp.skipped} skipped (your own or not ready).` : ""}</p>}
+      {sp.published && <p className="status-ok">{`Published.${sp.skipped ? ` ${sp.skipped} skipped (your own or not ready).` : ""}`}</p>}
       {sp.sentback && <p className="status-ok">Sent back to the author.</p>}
       {sp.error && <p className="error" role="alert">{sp.error}</p>}
       <div className="stack">
         {[...batches.entries()].map(([b, list]) => (
           <section key={b} className="card">
-            <h2>Imported batch, {list.length} questions</h2>
+            <h2>{`Imported batch, ${list.length} questions`}</h2>
             <p className="muted">Open a few questions first (at least 10%, minimum 3), then approve the batch. Your own questions are skipped.</p>
-            <ul className="list">{list.slice(0, 5).map((i) => <li key={i.id}><Link href={`/admin/check/mcq/${i.id}`}>{i.title}</Link></li>)}{list.length > 5 && <li className="muted">…and {list.length - 5} more</li>}</ul>
+            <ul className="list">{list.slice(0, 5).map((i) => <li key={i.id}><Link href={`/admin/check/mcq/${i.id}`}>{i.title}</Link></li>)}{list.length > 5 && <li className="muted">{`…and ${list.length - 5} more`}</li>}</ul>
             <form action={approveBatch} style={{ marginTop: 8 }}><input type="hidden" name="batch" value={b} /><button className="btn-primary" style={{ padding: "0 20px" }}>Approve this batch</button></form>
           </section>
         ))}

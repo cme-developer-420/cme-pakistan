@@ -76,7 +76,7 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
           <div className="done-box">
             <ul className="checks">
               {([[hasNotes, pr?.notes_done, "Notes"], [c.mcqs > 0, pr?.mcqs_done, "MCQs"]] as const).filter(([has]) => has).map(([, done, l]) => (
-                <li key={l} className={done ? "on" : ""}><i>{done && <Icon name="check" size={13} />}</i>{l} {done ? "done" : "to do"}</li>))}
+                <li key={l} className={done ? "on" : ""}><i>{done && <Icon name="check" size={13} />}</i>{`${l} ${done ? "done" : "to do"}`}</li>))}
             </ul>
             {notes.some((n) => !n.locked) && (
               <form action={setNotesDone}><input type="hidden" name="topic" value={id} /><input type="hidden" name="done" value={pr?.notes_done ? "0" : "1"} />

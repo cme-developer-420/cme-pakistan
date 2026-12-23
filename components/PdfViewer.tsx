@@ -161,7 +161,7 @@ function Page({ doc, n, label, ratio, onExpired, onText }: { doc: PDFDocumentPro
   return (
     <figure className="pdf-wrap">
       <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`}>
-        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>Page {label} did not load. Try again</button>}
+        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>{`Page ${label} did not load. Try again`}</button>}
       </div>
       <figcaption>{label}</figcaption>
     </figure>

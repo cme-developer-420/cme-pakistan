@@ -21,23 +21,24 @@ export function StudentShell({ children, name, planLabel, plan, reminders, ai = 
       <ScrollReset />
       <aside className="sidebar" aria-label="Sidebar">
         <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark priority width={116} /></Link>
-        <nav aria-label="Main"><NavLinks list="main" ai={ai} aiLocked={free} /><hr /><NavLinks list="work" /></nav>
+        <nav aria-label="Main"><NavLinks list="main" /><hr /><NavLinks list="work" /></nav>
         {free && <Link href="/plans" className="plan-chip"><b>Free preview</b><span>The rest is on the paid plans</span></Link>}
       </aside>
       <div className="main">
-        <TopBar name={name} plan={`${planLabel} plan`} reminders={reminders} ai={ai} aiLocked={free} />
+        <TopBar name={name} plan={`${planLabel} plan`} reminders={reminders} />
         <header className="mobile-header">
           <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark width={80} /></Link>
           <Link href="/search" className="icon-btn" aria-label="Search"><Icon name="search" /></Link>
         </header>
         <div className="sheet">
           {free && <div className="free-banner">Free preview. The rest is on the paid plans. <Link href="/plans">See plans</Link></div>}
-          {ending && <div className="renew-banner" role="status">{ending.text}, on <b>{ending.when}</b>. Your progress is kept. <Link href={ending.href}>Renew</Link></div>}
+          {ending && <div className="renew-banner" role="status">{`${ending.text}, on `}<b>{ending.when}</b>. Your progress is kept. <Link href={ending.href}>Renew</Link></div>}
           <main className="content">{children}</main>
+          <footer className="foot"><span>{`© ${new Date().getFullYear()} Clinicals Made Easy`}</span><nav aria-label="Footer"><Link href="/plans">Plans</Link><Link href="/contact">Help and support</Link><Link href="/settings">Settings</Link></nav></footer>
         </div>
       </div>
       {ai && <TutorPanel locked={free} example={free ? <ExampleAnswers /> : undefined} />}
-      <BottomNav aiLocked={free} ai={ai} />
+      <BottomNav />
     </div></MotionRoot>
   );
 }

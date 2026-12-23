@@ -5,7 +5,6 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import { addHighlight, addOwnNote, editOwnNote, removeOwn, type OwnHighlight, type OwnNote } from "@/lib/student/own-notes";
 import { Icon } from "./Icon";
 import { PdfViewer } from "./PdfViewer";
-import { openTutor } from "./TutorPanel";
 
 type Props = {
   url: string; pageFrom: number; source: string; topicId: string | null; paid: boolean; notes: OwnNote[]; highlights: OwnHighlight[];
@@ -30,7 +29,7 @@ export function Reader(p: Props) {
   return (
     <div className="reader" ref={work} data-rail={rail ? "1" : "0"} data-pane={pane ? "1" : "0"}>
       <div className="reader-title">{p.title}<div className="title-side">{step(p.prev, "back", "Previous topic")}{step(p.next, "chev", "Next topic")}<button type="button" className="icon-btn boxed hide-m" onClick={full} aria-label="Full screen" title="Full screen"><Icon name="expand" size={18} /></button></div></div>
-      <div className="reader-tools">{p.tabs}<div className="title-side">{p.paid ? <button type="button" className="btn-ghost ask" onClick={() => openTutor()}><Icon name="bot" size={18} />Ask AI</button> : <Link className="btn-ghost" href="/plans"><Icon name="lock" size={16} />Ask AI</Link>}{p.bookmark}</div></div>
+      <div className="reader-tools">{p.tabs}<div className="title-side">{p.bookmark}</div></div>
       <div className="reader-grid">
         <aside className="reader-rail" aria-label="Contents">
           <header><h2>Contents</h2><button type="button" className="icon-btn" aria-expanded={rail} aria-label={rail ? "Hide the contents" : "Show the contents"} onClick={() => setRail(!rail)}><Icon name={rail ? "back" : "list"} size={17} /></button></header>
@@ -40,7 +39,7 @@ export function Reader(p: Props) {
         <aside className="reader-pane" aria-label="Notes and highlights">
           <header><Icon name="pen" size={20} /><h2>Notes &amp; highlights</h2><button type="button" className="icon-btn" aria-expanded={pane} aria-label={pane ? "Hide notes and highlights" : "Show notes and highlights"} onClick={() => setPane(!pane)}><Icon name={pane ? "chev" : "pen"} size={17} /></button></header>
           <div className="pane-body">
-            <div className="seg" role="tablist"><button type="button" role="tab" aria-selected={tab === "notes"} onClick={() => setTab("notes")}>My notes{notes.length > 0 && ` (${notes.length})`}</button><button type="button" role="tab" aria-selected={tab === "marks"} onClick={() => setTab("marks")}>Highlights{marks.length > 0 && ` (${marks.length})`}</button></div>
+            <div className="seg" role="tablist"><button type="button" role="tab" aria-selected={tab === "notes"} onClick={() => setTab("notes")}>{`My notes${notes.length > 0 ? ` (${notes.length})` : ""}`}</button><button type="button" role="tab" aria-selected={tab === "marks"} onClick={() => setTab("marks")}>{`Highlights${marks.length > 0 ? ` (${marks.length})` : ""}`}</button></div>
             {draft && <form className="own-note" onSubmit={(e) => { e.preventDefault(); save(); }}>{draft.quote && <blockquote>{draft.quote}</blockquote>}<label className="sr-only" htmlFor="own-note">Your note</label><textarea id="own-note" autoFocus rows={5} maxLength={5000} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} placeholder="Write your note" /><div className="title-side"><button className="btn-navy" disabled={busy || !draft.body.trim()}>Save note</button><button type="button" className="link-btn" onClick={() => setDraft(null)}>Cancel</button></div></form>}
             <p className="pane-msg" role="status">{msg}</p>
             {tab === "notes" && (notes.length ? notes.map((n) => <article key={n.id} className="own"><header><Icon name="file" size={16} /><b>Note</b><small>{when(n.at)}</small></header>{n.quote && <blockquote>{n.quote}</blockquote>}<p>{n.body}</p><footer>{p.paid && <button type="button" className="link-btn" onClick={() => setDraft({ id: n.id, body: n.body, quote: n.quote })}>Edit</button>}<button type="button" className="link-btn" onClick={() => remove("note", n.id)}>Delete</button></footer></article>) : !draft && <p className="none">{p.paid ? "Your own notes on this topic are kept here. Only you can see them." : "Write your own notes beside the page."}</p>)}

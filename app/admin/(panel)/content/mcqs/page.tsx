@@ -46,7 +46,7 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
         ))}
         {!data?.length && <tr><td colSpan={4} className="muted">No questions yet.</td></tr>}
       </tbody></table></div>
-      <div className="inline-form">{page > 1 && <Link className="btn-ghost" href={href(page - 1)}>Previous</Link>}<span>Page {page} of {pages}</span>{page < pages && <Link className="btn-ghost" href={href(page + 1)}>Next</Link>}</div>
+      <div className="inline-form">{page > 1 && <Link className="btn-ghost" href={href(page - 1)}>Previous</Link>}<span>{`Page ${page} of ${pages}`}</span>{page < pages && <Link className="btn-ghost" href={href(page + 1)}>Next</Link>}</div>
     </div>
   );
 }

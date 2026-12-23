@@ -12,7 +12,7 @@ export function ForgotNotice() {
 
 export function ForgotForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(requestReset, {});
-  if (state.sent) return <p className="notice ok" role="status">If {state.email} has an account, a reset link is on its way. Open it on this device, and check spam if it takes more than a few minutes.</p>;
+  if (state.sent) return <p className="notice ok" role="status">{`If ${state.email ?? ""} has an account, a reset link is on its way. Open it on this device, and check spam if it takes more than a few minutes.`}</p>;
   return (
     <form action={action} className="form">
       <Field label="Email" icon="mail" name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={state.email} hint="We send a link to choose a new password." />

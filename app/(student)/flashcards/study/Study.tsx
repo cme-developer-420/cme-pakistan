@@ -40,7 +40,7 @@ export function Study({ scope, first, total, back, newLeft }: { scope: StudyScop
       <article className="card study-card" aria-busy={pending}>
         <header><span className="tag">{looking ? "Previous card" : face ? "Back (answer)" : "Front (question)"}</span><span className="tag">{KIND[shown.kind]}</span>{shown.isNew && !looking && <span className="tag">New</span>}<span className="grow" />
           <button type="button" className="icon-btn" aria-pressed={shown.marked} aria-label={shown.marked ? "Remove the mark" : "Mark this card"} title={shown.marked ? "Remove the mark" : "Mark this card"} onClick={mark}><Icon name="bookmark" size={19} /></button>
-          {!looking && <span className="tag">Card {Math.min(n + 1, Math.max(total, n + 1))} of {Math.max(total, n + 1)}</span>}</header>
+          {!looking && <span className="tag">{`Card ${Math.min(n + 1, Math.max(total, n + 1))} of ${Math.max(total, n + 1)}`}</span>}</header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {shown.image && <img src={shown.image} alt="Picture for this card" />}
         <p className="study-front">{shown.front}</p>

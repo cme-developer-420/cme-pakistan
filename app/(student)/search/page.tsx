@@ -37,7 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <button className="btn-navy">Search</button>
       </form>
       {q.length === 1 && <p className="muted" role="status">Type at least 2 letters.</p>}
-      {total > 0 && <p className="hit-count" role="status">{plural(total, "result")} for “{q}”</p>}
+      {total > 0 && <p className="hit-count" role="status">{`${plural(total, "result")} for “${q}”`}</p>}
       {q.length < 2 && <div className="try">{["Anatomy", "Physiology", ...cat.modules.map((m) => m.title)].map((t) => <Link key={t} className="chip" href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link>)}</div>}
       {q.length >= 2 && total === 0 && <Empty icon="search" title={`Nothing found for “${q}”`} href="/browse" action="Browse the curriculum">Check the spelling, or try a shorter word.</Empty>}
       {groups.filter(([, r]) => r.length).map(([title, r]) => (
@@ -45,7 +45,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <div className="card-head"><h2 className="grow">{title}</h2><span className="tag">{r.length}</span></div><ul className="lines">
           {r.map((x) => (
             <li key={x.key}>
-              <span className="grow">{x.href ? <Link className="cover" href={x.href}><b>{x.title}</b></Link> : <b className="muted">{x.title}</b>}<small>{x.where}</small>{x.snippet && <small className="snippet">…{x.snippet}…</small>}</span>
+              <span className="grow">{x.href ? <Link className="cover" href={x.href}><b>{x.title}</b></Link> : <b className="muted">{x.title}</b>}<small>{x.where}</small>{x.snippet && <small className="snippet">{`…${x.snippet}…`}</small>}</span>
               {x.href ? <Icon name="chev" size={17} /> : <span className="over"><LockedLink /></span>}
             </li>))}</ul>
         </section>))}

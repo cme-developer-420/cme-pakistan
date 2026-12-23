@@ -1,9 +1,10 @@
-/** The AI Tutor mark: a speech mark carrying a pulse line. Takes the text colour of its parent (swappable here only). */
+/** The doctor of the AI Tutor, drawn with the same line as the icon set. No avatar file was supplied: to use one, swap it here. */
 export function AiMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M8 5h16a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-8l-6.5 5V23H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z" />
-      <path d="M8.5 14.5h3.4l2.1-4.6 3.2 8.2 2.1-3.6h4.2" stroke="var(--gold)" />
+      <circle cx="16" cy="9" r="5" />
+      <path d="M5 28v-1.5A8.5 8.5 0 0 1 13.5 18h5A8.5 8.5 0 0 1 27 26.500V28" />
+      <path d="M12 18.200v2.800a4 4 0 0 0 8 0v-2.800M16 25v3" stroke="var(--sky)" />
     </svg>
   );
 }

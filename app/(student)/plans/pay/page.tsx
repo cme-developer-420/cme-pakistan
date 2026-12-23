@@ -47,7 +47,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
   const free = promo?.discount === 100;
 
   const yearly = plan === "yearly", waiting = !free && !!pending;
-  const step = (n: number, t: string) => <h2>{n}. {t}</h2>;
+  const step = (n: number, t: string) => <h2>{`${n}. ${t}`}</h2>;
 
   return (
     <>
@@ -62,14 +62,14 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
               <form className="form" action={redeemFreePromo} aria-label="Activate with promo code">
                 <input type="hidden" name="plan" value={plan} />
                 <input type="hidden" name="code" value={code} />
-                <p>Promo code <b>{code}</b> covers the full price. {c.label} starts as soon as you press the button. Each code works once per student.</p>
-                <button className="btn-primary">Activate {c.label}</button>
+                <p>Promo code <b>{code}</b>{` covers the full price. ${c.label} starts as soon as you press the button. Each code works once per student.`}</p>
+                <button className="btn-primary">{`Activate ${c.label}`}</button>
               </form>
             </section>
           ) : waiting ? (
             <section className="pay-step">
               <h2>We have your payment</h2>
-              <p className="notice info" role="status"><b>Pending verification.</b> Your {PLAN_CONFIG[pending.plan as "monthly" | "yearly"].label} payment sent on {pktDay(pending.created_at)} is waiting for the team to check it. You don&apos;t need to send it again.</p>
+              <p className="notice info" role="status"><b>Pending verification.</b>{` Your ${PLAN_CONFIG[pending.plan as "monthly" | "yearly"].label} payment sent on ${pktDay(pending.created_at)} is waiting for the team to check it. You don't need to send it again.`}</p>
             </section>
           ) : methods.length === 0 ? (
             <section className="pay-step">
@@ -91,7 +91,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
                 <input type="hidden" name="plan" value={plan} />
                 {promo && <input type="hidden" name="code" value={code} />}
                 <fieldset className="radio-row"><legend>How did you pay?</legend>
-                  {methods.map(([k, l], i) => <label key={k} className="chip-radio"><input type="radio" name="method" value={k} defaultChecked={i === 0} required /> {l}</label>)}
+                  {methods.map(([k, l], i) => <label key={k} className="chip-radio"><input type="radio" name="method" value={k} defaultChecked={i === 0} required />{` ${l}`}</label>)}
                 </fieldset>
                 <label>Transaction ID<input name="transaction_id" required minLength={4} maxLength={64} autoComplete="off" placeholder="As shown on the receipt" /></label>
                 <label>Screenshot of the payment<input name="screenshot" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
@@ -106,17 +106,17 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
               <ol className="timeline">
                 <li className={waiting ? "on" : undefined}><b>You send the payment and its proof</b><span>The amount, the transaction ID and a screenshot.</span></li>
                 <li><b>The team checks it</b><span>They look for the same ID and amount in the CME account.</span></li>
-                <li><b>{c.label} starts</b><span>Everything opens on this account, and the {yearly ? "12 months are" : "month is"} counted from that day.</span></li>
+                <li><b>{`${c.label} starts`}</b><span>{`Everything opens on this account, and the ${yearly ? "12 months are" : "month is"} counted from that day.`}</span></li>
               </ol>
             </section>)}
         </div>
 
         <aside className={`order${yearly ? " gold" : ""}`} aria-label="Order summary">
-          <h2>{c.label} plan</h2>
+          <h2>{`${c.label} plan`}</h2>
           <ul className="ticks">{PLAN_POINTS[plan].map((u) => <li key={u}><Icon name="check" size={16} />{u}</li>)}</ul>
           <dl>
             <dt>{yearly ? "12 months" : "1 month"}</dt><dd>{promo && promo.discount > 0 ? <s>{rs(c.pricePkr)}</s> : rs(c.pricePkr)}</dd>
-            {promo && promo.discount > 0 && <><dt>Promo {code}</dt><dd>{promo.discount}% off</dd></>}
+            {promo && promo.discount > 0 && <><dt>{`Promo ${code}`}</dt><dd>{`${promo.discount}% off`}</dd></>}
             <dt>Renewal</dt><dd>Never by itself</dd>
             <dt className="total">Total</dt><dd className="total">{rs(price)}</dd>
           </dl>
@@ -124,7 +124,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
             {promo ? (
               <div className="promo-applied" role="status">
                 <Icon name="check" size={18} />
-                <span><b>{code}</b> applied, {promo.discount}% off. You pay <b>{rs(price)}</b>.</span>
+                <span><b>{code}</b>{` applied, ${promo.discount}% off. You pay `}<b>{rs(price)}</b>.</span>
                 <Link href={`/plans/pay?plan=${plan}`} className="link-btn small">Remove</Link>
               </div>
             ) : (
@@ -138,7 +138,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
                 {promoError && <p className="error" role="alert" style={{ margin: 0 }}>{promoError}</p>}
               </form>)}
           </section>
-          <p className="muted small" style={{ margin: "20px 0 0" }}>{yearly ? <Link className="link" href="/plans/pay?plan=monthly">Pay monthly instead</Link> : <Link className="link" href="/plans/pay?plan=yearly">See Yearly, at Rs {Math.round(PLAN_CONFIG.yearly.pricePkr / 12)} a month</Link>}{methods.length > 0 && contact ? <><br />Questions about paying? Call or message <b>{contact}</b>.</> : <><br /><Link className="link" href="/contact">Talk to a real person</Link></>}</p>
+          <p className="muted small" style={{ margin: "20px 0 0" }}>{yearly ? <Link className="link" href="/plans/pay?plan=monthly">Pay monthly instead</Link> : <Link className="link" href="/plans/pay?plan=yearly">{`See Yearly, at Rs ${Math.round(PLAN_CONFIG.yearly.pricePkr / 12)} a month`}</Link>}{methods.length > 0 && contact ? <><br />Questions about paying? Call or message <b>{contact}</b>.</> : <><br /><Link className="link" href="/contact">Talk to a real person</Link></>}</p>
         </aside>
       </div>
     </>

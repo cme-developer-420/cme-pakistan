@@ -39,10 +39,10 @@ export default async function StudentDetail({ params, searchParams }: { params: 
       <h1 className="page-title">{p.display_name}</h1>
       {sp.granted && <p className="status-ok">Plan updated and logged.</p>}{sp.error && <p className="error" role="alert">{sp.error}</p>}
       <section className="card"><ul className="list">
-        <li>WhatsApp: {p.whatsapp}</li><li>{p.college}, {p.university}, {p.year}</li>
-        <li>Account: <b>{p.account_status}</b>, joined {pktDay(p.created_at)}</li>
-        <li>AI used: today {aiToday}, this month {aiMonth}</li>
-        <li>Devices: {devices?.length ? devices.map((d) => `${d.device_class} (seen ${pktDay(d.last_seen_at)})`).join(", ") : "none signed in"}</li>
+        <li>{`WhatsApp: ${p.whatsapp ?? ""}`}</li><li>{`${p.college ?? ""}, ${p.university ?? ""}, ${p.year ?? ""}`}</li>
+        <li>Account: <b>{p.account_status}</b>{`, joined ${pktDay(p.created_at)}`}</li>
+        <li>{`AI used: today ${aiToday}, this month ${aiMonth}`}</li>
+        <li>{`Devices: ${devices?.length ? devices.map((d) => `${d.device_class} (seen ${pktDay(d.last_seen_at)})`).join(", ") : "none signed in"}`}</li>
       </ul>
         <div className="inline-form">
           <form action={resetDevices}><input type="hidden" name="id" value={id} /><ConfirmButton message="Sign this student out of both devices?" className="btn-ghost">Reset devices</ConfirmButton></form>
@@ -51,7 +51,7 @@ export default async function StudentDetail({ params, searchParams }: { params: 
         </div>
       </section>
       <section className="card"><h3>Plan</h3>
-        <ul className="list">{subs?.map((s, i) => <li key={i}>{s.plan}, {pktDay(s.starts_at)} to {pktDay(s.ends_at)}{s.reason ? ` (${s.reason})` : ""}</li>)}{!subs?.length && <li className="muted">Free</li>}</ul>
+        <ul className="list">{subs?.map((s, i) => <li key={i}>{`${s.plan ?? ""}, ${pktDay(s.starts_at)} to ${pktDay(s.ends_at)}${s.reason ? ` (${s.reason})` : ""}`}</li>)}{!subs?.length && <li className="muted">Free</li>}</ul>
         <form action={grantPlan} className="form"><input type="hidden" name="id" value={id} />
           <div className="field-row">
             <label>Plan<select name="plan" defaultValue="monthly"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
@@ -62,9 +62,9 @@ export default async function StudentDetail({ params, searchParams }: { params: 
         </form>
       </section>
       <section className="card"><h3>Payment history</h3>
-        <ul className="list">{history.map((x, i) => <li key={i}>{pktDay(x.at)}: {x.text}{x.promo ? `, promo ${x.promo.code} (${x.promo.discount_percent}% off)` : ""}</li>)}{!history.length && <li className="muted">None</li>}</ul></section>
+        <ul className="list">{history.map((x, i) => <li key={i}>{`${pktDay(x.at)}: ${x.text}${x.promo ? `, promo ${x.promo.code} (${x.promo.discount_percent}% off)` : ""}`}</li>)}{!history.length && <li className="muted">None</li>}</ul></section>
       <section className="card"><h3>Support notes</h3>
-        <ul className="list">{notes?.map((n, i) => <li key={i}>{pktDay(n.created_at)}: {n.note}</li>)}</ul>
+        <ul className="list">{notes?.map((n, i) => <li key={i}>{`${pktDay(n.created_at)}: ${n.note ?? ""}`}</li>)}</ul>
         <form action={addSupportNote} className="form"><input type="hidden" name="id" value={id} /><label>Add a note<textarea name="note" /></label><button className="btn-ghost">Save note</button></form></section>
     </div>
   );

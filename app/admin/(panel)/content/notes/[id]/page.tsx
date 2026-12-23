@@ -17,8 +17,8 @@ export default async function NoteDetail({ params }: { params: Promise<{ id: str
     <div className="stack">
       <Link href="/admin/content/notes" className="back-link"><Icon name="back" size={16} /> All notes</Link>
       <h2>{n.title}</h2>
-      <p className="muted">{n.kind} notes · {(n.topics as unknown as { title: string } | null)?.title ?? "no topic"} · {n.page_count ?? "?"} pages</p>
-      {n.review_note && <p className="notice">Reviewer’s note: {n.review_note}</p>}
+      <p className="muted">{`${n.kind ?? ""} notes · ${(n.topics as unknown as { title: string } | null)?.title ?? "no topic"} · `}{n.page_count ?? "?"} pages</p>
+      {n.review_note && <p className="notice">{`Reviewer’s note: ${n.review_note ?? ""}`}</p>}
       <FileLifecycle id={n.id} table="notes" status={n.status} textStatus={n.text_status} textError={n.text_error} canEdit={canEdit} />
       {canEdit && ["draft", "published", "hidden"].includes(n.status) && <ReplaceForm id={n.id} table="notes" published={n.status !== "draft"} />}
     </div>

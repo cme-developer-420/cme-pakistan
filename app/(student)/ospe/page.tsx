@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Bar, Crumbs, Ring, type IconName } from "@/components/ui";
+import { Bar, Blank, Crumbs, Ring, type IconName } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { getCatalog } from "@/lib/student/catalog";
 
@@ -20,7 +20,8 @@ export default async function Ospe({ searchParams }: { searchParams: Promise<{ t
       <nav className="pill-tabs" aria-label="Sections">{TABS.map(([k, icon, label]) => <Link key={k} href={to(k)} aria-current={tab[0] === k ? "page" : undefined}><Icon name={icon} size={17} />{label}</Link>)}</nav>
       <div className="split wide-left ospe">
         <section className="card" aria-label={tab[2]}><header><h2>{tab[2]}</h2><form className="day-form"><input type="hidden" name="tab" value={tab[0]} /><label>Subject<select name="subject" defaultValue={subject ?? ""}><option value="">All subjects</option>{names.map((n) => <option key={n}>{n}</option>)}</select></label><button className="btn-ghost">Show</button></form></header>
-          <div className="station"><span className="mini big"><Icon name={tab[1]} size={30} /></span><div><b>{subject ?? "All subjects"}</b><p>{tab[3]}</p></div></div></section>
-        <aside className="card" aria-label="Performance"><h2>Performance</h2><div className="ring-row"><Ring size={112} total={1} parts={[]} big={<Icon name="chart" size={22} />} /><ul className="bars">{names.map((n) => <li key={n}><span>{n}</span><Bar pct={0} /></li>)}</ul></div><p className="none">No station has been marked.</p></aside>
-      </div></>);
+          <Blank icon={tab[1]} title={subject ?? "All subjects"}>{tab[3]}</Blank></section>
+        <aside className="card" aria-label="Performance"><h2>Performance</h2><div className="ring-row"><Ring size={112} total={1} parts={[]} big="0%" /><ul className="bars">{names.map((n) => <li key={n}><span>{n}</span><Bar pct={0} /></li>)}</ul></div><p className="none">No station has been marked.</p></aside>
+      </div>
+      </>);
 }

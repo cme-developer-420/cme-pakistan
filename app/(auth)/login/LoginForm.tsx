@@ -28,7 +28,7 @@ export function LoginForm() {
       {state.deviceClass && (
         <label className="check">
           <input type="checkbox" name="replace" />
-          Sign out my other {state.deviceClass === "laptop" ? "laptop" : "mobile/iPad"} and use this device
+          {`Sign out my other ${state.deviceClass === "laptop" ? "laptop" : "mobile/iPad"} and use this device`}
         </label>
       )}
       {state.error && <p className="error" role="alert">{state.error}</p>}

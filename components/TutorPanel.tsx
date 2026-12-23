@@ -22,14 +22,14 @@ const TODAY = { plenty: "Plenty left today", low: "Running low today", done: "Do
 const STARTERS = ["Explain ", "What is the difference between ", "Exam points on "]; // fill the box, never send
 const UUID = /^[0-9a-f-]{36}$/;
 
-/** Opens the one AI Tutor panel from anywhere: sidebar, Highlight Ask AI (also inside the Tutor-mode notes frame), Explain my mistake. */
+/** Opens the one AI Tutor panel: the floating doctor, Highlight Ask AI (also inside the Tutor-mode notes frame), Explain my mistake. */
 export function openTutor(req: TutorRequest = {}) {
   const target = window.parent !== window ? window.parent : window;
   target.postMessage({ type: "cme:tutor", ...req }, window.location.origin);
 }
 
 function Answer({ m }: { m: Msg }) {
-  if (m.error) return <div className="bubble-a bubble-err" role="alert"><Icon name="alert" size={16} /> {m.error}</div>;
+  if (m.error) return <div className="bubble-a bubble-err" role="alert"><Icon name="alert" size={16} />{` ${m.error}`}</div>;
   if (m.refused) return (
     <div className="bubble-a bubble-refuse" role="status">
       <b><Icon name="alert" size={15} /> Not in CME material</b>
@@ -53,14 +53,14 @@ function UsageNote({ u }: { u: UsageView }) {
   return (
     <div className="chat-usage">
       <div><span>{u.month === "done" ? "Done for this month" : TODAY[u.today]}</span></div>
-      {u.month === "done" ? <p className="small" style={{ margin: 0 }}>Your AI Tutor starts again on the 1st.{more}</p>
-        : u.today === "done" ? <p className="small" style={{ margin: 0 }}>It starts again tomorrow. You can still ask now; it comes out of this month&apos;s share.{more}</p>
-        : u.month === "low" ? <p className="small" style={{ margin: 0 }}>This month&apos;s share is running low. It starts again on the 1st.{more}</p> : null}
+      {u.month === "done" ? <p className="small" style={{ margin: 0 }}>{`Your AI Tutor starts again on the 1st.${more}`}</p>
+        : u.today === "done" ? <p className="small" style={{ margin: 0 }}>{`It starts again tomorrow. You can still ask now; it comes out of this month's share.${more}`}</p>
+        : u.month === "low" ? <p className="small" style={{ margin: 0 }}>{`This month's share is running low. It starts again on the 1st.${more}`}</p> : null}
     </div>
   );
 }
 
-/** The one AI Tutor: doctor button, sidebar item, Highlight Ask AI and Explain my mistake all open this panel.
+/** The one AI Tutor. The floating doctor, Highlight Ask AI and Explain my mistake open this panel; there is no other entry.
  *  On Free it opens locked: a recorded example and the way to the plans. No server action runs, so AI use stays zero. */
 export function TutorPanel({ locked = false, example }: { locked?: boolean; example?: React.ReactNode }) {
   const path = usePathname();
@@ -130,6 +130,7 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
 
   return (
     <>
+      {!open && <button type="button" className="doctor" onClick={() => setOpen(true)} aria-label={locked ? "Ask the doctor, AI Tutor, part of the paid plans" : "Ask the doctor, AI Tutor"} title="AI Tutor"><AiMark size={34} />{locked && <span className="lock-badge"><Icon name="lock" size={11} /></span>}</button>}
       <AnimatePresence>{open && (
         <m.aside initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="tutor-panel" role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
@@ -172,7 +173,7 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
                   <div className="chat-empty">
                     <h3>What are you stuck on?</h3>
                     <p className="muted">Write in English, Roman Urdu or Urdu. The answer comes back the same way, with its source.</p>
-                    <div className="chips">{STARTERS.map((x) => <button key={x} type="button" className="chip" onClick={() => { setText(x); input.current?.focus(); }}>{x.trim()}…</button>)}</div>
+                    <div className="chips">{STARTERS.map((x) => <button key={x} type="button" className="chip" onClick={() => { setText(x); input.current?.focus(); }}>{`${x.trim()}…`}</button>)}</div>
                   </div>)}
                 {msgs.map((x, i) => (
                   <div key={i} className="chat-turn">

@@ -294,3 +294,15 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Only new library: `motion`. Phone, throttled: about 42 KB more JavaScript on student pages (23 KB of it Motion); reader 0.54 s before, 0.5 to 0.7 s after; curriculum's largest picture is later (0.6 s before, about 1.4 to 1.9 s after); no layout shift, 57 to 61 frames a second.
 - Checks: tsc, eslint, build clean; logic 21; db-proof 157; design 40 + 22; 3-http 24; 4a 34; 4b 12; 56 33; 7 17; 8 35 (stand-in AI); 9 28; promo 59; phase 2 cards 37, plan and notes 30. No failures. AI card drafting ran once with the real model on TEST questions; quality on real notes is not judged.
 - Tests: `node scripts/live-phase2.mjs cards` and `... plan`. Speed: `node scripts/speed.mjs`.
+
+## 23 Dec 2026 — Design correction run: the wireframes' blue, teal and white
+- Rules: `docs/DESIGN.md`, last section. Differences from the drawings: end of `docs/wireframe-map.md`. No backend, plan, limit or migration change.
+- Pictures: `docs/wireframe-correction/before` and `/after`. `components/Pic.tsx` holds the one-to-one map; `public/pics` the files.
+- PENDING: the 14 original block, module and subject pictures (`docs/pics in website/*.jpeg`) vanished from the folder during the run. Their files in
+  `public/pics` are made from 560 px wide copies. Put the originals back and rebuild those 14 files.
+- No doctor avatar and no landing picture was supplied: the doctor is a line icon (`components/AiMark.tsx`), the landing picture is cut from the wireframe PDF, page 2.
+- One AI chatbot, opened by the floating doctor only. Tutor Mode has its own start page.
+- Blank dashboard (25 s): not reproduced in 8 visible loads and one 27 s background-tab load (`node scripts/live-hidden-tab.mjs`). The skeleton is now clearly visible and pages no longer fade in from nothing.
+- Copy: 195 places where words and values were separate text pieces are now one string.
+- Phone, throttled: largest item on curriculum 1.29 to 1.49 s, dashboard 1.6 to 2.7 s; no layout shift except 0.021 in the reader.
+- Checks: tsc, eslint, build clean; logic 21; db-proof 157; design 40 + 22; 3-http 24; 4a 34; 4b 12; 56 33; 7 17; 8 35 (stand-in AI); 9 28; promo 59; phase 2 cards 37, plan and notes 30.

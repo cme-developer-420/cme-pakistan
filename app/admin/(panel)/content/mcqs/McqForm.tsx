@@ -19,9 +19,9 @@ export function McqForm({ topics, initial = {} }: { topics: string[]; initial?: 
       <label>Question<textarea name="stem" defaultValue={initial.stem} required style={{ minHeight: 120 }} /></label>
       {(["A", "B", "C", "D", "E"] as const).map((l) => (
         <fieldset key={l} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
-          <legend><b>Option {l}</b>{l === "E" && " (optional)"}</legend>
+          <legend><b>{`Option ${l}`}</b>{l === "E" && " (optional)"}</legend>
           <label>Answer<input name={`text_${l}`} defaultValue={by(l)?.text} /></label>
-          <label>Why is this {`option`} right or wrong?<textarea name={`exp_${l}`} defaultValue={by(l)?.explanation ?? ""} /></label>
+          <label>{`Why is this option right or wrong?`}<textarea name={`exp_${l}`} defaultValue={by(l)?.explanation ?? ""} /></label>
           <label className="check"><input type="radio" name="correct" value={l} defaultChecked={by(l)?.is_correct} /> This is the correct answer</label>
         </fieldset>
       ))}

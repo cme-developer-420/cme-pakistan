@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Plate } from "@/components/Plate";
+import { FeaturePic } from "@/components/Pic";
 import { PlanCards } from "@/components/PlanCards";
 import type { IconName } from "@/components/ui";
 import { Wordmark } from "@/components/Wordmark";
@@ -14,15 +14,15 @@ const FEATURES: [IconName, string, string][] = [["checkfile", "MCQ Bank", "Every
 export default function Welcome() {
   return (
     <div className="landing">
-      <header className="land-top"><Link href="/welcome" aria-label="CME Pakistan"><Wordmark tone="cover" width={128} priority /></Link>
-        <nav aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a></nav>
-        <div className="land-go"><Link href="/login" className="btn-line">Log in</Link><Link href="/signup" className="btn">Get started</Link></div></header>
       <section className="land-hero" aria-label="CME Pakistan">
-        <Plate of="CVS" className="land-art" />
-        <div><p className="land-pill"><Icon name="cap" size={17} />For MBBS students in Pakistan</p>
+        <header className="land-top"><Link href="/welcome" aria-label="CME Pakistan"><Wordmark tone="light" width={120} priority /></Link>
+          <nav aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a></nav>
+          <span className="land-go"><Link href="/login" className="btn-ghost">Log in</Link><Link href="/signup" className="btn">Get started</Link></span></header>
+        <div><div><p className="land-pill"><Icon name="cap" size={17} />For MBBS students in Pakistan</p>
           <h1>Master medicine.<br />Learn smarter.</h1>
-          <p>MCQs, notes, flashcards and mock exams that follow your blocks, modules and topics, all in one place.</p>
-          <div className="land-go"><Link href="/signup" className="btn">Start free<Icon name="arrow" size={18} /></Link><a href="#features" className="btn-line">Explore features</a></div></div>
+          <p className="land-lead">MCQs, notes, flashcards and mock exams that follow your blocks, modules and topics, all in one place.</p>
+          <div className="land-go"><Link href="/signup" className="btn">Start free<Icon name="arrow" size={18} /></Link><a href="#features" className="btn-ghost">Explore features</a></div></div>
+          <div className="land-pic"><FeaturePic name="landing" sizes="(max-width: 900px) 100vw, 640px" priority /></div></div>
       </section>
       <ul className="land-strip" id="features">{FEATURES.map(([i, t, d]) => <li key={t}><Icon name={i} size={28} /><b>{t}</b><small>{d}</small></li>)}</ul>
       <main className="land-plans" id="pricing"><h2>Choose your plan</h2><p>Pay by Easypaisa or bank transfer. A plan starts once the team has checked the payment.</p><PlanCards /></main>

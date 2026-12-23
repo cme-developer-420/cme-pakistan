@@ -9,8 +9,7 @@ export function FileLifecycle({ id, table, status, textStatus, textError, canEdi
   return (
     <div className="stack">
       <div className="card">
-        <p>Status: <span className={`status-pill ${status}`}>{status.replaceAll("_", " ")}</span>{" "}
-          Preparing: <b className={textStatus === "ready" ? "status-ok" : textStatus === "failed" ? "status-err" : "status-off"}>{textStatus === "ready" ? "Ready" : textStatus === "failed" ? "Failed, try again" : "Preparing…"}</b></p>
+        <p>Status: <span className={`status-pill ${status}`}>{status.replaceAll("_", " ")}</span>{` Preparing: `}<b className={textStatus === "ready" ? "status-ok" : textStatus === "failed" ? "status-err" : "status-off"}>{textStatus === "ready" ? "Ready" : textStatus === "failed" ? "Failed, try again" : "Preparing…"}</b></p>
         {textError && <p className="error">{textError}</p>}
         {canEdit && textStatus !== "ready" && (
           <form action={retryFile} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="table" value={table} /><button className="btn-ghost">Try again</button></form>

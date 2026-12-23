@@ -21,8 +21,9 @@ export function Trend({ points, max = 100, unit = "%", label }: { points: Point[
           <path className="trend-line" d={d} />
         </svg>
         {points.map((p, i) => p.value !== null && <i key={i} className={i === at ? "on" : ""} style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(p.value) / H) * 100}%` }} />)}
-        <span className="trend-max">{max}{unit}</span>
-        {shown && <output style={{ left: `${Math.min(84, Math.max(16, (x(at!) / W) * 100))}%` }}><b>{shown.value === null ? "No answers" : `${shown.value}${unit}`}</b>{shown.label}{shown.note && `, ${shown.note}`}</output>}
+        {first < 0 && <p className="trend-note"><span>The line starts with your first answers</span></p>}
+        <span className="trend-max">{`${max}${unit}`}</span>
+        {shown && <output style={{ left: `${Math.min(84, Math.max(16, (x(at!) / W) * 100))}%` }}><b>{shown.value === null ? "No answers" : `${shown.value}${unit}`}</b>{`${shown.label}${(shown.note && `, ${shown.note}`) ?? ""}`}</output>}
       </div>
       <figcaption><span>{points[0]?.label}</span><span>{points.at(-1)?.label}</span></figcaption>
       <table className="sr-only"><caption>{label}</caption><tbody>{points.map((p, i) => <tr key={i}><th>{p.label}</th><td>{p.value === null ? "none" : `${p.value}${unit}`}</td></tr>)}</tbody></table>

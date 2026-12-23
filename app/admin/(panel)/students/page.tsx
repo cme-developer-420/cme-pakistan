@@ -35,7 +35,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     type P = { display_name: string; whatsapp?: string } | null;
     return (<><div className="page-head"><h1>Students</h1></div>{tabs}
       {sp.done && <p className="notice ok" role="status">{sp.done === "verified" ? "Payment verified. The plan is active." : "Payment rejected. The student will see your reason."}</p>}
-      <h2 className="group-title">Waiting ({waiting?.length ?? 0})</h2>
+      <h2 className="group-title">{`Waiting (${waiting?.length ?? 0})`}</h2>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Student</th><th>Plan</th><th>Amount</th><th>Method</th><th>Transaction ID</th><th>Sent</th><th /></tr></thead><tbody>
         {waiting?.map((p) => { const s = p.profiles as unknown as P; return (
           <tr key={p.id}><td><b>{s?.display_name}</b><br /><span className="muted">{s?.whatsapp}</span></td><td>{p.plan}</td><td>Rs {p.amount_pkr.toLocaleString("en-US")}{promoOf.get(p.id) && <><br /><span className="muted small">{promoOf.get(p.id)}</span></>}</td><td>{p.method === "bank" ? "Bank" : "Easypaisa"}</td>
@@ -45,7 +45,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <h2 className="group-title">Recently decided</h2>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Student</th><th>Plan</th><th>Transaction ID</th><th>Decision</th><th>By</th><th>When</th></tr></thead><tbody>
         {decided?.map((p) => (
-          <tr key={p.id}><td>{(p.profiles as unknown as P)?.display_name}</td><td>{p.plan}, Rs {p.amount_pkr.toLocaleString("en-US")}{promoOf.get(p.id) && <><br /><span className="muted small">{promoOf.get(p.id)}</span></>}</td><td><code>{p.transaction_id}</code></td>
+          <tr key={p.id}><td>{(p.profiles as unknown as P)?.display_name}</td><td>{`${p.plan ?? ""}, Rs ${p.amount_pkr.toLocaleString("en-US")}`}{promoOf.get(p.id) && <><br /><span className="muted small">{promoOf.get(p.id)}</span></>}</td><td><code>{p.transaction_id}</code></td>
             <td>{p.status}</td><td>{(p.verifier as unknown as P)?.display_name}</td><td>{p.verified_at ? pktDayTime(p.verified_at) : ""}</td></tr>))}
         {!decided?.length && <tr><td colSpan={6} className="muted">Nothing yet.</td></tr>}
       </tbody></table></div></>);
@@ -78,14 +78,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <h2 className="group-title">Codes</h2>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Code</th><th>Discount</th><th>Plan</th><th>Used</th><th>Last day</th><th>Status</th><th /></tr></thead><tbody>
         {codes?.map((c) => (
-          <tr key={c.id}><td><code>{c.code}</code></td><td>{c.discount_percent}%</td><td>{PLAN_FOR[c.applies_to]}</td><td>{c.used_count} of {c.max_uses}</td><td>{pktDay(c.expires_at)}</td><td>{state(c)}</td>
+          <tr key={c.id}><td><code>{c.code}</code></td><td>{`${c.discount_percent ?? ""}%`}</td><td>{PLAN_FOR[c.applies_to]}</td><td>{`${c.used_count ?? ""} of ${c.max_uses ?? ""}`}</td><td>{pktDay(c.expires_at)}</td><td>{state(c)}</td>
             <td><form action={setPromoDisabled}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="disable" value={c.disabled_at ? "0" : "1"} /><button className="btn-ghost">{c.disabled_at ? "Enable" : "Disable"}</button></form></td></tr>))}
         {!codes?.length && <tr><td colSpan={7} className="muted">No promo codes yet.</td></tr>}
       </tbody></table></div>
       <h2 className="group-title">Redemptions</h2>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Student</th><th>Code</th><th>Discount</th><th>Plan</th><th>Paid</th><th>Status</th><th>Date</th></tr></thead><tbody>
         {used?.map((r) => { const st = r.profiles as unknown as { display_name: string; whatsapp: string } | null; return (
-          <tr key={r.id}><td><Link href={`/admin/students/${r.student_id}`}><b>{st?.display_name}</b></Link><br /><span className="muted">{st?.whatsapp}</span></td><td><code>{r.code}</code></td><td>{r.discount_percent}%</td><td>{r.plan}</td>
+          <tr key={r.id}><td><Link href={`/admin/students/${r.student_id}`}><b>{st?.display_name}</b></Link><br /><span className="muted">{st?.whatsapp}</span></td><td><code>{r.code}</code></td><td>{`${r.discount_percent ?? ""}%`}</td><td>{r.plan}</td>
             <td>Rs {r.amount_pkr.toLocaleString("en-US")}</td><td>{{ pending: "Waiting for payment check", applied: "Plan given", released: "Payment rejected, use given back" }[r.status as string] ?? r.status}</td>
             <td>{pktDayTime(r.created_at)}</td></tr>); })}
         {!used?.length && <tr><td colSpan={7} className="muted">No redemptions yet.</td></tr>}
@@ -130,7 +130,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           {PLAN_FILTER.map(([k, l]) => <Link key={l} className="chip" href={`/admin/students?${qs({ plan: k })}`} aria-current={planF === k ? "page" : undefined} aria-selected={planF === k}>{l}</Link>)}
         </nav>
         <span style={{ flex: 1 }} />
-        <span className="muted">{count} student{count === 1 ? "" : "s"}</span>
+        <span className="muted">{`${count} student${count === 1 ? "" : "s"}`}</span>
         <a className="btn-ghost" href={`/admin/students/export?${qs({})}`} download>Download CSV</a>
       </div>
       {error && <p className="notice" role="alert">{isMissingFn(error) ? <>The student list needs the database update <code>supabase/migrations/0019_promo_codes_student_list.sql</code>. Run it in the Supabase SQL editor.</> : "Could not load students. Please reload."}</p>}
@@ -140,7 +140,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             <td>{{ free: "Free", monthly: "Monthly", yearly: "Yearly" }[s.plan] ?? s.plan}</td><td>{dayOr(s.plan_starts_at)}</td><td>{dayOr(s.plan_ends_at)}</td><td>{s.account_status}</td></tr>
         ))}{!rows.length && !error && <tr><td colSpan={9} className="muted">No students found.</td></tr>}
       </tbody></table></div>
-      <div className="inline-form" style={{ marginTop: 12 }}>{page > 1 && <Link className="btn-ghost" href={`/admin/students?${qs({ page: page - 1 })}`}>Previous</Link>}<span>Page {page} of {pages}</span>{page < pages && <Link className="btn-ghost" href={`/admin/students?${qs({ page: page + 1 })}`}>Next</Link>}</div>
+      <div className="inline-form" style={{ marginTop: 12 }}>{page > 1 && <Link className="btn-ghost" href={`/admin/students?${qs({ page: page - 1 })}`}>Previous</Link>}<span>{`Page ${page} of ${pages}`}</span>{page < pages && <Link className="btn-ghost" href={`/admin/students?${qs({ page: page + 1 })}`}>Next</Link>}</div>
     </>
   );
 }

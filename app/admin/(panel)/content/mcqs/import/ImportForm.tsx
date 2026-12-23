@@ -17,18 +17,18 @@ export function ImportForm() {
       </form>
       {pv.rows && (
         <section className="card">
-          <h2>{good} of {pv.rows.length} rows are fine</h2>
+          <h2>{`${good} of ${pv.rows.length} rows are fine`}</h2>
           <div className="table-wrap"><table className="t"><thead><tr><th>Row</th><th>Question</th><th>Problem</th></tr></thead><tbody>
             {pv.rows.map((r) => <tr key={r.line}><td>{r.line}</td><td>{r.stem.slice(0, 80)}</td><td className={r.problems.length ? "error" : "status-ok"}>{r.problems.join("; ") || "OK"}</td></tr>)}
           </tbody></table></div>
           {!done.imported && good > 0 && (
             <form action={doneAction} className="inline-form" style={{ marginTop: 12 }}>
               <input type="hidden" name="sheet" value={pv.sheetJson} /><input type="hidden" name="filename" value={pv.filename} />
-              <button className="btn-primary" style={{ padding: "0 20px" }} disabled={donePending}>Import the {good} good rows as drafts (skip the rest)</button>
+              <button className="btn-primary" style={{ padding: "0 20px" }} disabled={donePending}>{`Import the ${good} good rows as drafts (skip the rest)`}</button>
             </form>
           )}
           {done.error && <p className="error" role="alert">{done.error}</p>}
-          {done.imported ? <p className="status-ok">Imported {done.imported} drafts, skipped {done.skipped}. They now need to be sent for checking.</p> : null}
+          {done.imported ? <p className="status-ok">{`Imported ${done.imported} drafts, skipped ${done.skipped ?? ""}. They now need to be sent for checking.`}</p> : null}
         </section>
       )}
     </div>

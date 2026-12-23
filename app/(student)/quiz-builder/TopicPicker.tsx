@@ -20,9 +20,9 @@ export function TopicPicker({ tree, start }: { tree: Branch[]; start: string[] }
       <details key={b.id} className={`twig d${depth}`} open={n > 0 || (first && depth < 3)}>
         <summary><Icon name="chev" size={16} />
           <input type="checkbox" aria-label={`All of ${b.title}`} disabled={!ts.length} checked={ts.length > 0 && n === ts.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ts.length; }} onClick={(e) => e.stopPropagation()} onChange={(e) => set(ts.map((t) => t.id), e.target.checked)} />
-          <span className="grow" title={b.title === "Minors" ? MINORS_HINT : undefined}>{b.title}</span>{n > 0 && <span className="tag">{n} selected</span>}</summary>
+          <span className="grow" title={b.title === "Minors" ? MINORS_HINT : undefined}>{b.title}</span>{n > 0 ? <span className="tag">{`${n} selected`}</span> : ts.length > 0 && <small>{`${ts.length} ${ts.length === 1 ? "topic" : "topics"}`}</small>}</summary>
         {b.inside?.map((x, i) => branch(x, depth + 1, first && i === 0))}
-        {b.topics?.map((t) => <label key={t.id} className="leaf"><input type="checkbox" name="topic" value={t.id} checked={on.has(t.id)} onChange={(e) => set([t.id], e.target.checked)} /><span className="grow">{t.title}</span><small>{t.mcqs} {t.mcqs === 1 ? "MCQ" : "MCQs"}</small></label>)}
+        {b.topics?.map((t) => <label key={t.id} className="leaf"><input type="checkbox" name="topic" value={t.id} checked={on.has(t.id)} onChange={(e) => set([t.id], e.target.checked)} /><span className="grow">{t.title}</span><small>{`${t.mcqs} ${t.mcqs === 1 ? "MCQ" : "MCQs"}`}</small></label>)}
         {!ts.length && <p className="leaf none">No MCQs are published here.</p>}
       </details>);
   };

@@ -22,11 +22,11 @@ export default async function ChapterDetail({ params }: { params: Promise<{ id: 
       <Link href="/admin/content/chapters" className="back-link"><Icon name="back" size={16} /> All chapters</Link>
       <h2>{c.title}</h2>
       <p className="muted">{c.page_count ?? "?"} pages</p>
-      {c.review_note && <p className="notice">Reviewer’s note: {c.review_note}</p>}
+      {c.review_note && <p className="notice">{`Reviewer’s note: ${c.review_note ?? ""}`}</p>}
       <FileLifecycle id={c.id} table="chapters" status={c.status} textStatus={c.text_status} textError={c.text_error} canEdit={canEdit} />
       {canEdit && ["draft", "published", "hidden"].includes(c.status)
         ? <TicksEditor id={c.id} topics={topics.map((t) => t.label)} initial={(c.chapter_topics as { topic_id: string; page_from: number; page_to: number }[]).map((t) => ({ label: label(t.topic_id), from: t.page_from, to: t.page_to }))} />
-        : <ul className="list">{(c.chapter_topics as { topic_id: string; page_from: number; page_to: number }[]).map((t) => <li key={t.topic_id}>{label(t.topic_id)} — pages {t.page_from}–{t.page_to}</li>)}</ul>}
+        : <ul className="list">{(c.chapter_topics as { topic_id: string; page_from: number; page_to: number }[]).map((t) => <li key={t.topic_id}>{`${label(t.topic_id)} — pages ${t.page_from}–${t.page_to}`}</li>)}</ul>}
       {canEdit && ["draft", "published", "hidden"].includes(c.status) && <ReplaceForm id={c.id} table="chapters" published={c.status !== "draft"} />}
     </div>
   );

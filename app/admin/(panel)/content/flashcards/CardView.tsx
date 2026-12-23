@@ -10,8 +10,8 @@ export async function CardView({ card: c }: { card: CardRow }) {
   const img = c.image_r2_key && r2Configured() ? await r2SignedUrl(c.image_r2_key, 300) : null;
   const [href, label] = c.note_id ? [`/admin/content/notes/${c.note_id}`, c.notes?.title] : c.chapter_id ? [`/admin/content/chapters/${c.chapter_id}`, c.textbook_chapters?.title] : [`/admin/content/mcqs/${c.mcq_id}`, c.mcqs?.public_id ?? "Question"];
   return (
-    <div className="card"><p className="muted">{CARD_KINDS[c.kind]}, topic: {c.topics?.title}{c.ai_drafted && ", drafted by AI"}</p>
+    <div className="card"><p className="muted">{`${CARD_KINDS[c.kind]}, topic: ${c.topics?.title ?? ""}${c.ai_drafted ? ", drafted by AI" : ""}`}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {img && <img src={img} alt="Picture on the card" style={{ maxWidth: "100%" }} />}
-      <p style={{ fontSize: 18, whiteSpace: "pre-wrap" }}><b>Front:</b> {c.front}</p><p style={{ fontSize: 18, whiteSpace: "pre-wrap" }}><b>Back:</b> {c.back}</p><p>Source: <Link href={href}>{label}</Link></p></div>);
+      <p style={{ fontSize: 18, whiteSpace: "pre-wrap" }}><b>Front:</b>{` ${c.front}`}</p><p style={{ fontSize: 18, whiteSpace: "pre-wrap" }}><b>Back:</b>{` ${c.back}`}</p><p>Source: <Link href={href}>{label}</Link></p></div>);
 }

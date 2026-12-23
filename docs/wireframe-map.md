@@ -11,7 +11,7 @@ behaviour. *Not built*: a locked decision forbids it.
 | # | The wireframe draws | What is built, and why |
 |---|---|---|
 | L1 | "Pro, Rs 4,999/year", one paid plan | Free, Monthly Rs 500, Yearly Rs 1,500 (locked) |
-| L2 | AI Tutor as its own page | One panel, opened by the sidebar item and the doctor button. No page (locked) |
+| L2 | AI Tutor as its own page and menu item | One panel, opened by the floating doctor only. No page, no menu item, no quick-access tile (23 Dec 2026) |
 | L3 | Notes beside the MCQ from the start | Right side shows only "Open notes" until clicked (locked) |
 | L4 | "Show the answer" button in Tutor mode | Not built: explanations appear only after an option is chosen (locked) |
 | L5 | Tutor mode for mocks and a mock with notes | Mock: no notes, no help, answers only at the end (locked) |
@@ -26,7 +26,7 @@ behaviour. *Not built*: a locked decision forbids it.
 | L14 | Purple admin portal with 9 sections | Five sections, navy (`docs/ADMIN-PANEL.md`, locked) |
 | L15 | 4-step onboarding | One sign-up form with the locked fields |
 | L16 | Dummy numbers, photos, names, "Trusted by" | Real numbers only. Nothing earned yet shows as empty, not as a sample |
-| L17 | 3D anatomy photographs | `docs/DESIGN.md` bans big AI anatomy images. The picture areas carry the site's code-drawn plates, in the drawn position |
+| L17 | 3D anatomy photographs | The supplied pictures fill the drawn picture areas, in the drawn position (23 Dec 2026). They never add a slot or move content |
 | L18 | "Courses", "video lectures", "Clinical Skills" | Not a CME feature in any phase. Left out |
 | L19 | Two or three versions of one screen | The later, more detailed drawing wins; the other is listed as superseded |
 
@@ -35,10 +35,10 @@ Top bar: search box with shortcut hint, "Quick actions" menu, bell, avatar with 
 
 **Sidebar.** The drawings use five different lists. The list built is the one from the most detailed screens (p1b, p2b to p6a, p18 to p21),
 plus the items only the Notes and Quiz Builder pages draw:
-Dashboard, Curriculum, MCQ Bank, Tutor Mode, Quiz Builder, CME Notes, Textbook notes, Flashcards, Mock Exams, OSPE / Viva, AI Tutor;
+Dashboard, Curriculum, MCQ Bank, Tutor Mode, Quiz Builder, CME Notes, Textbook notes, Flashcards, Mock Exams, OSPE / Viva;
 line; Saved Work, Analytics, Planner, Settings, Help & Support.
 "Mistake Book" and "Bookmarks" are inside Saved Work, as p1a panel 12 draws them. Plans is in the avatar menu ("Subscription & Payment", same panel) and in the Free card.
-**Phone.** No phone drawing exists. Locked rule: bottom bar with the doctor in the middle; drawn sections stack in reading order.
+**Phone.** No phone drawing exists. Locked rule: bottom bar with the doctor at its right end; drawn sections stack in reading order.
 
 ---
 
@@ -193,3 +193,19 @@ Pictures: `docs/wireframe-rebuild/after` (desktop and phone). Before: `docs/desi
 | 15 | `paid-quiz-builder` | As drawn | No "clinical scenario" option |
 | 16, 17 | `paid-mocks`, `past-papers` | As drawn | L5, L8; past papers are placement only |
 | 1a panels 10, 11 | `paid-planner` (emergency card), `ospe` | As drawn | Placement only |
+
+## Correction run (23 Dec 2026): what changed against this map
+
+Pictures: `docs/wireframe-correction/after`. Before: `docs/wireframe-rebuild/after`. Content and placement stay as mapped above; these are the differences:
+
+| Screen | Change |
+|---|---|
+| Curriculum | Has a banner with the picture of the chosen block or subject (asked for in the brief; panel 4 draws none) |
+| Notes and Flashcards, modules and subjects | Picture at the right of the card, text at the left (p9b, p11a, p12b) |
+| Flashcards home / block | Title above the block picture (p10a); "Your progress" at the top right; heart card in the block banner (p9b) |
+| Mock Exams home | Picture on top, navy foot (p17b) |
+| Planner without a plan | Opens the plan form (p8a) directly |
+| Tutor Mode without an open session | Its own start page: modules and their subjects. Not drawn; replaces the jump to the MCQ Bank |
+| Landing | The books and stethoscope of panel 1 in p2a, cut from the PDF because no landing file was supplied |
+| Log in, sign up | Not drawn. White and light blue, feature list at the left, form at the right |
+| Footer | Not drawn; asked for in the brief |

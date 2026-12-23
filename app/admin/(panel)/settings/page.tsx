@@ -70,8 +70,8 @@ export default async function SettingsPage() {
         <section className="card">
           <h2>Is everything connected?</h2>
           <ul className="list">
-            <li>Database: {connLabel[conn.database]}</li><li>File storage (R2): {connLabel[conn.storage]}</li>
-            <li>AI: {connLabel[conn.ai]}</li><li>Last backup: Not set up yet</li>
+            <li>{`Database: ${connLabel[conn.database]}`}</li><li>{`File storage (R2): ${connLabel[conn.storage]}`}</li>
+            <li>{`AI: ${connLabel[conn.ai]}`}</li><li>Last backup: Not set up yet</li>
           </ul>
         </section>
 
@@ -79,7 +79,7 @@ export default async function SettingsPage() {
           <h2>Activity log</h2>
           <ul className="list log">
             {log?.map((l) => (
-              <li key={l.id}>{pktDayTime(l.created_at)}: {names[l.actor_id ?? ""] ?? "Someone"} {SENTENCES[l.action] ?? l.action} ({l.target_type})</li>
+              <li key={l.id}>{`${pktDayTime(l.created_at)}: ${names[l.actor_id ?? ""] ?? "Someone"} ${SENTENCES[l.action] ?? l.action} (${l.target_type ?? ""})`}</li>
             ))}
           </ul>
         </section>

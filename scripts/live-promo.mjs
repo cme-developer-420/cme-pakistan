@@ -32,12 +32,13 @@ try {
   // ---- one AI Tutor: no separate page, panel only ----
   let r = await P.get("/ai-tutor");
   ok("separate AI Tutor page removed (/ai-tutor → 404)", r.status === 404, r.status);
-  r = await P.get("/tutor"); ok("Tutor Mode link opens a question session or the MCQ Bank, never an AI page", /\/(session\/[0-9a-f-]{36}|qbank)$/.test(r.loc ?? ""), r.loc);
+  r = await P.get("/tutor"); ok("Tutor Mode opens the open Tutor session or its own start page, never an AI page or the MCQ Bank", /\/session\/[0-9a-f-]{36}$/.test(r.loc ?? "") || (r.status === 200 && T(r).includes("Choose a subject to start") && T(r).includes("mode=tutor")), r.loc ?? r.status);
   r = await P.get("/");
-  ok("paid dashboard: sidebar 'AI Tutor' is a button that opens the panel (no link)", r.status === 200 && !/<a[^>]*>(?:(?!<\/a>)[\s\S])*AI Tutor/.test(T(r)) && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,400}AI Tutor/.test(T(r)));
-  ok("paid dashboard: floating doctor opens the panel", T(r).includes('aria-label="Open AI Tutor"'));
+  const aiOnce = (x) => (T(x).match(/<button[^>]*class="doctor"/g) ?? []).length === 1 && !/AI Tutor/.test(T(x).replace(/<button[^>]*class="doctor"[\s\S]*?<\/button>/, "").replace(/<script[\s\S]*?<\/script>/g, ""));
+  ok("paid dashboard: no AI Tutor in sidebar, top bar, bottom bar or quick access", r.status === 200 && aiOnce(r));
+  ok("paid dashboard: the floating doctor is the one way in, unlocked", T(r).includes('aria-label="Ask the doctor, AI Tutor"'));
   r = await F.get("/");
-  ok("Free: AI button and sidebar AI Tutor are locked buttons for the same panel, no page of its own", T(r).includes('aria-label="AI Tutor, part of the paid plans"') && /<button[^>]*class="nav-link"[^>]*>[\s\S]{0,900}?AI Tutor/.test(T(r)) && !T(r).includes('aria-label="Open AI Tutor"') && !T(r).includes('href="/ai-tutor'));
+  ok("Free: the same one doctor, marked as part of the paid plans, no page of its own", aiOnce(r) && T(r).includes('aria-label="Ask the doctor, AI Tutor, part of the paid plans"') && !T(r).includes('href="/ai-tutor'));
   r = await F.get("/ai-tutor");
   ok("Free: /ai-tutor is 404, no question box on the page", r.status === 404 && !/<textarea/.test(T(r)));
 

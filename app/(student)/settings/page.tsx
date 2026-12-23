@@ -27,14 +27,14 @@ export default async function SettingsPage() {
         </section>
         <div className="stack">
           <section className="card plan-now">
-            <h2>{PLAN_CONFIG[viewer.plan].label} plan</h2>
+            <h2>{`${PLAN_CONFIG[viewer.plan].label} plan`}</h2>
             <p className="muted" style={{ margin: "4px 0 16px" }}>{sub?.[0] && viewer.plan !== "free" ? `Active until ${pktDay(sub[0].ends_at)}.` : "A preview of the notes and MCQs is open."}</p>
             <Link className="btn-navy" href="/plans">{viewer.plan === "free" ? "Compare plans" : "Plan and payments"}</Link>
           </section>
           <section className="card">
             <h2>Signed-in devices</h2>
             <p className="muted" style={{ margin: "4px 0 8px" }}>Your account works on 1 laptop and 1 mobile or iPad.</p>
-            {devices?.map((d) => <div key={d.id} className="device"><Icon name={d.device_class === "laptop" ? "laptop" : "mobile"} size={22} /><span><b>{d.device_class === "laptop" ? "Laptop" : "Mobile or iPad"}</b><small>Last used {pktDayTime(d.last_seen_at)}</small></span></div>)}
+            {devices?.map((d) => <div key={d.id} className="device"><Icon name={d.device_class === "laptop" ? "laptop" : "mobile"} size={22} /><span><b>{d.device_class === "laptop" ? "Laptop" : "Mobile or iPad"}</b><small>{`Last used ${pktDayTime(d.last_seen_at)}`}</small></span></div>)}
             <form action={logout} style={{ marginTop: 16 }}><button className="btn-ghost"><Icon name="logout" size={17} />Log out of this device</button></form>
           </section>
           <section className="card">

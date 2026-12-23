@@ -33,13 +33,13 @@ export default async function Plans({ searchParams }: { searchParams: Promise<{ 
       <div className="page-title-row"><span className="mini big"><Icon name="crown" size={28} /></span><div><h1>Choose your plan</h1><p>Pay by Easypaisa or bank transfer. Your plan starts once the team has checked the payment.</p></div></div>
       <div className="pay-status" role="status">
         {sp.submitted && <p className="notice ok">Thank you, your payment proof was sent. Your plan starts after the team verifies it.</p>}
-        {(sp.activated === "monthly" || sp.activated === "yearly") && <p className="notice ok">Promo code applied. Your {PLAN_CONFIG[sp.activated].label} plan is active now.</p>}
-        {!sp.submitted && last?.status === "pending" && <p className="notice info"><b>Pending verification.</b> Your {PLAN_CONFIG[last.plan as Plan].label} payment is waiting for the team to check it.</p>}
-        {last?.status === "rejected" && <p className="notice"><b>Your last payment could not be verified:</b> {last.reject_reason} <Link href={`/plans/pay?plan=${last.plan}`}>Try again</Link> or <Link href="/contact">talk to a real person</Link>.</p>}
-        {sub && v.plan !== "free" && <p className="muted">Your {PLAN_CONFIG[v.plan].label} plan is active until <b>{pktDay(sub.ends_at)}</b>.</p>}
+        {(sp.activated === "monthly" || sp.activated === "yearly") && <p className="notice ok">{`Promo code applied. Your ${PLAN_CONFIG[sp.activated].label} plan is active now.`}</p>}
+        {!sp.submitted && last?.status === "pending" && <p className="notice info"><b>Pending verification.</b>{` Your ${PLAN_CONFIG[last.plan as Plan].label} payment is waiting for the team to check it.`}</p>}
+        {last?.status === "rejected" && <p className="notice"><b>Your last payment could not be verified:</b>{` ${last.reject_reason ?? ""} `}<Link href={`/plans/pay?plan=${last.plan}`}>Try again</Link> or <Link href="/contact">talk to a real person</Link>.</p>}
+        {sub && v.plan !== "free" && <p className="muted">{`Your ${PLAN_CONFIG[v.plan].label} plan is active until `}<b>{pktDay(sub.ends_at)}</b>.</p>}
       </div>
       <PlanCards current={v.plan} />
-      <p className="muted small plan-foot">{countLine(lib) ? `Published so far: ${countLine(lib)}.` : "Topics open as the CME team publishes them."} Each account works on 1 laptop and 1 mobile or iPad.</p>
+      <p className="muted small plan-foot">{`${countLine(lib) ? `Published so far: ${countLine(lib)}.` : "Topics open as the CME team publishes them."} Each account works on 1 laptop and 1 mobile or iPad.`}</p>
       {history.length > 0 && (<>
         <section className="card" aria-label="Payment history"><h2>Payment history</h2><div className="table-wrap"><table className="t"><thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Paid by</th><th>Promo code</th><th>Status</th></tr></thead><tbody>
           {history.map((h, i) => (

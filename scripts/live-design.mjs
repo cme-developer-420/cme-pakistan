@@ -34,7 +34,7 @@ try {
   }
   r = await A.get("/admin");
   const links = [...body(r).matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]).filter((h) => !h.startsWith("/_next") && !/\.(png|ico|css|webp)/.test(h));
-  ok("admin panel links only to /admin pages, has no AI chat, has Log out", r.status === 200 && links.length >= 5 && links.every((h) => h.startsWith("/admin")) && !/class="robot"|Plans/.test(body(r)) && /aria-label="Log out"/.test(r.text), links.filter((h) => !h.startsWith("/admin")).join(" "));
+  ok("admin panel links only to /admin pages, has no AI chat, has Log out", r.status === 200 && links.length >= 5 && links.every((h) => h.startsWith("/admin")) && !/class="doctor"|Plans/.test(body(r)) && /aria-label="Log out"/.test(r.text), links.filter((h) => !h.startsWith("/admin")).join(" "));
 
   }
 
@@ -52,7 +52,8 @@ try {
   ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)), bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)));
   const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
   ok("free preview size is never a number", !bad(nums), bad(nums));
-  ok("no 0% for a student who has not started", !bad((x) => /(^|[^0-9])0%</.test(body(x))), bad((x) => /(^|[^0-9])0%</.test(body(x))));
+  const zero = Object.entries(pages).filter(([p]) => ["/", "/browse", "/analytics"].includes(p)); // zero is a value and is shown (brief of 23 Dec 2026)
+  ok("a student who has not started sees a real 0% on dashboard, curriculum and analytics", zero.length === 3 && zero.every(([, x]) => />0%</.test(body(x))), zero.map(([p, x]) => `${p} ${/>0%</.test(body(x))}`).join(", "));
   ok("no screen says being prepared or coming soon", !bad((x) => /being prepared|coming soon/i.test(body(x))), bad((x) => /being prepared|coming soon/i.test(body(x))));
   ok("first screen has one clear step", (body(pages["/"]).match(/class="btn"/g) ?? []).length === 1 && (body(pages["/"]).match(/class="banner /g) ?? []).length === 1);
   ok("free sees Quiz Builder and Mock previews that differ, nothing sendable", /Number of MCQs/.test(body(pages["/quiz-builder"])) && /part of the paid plans/.test(body(pages["/quiz-builder"])) && /<form[^>]*>[\s\S]*?<fieldset disabled=""/.test(pages["/quiz-builder"].text) && /Real exam conditions/.test(body(pages["/mocks"])) && /part of the paid plans/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));

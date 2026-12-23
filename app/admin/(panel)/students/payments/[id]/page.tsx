@@ -37,13 +37,13 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
         </section>
         <section className="card">
           <dl className="kv">
-            <dt>Student</dt><dd><Link href={`/admin/students/${p.student_id}`}><b>{s?.display_name}</b></Link><br /><span className="muted">{s?.whatsapp} · {s?.college}, {s?.university}</span></dd>
+            <dt>Student</dt><dd><Link href={`/admin/students/${p.student_id}`}><b>{s?.display_name}</b></Link><br /><span className="muted">{`${s?.whatsapp ?? ""} · ${s?.college ?? ""}, ${s?.university ?? ""}`}</span></dd>
             <dt>Plan</dt><dd>{p.plan === "yearly" ? "Yearly" : "Monthly"}</dd>
-            <dt>Amount</dt><dd><b>Rs {p.amount_pkr.toLocaleString("en-US")}</b>{promo && <><br /><span className="muted small">Promo code {promo.code}: {promo.discount_percent}% off Rs {promo.list_price_pkr.toLocaleString("en-US")}</span></>}</dd>
+            <dt>Amount</dt><dd><b>{`Rs ${p.amount_pkr.toLocaleString("en-US")}`}</b>{promo && <><br /><span className="muted small">{`Promo code ${promo.code ?? ""}: ${promo.discount_percent ?? ""}% off Rs ${promo.list_price_pkr.toLocaleString("en-US")}`}</span></>}</dd>
             <dt>Method</dt><dd>{p.method === "bank" ? "Bank transfer" : "Easypaisa"}{account && <><br /><span className="muted small" style={{ whiteSpace: "pre-wrap" }}>{account}</span></>}</dd>
             <dt>Transaction ID</dt><dd><code style={{ fontSize: 16 }}>{p.transaction_id}</code></dd>
             <dt>Sent</dt><dd>{pktDayTime(p.created_at)}</dd>
-            <dt>Status</dt><dd>{p.status}{p.reject_reason ? ` — ${p.reject_reason}` : ""}</dd>
+            <dt>Status</dt><dd>{`${p.status ?? ""}${p.reject_reason ? ` — ${p.reject_reason}` : ""}`}</dd>
           </dl>
           {p.status === "pending" && (<>
             <form action={verifyPayment} className="form">

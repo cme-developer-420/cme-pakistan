@@ -24,7 +24,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <Crumbs items={[["Mock Exams", "/mocks"], [title]]} />
-      <Banner title={title} icon="checkfile" of={Object.values(places)[0]?.mod ?? "CVS"} text="No notes and no help until you submit. Every answer is saved as you choose it." />
+      <Banner title={title} icon="checkfile" of={Object.values(places)[0]?.mod} text="No notes and no help until you submit. Every answer is saved as you choose it." />
       <Runner sessionId={id} mode="mock" items={items} initial={answers} revealed={{}} bookmarked={[]} flagged={s.flagged ?? []} startedAgoMs={0} remainingMs={remaining} places={places} />
     </>);
 }

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/Icon";
+import { FeaturePic } from "@/components/Pic";
 import { Month } from "./Month";
 import { createPlan } from "@/lib/student/planner-actions";
 import { daysBetween, MAX_PLAN_DAYS, spread, type DayType } from "@/lib/student/plan-days";
@@ -51,14 +52,14 @@ export function PlanForm({ tree, today, initial, disabled = false }: { tree: Pla
             <div className="plan-off">{offIn.map((d) => <span key={d} className="tag">{nice(d)}<button type="button" aria-label={`Remove ${nice(d)}`} onClick={() => setOff(off.filter((x) => x !== d))}><Icon name="x" size={14} /></button></span>)}
               <label>From<input type="date" min={today} max={end} value={from} onChange={(e) => setFrom(e.target.value)} /></label><label>To (optional)<input type="date" min={from || today} max={end} value={to} onChange={(e) => setTo(e.target.value)} /></label><button type="button" className="btn-ghost" disabled={!from} onClick={addOff}><Icon name="plus" size={16} />Add dates</button></div></section>
         </>) : (
-          <section className="card" aria-label="Review plan"><header className="card-head"><Icon name="list" size={24} /><div><h2>Review your plan</h2><p>{picked.length} {picked.length === 1 ? "topic" : "topics"} over {study.length} study {study.length === 1 ? "day" : "days"}. You can move topics later.</p></div></header>
+          <section className="card" aria-label="Review plan"><header className="card-head"><Icon name="list" size={24} /><div><h2>Review your plan</h2><p>{`${picked.length} ${picked.length === 1 ? "topic" : "topics"} over ${study.length} study ${study.length === 1 ? "day" : "days"}. You can move topics later.`}</p></div></header>
             <label className="plan-name">Name of the plan<input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} /></label>
             <ol className="plan-list">{study.map((d) => { const it = plan?.filter((i) => i.day === d) ?? []; return <li key={d}><b>{nice(d)}</b><span>{it.length ? it.map((i) => { const t = tree.topics.find((x) => x.id === i.topic_id)!; return <span key={i.topic_id}>{t.title}<small>{subject(t.parent!)}</small></span>; }) : <small>Free day, for catching up</small>}</span></li>; })}</ol></section>)}
         <section className={`plan-sum${why ? " wait" : ""}`} aria-label="Plan summary" aria-live="polite"><Icon name={why ? "alert" : "check"} size={22} /><div><b>Plan summary</b><p>{why || `${picked.length} ${picked.length === 1 ? "topic" : "topics"} selected, ${n} ${n === 1 ? "day" : "days"}, ${type === "mixed" ? "multiple subjects per day" : "one subject per day"}${offIn.length ? `, ${offIn.length} unavailable` : ""}`}</p></div></section>
       </div>
       <aside className="stack">
-        <section className="card" aria-label="Your study plan"><h2>Your study plan</h2><ul className="ticks">{["Topics spread over your study days", "Your weak topics come first", "Move a topic or skip a day later", "Topics tick off as you finish them"].map((t) => <li key={t}><Icon name="check" size={16} />{t}</li>)}</ul></section>
-        <section className="card" aria-label="Calendar overview"><header className="card-head"><Icon name="calendar" size={24} /><h2>Calendar overview</h2></header><Month today={today} from={today} to={end} off={offIn} /></section>
+        <section className="card" aria-label="Your study plan"><div className="card-pic"><FeaturePic name="planner" sizes="(max-width: 1100px) 90vw, 360px" /></div><h2>Your study plan</h2><ul className="ticks">{["Topics spread over your study days", "Your weak topics come first", "Move a topic or skip a day later", "Topics tick off as you finish them"].map((t) => <li key={t}><Icon name="check" size={16} />{t}</li>)}</ul></section>
+        <section className="card" aria-label="Calendar overview"><header className="card-head"><Icon name="calendar" size={24} /><h2>Calendar overview</h2></header><Month today={today} days={[...new Set(plan?.map((i) => i.day) ?? [])]} off={offIn} /></section>
         {msg && <p className="error" role="alert">{msg}</p>}
         {step === 1 ? <button type="button" className="btn block" disabled={!!why} onClick={() => { setStep(2); window.scrollTo(0, 0); }}>Review plan<Icon name="arrow" size={17} /></button>
           : <><button type="button" className="btn block" disabled={!!why} onClick={() => start(async () => { const r = await createPlan({ label, topics: picked.map((t) => t.id), days: n, type, off: offIn }); if (r?.error) setMsg(r.error); })}><Icon name="calendar" size={18} />Create study plan</button><button type="button" className="btn-ghost block" onClick={() => setStep(1)}>Change the details</button></>}

@@ -33,11 +33,11 @@ export default async function StructurePage() {
                   {canEdit && <NodeEditor level="module" id={m.id} title={m.title} position={m.position} status={m.status} />}
                   {byPos(m.subjects).map((s) => (
                     <details key={s.id}>
-                      <summary>{s.title} <span className="muted">{s.topics.length} {s.topics.length === 1 ? "topic" : "topics"}</span></summary>
+                      <summary>{`${s.title} `}<span className="muted">{`${s.topics.length} ${s.topics.length === 1 ? "topic" : "topics"}`}</span></summary>
                       {canEdit && <NodeEditor level="subject" id={s.id} title={s.title} position={s.position} status={s.status} />}
                       {byPos(s.topics).map((t) => (
                         <details key={t.id}>
-                          <summary>{t.title} {t.status === "hidden" && <span className="status-pill hidden">Hidden</span>}</summary>
+                          <summary>{`${t.title} `}{t.status === "hidden" && <span className="status-pill hidden">Hidden</span>}</summary>
                           {canEdit && <NodeEditor level="topic" id={t.id} title={t.title} position={t.position} status={t.status} canDelete={viewer.role === "superadmin"} />}
                           {canEdit ? <ObjectivesEditor id={t.id} objectives={t.learning_objectives ?? []} /> : <ul>{(t.learning_objectives ?? []).map((o) => <li key={o}>{o}</li>)}</ul>}
                         </details>

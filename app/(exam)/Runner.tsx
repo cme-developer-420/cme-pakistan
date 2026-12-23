@@ -140,27 +140,27 @@ export function Runner(p: RunnerProps) {
 
       <aside className="runner-palette" aria-label="MCQ Navigator">
         <div className="nav-head"><Icon name="target" size={22} /><div><h2>MCQ Navigator</h2>{place && <small>{place.mod}</small>}</div>{isTutor && clock}</div>
-        {isTutor && <div className="nav-prog"><div className="bar"><i style={{ width: `${(answeredCount / p.items.length) * 100}%` }} /></div><small>{answeredCount} of {p.items.length}</small></div>}
+        {isTutor && <div className="nav-prog"><div className="bar"><i style={{ width: `${(answeredCount / p.items.length) * 100}%` }} /></div><small>{`${answeredCount} of ${p.items.length}`}</small></div>}
         <div className="palette-grid">{p.items.map((it, i) => { const s = status(it.id), f = flags.has(it.id), b = marks.has(it.id); return (
           <button key={it.id} className={`pal ${s}${i === idx ? " current" : ""}`} onClick={() => { go(i); setView("q"); }} aria-label={`Question ${i + 1}, ${STATE[s][0].toLowerCase()}${f ? ", flagged" : ""}${b ? ", bookmarked" : ""}`} aria-current={i === idx}>
             {i + 1}{STATE[s][1] && <Icon name={STATE[s][1]!} size={14} />}{f && <i className="corner f"><Icon name="flag" size={11} /></i>}{b && <i className="corner b"><Icon name="bookmark" size={11} /></i>}</button>); })}</div>
         <ul className="legend">
-          {(isTutor ? ["correct", "wrong", "skipped", "todo"] as const : ["answered", "skipped", "todo"] as const).map((s) => <li key={s}><i className={`pal ${s}`}>{STATE[s][1] && <Icon name={STATE[s][1]!} size={12} />}</i>{STATE[s][0]} ({tally(s)})</li>)}
-          <li><i className="pal todo current" />Current question ({idx + 1})</li>
+          {(isTutor ? ["correct", "wrong", "skipped", "todo"] as const : ["answered", "skipped", "todo"] as const).map((s) => <li key={s}><i className={`pal ${s}`}>{STATE[s][1] && <Icon name={STATE[s][1]!} size={12} />}</i>{`${STATE[s][0]} (${tally(s)})`}</li>)}
+          <li><i className="pal todo current" />{`Current question (${idx + 1})`}</li>
         </ul>
-        <div className="nav-foot"><button type="button" className="icon-btn" aria-pressed={flags.has(q.id)} aria-label={flags.has(q.id) ? "Remove the flag" : "Flag this question"} onClick={toggleFlag}><Icon name="flag" size={19} /></button><b className="grow">{idx + 1} of {p.items.length}</b>
+        <div className="nav-foot"><button type="button" className="icon-btn" aria-pressed={flags.has(q.id)} aria-label={flags.has(q.id) ? "Remove the flag" : "Flag this question"} onClick={toggleFlag}><Icon name="flag" size={19} /></button><b className="grow">{`${idx + 1} of ${p.items.length}`}</b>
           <button type="button" className="icon-btn boxed" disabled={idx === 0} aria-label="Previous question" onClick={() => go(idx - 1)}><Icon name="back" size={18} /></button><button type="button" className="icon-btn boxed" disabled={last} aria-label="Next question" onClick={() => skip()}><Icon name="chev" size={18} /></button></div>
         {isTutor && finishBtn}
       </aside>
 
       <div className="runner-main"><section className="q-card" aria-label={`Question ${idx + 1}`}>
-        <div className="q-meta"><span className="q-chip">Q{idx + 1}</span>{place && <span className="q-place">{place.mod}<Icon name="chev" size={13} />{place.topic}</span>}<span className="mcq-id" title="Quote this ID when you report a problem">{q.publicId}</span>
+        <div className="q-meta"><span className="q-chip">{`Q${idx + 1}`}</span>{place && <span className="q-place">{place.mod}<Icon name="chev" size={13} />{place.topic}</span>}<span className="mcq-id" title="Quote this ID when you report a problem">{q.publicId}</span>
           {!isMock && icon("bookmark", marks.has(q.id), marks.has(q.id) ? "Remove from Bookmarks" : "Bookmark this question", toggleMark)}
           {icon("flag", flags.has(q.id), flags.has(q.id) ? "Remove the flag" : "Flag this question", toggleFlag)}
           {!isMock && icon("alert", reporting, "Report a problem with this question", () => setReporting(!reporting))}</div>
         {reporting && (
           <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
-            <label>What is wrong with {q.publicId}?<textarea name="reason" required maxLength={1000} rows={3} /></label><button className="btn-navy">Send report</button></form>)}
+            <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><button className="btn-navy">Send report</button></form>)}
         <p className="q-stem">{q.stem}</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {q.imageUrl && <img className="q-img" src={q.imageUrl} alt="Figure for this question" loading="lazy" />}
@@ -171,7 +171,7 @@ export function Runner(p: RunnerProps) {
               <div key={o.id} className={`opt-box${k ? (o.id === k.correctId ? " correct" : isChosen ? " wrong" : " seen") : isChosen ? " chosen" : ""}`}>
                 <button role="radio" aria-checked={isChosen} className="opt" disabled={isTutor && !!rev} onClick={() => choose(o.id)}
                   onKeyDown={(e) => { if (e.key >= "1" && e.key <= "5") { const t = q.options[Number(e.key) - 1]; if (t) choose(t.id); } }}>
-                  <i className="dot" /><b>{o.label}.</b><span className="grow">{o.text}</span>
+                  <i className="dot" /><b>{`${o.label}.`}</b><span className="grow">{o.text}</span>
                   {k && o.id === k.correctId && <Icon name="check" size={20} />}{k && isChosen && o.id !== k.correctId && <Icon name="x" size={20} />}
                 </button>
                 {k && <p className="why">{isChosen && <b>Your answer. </b>}{k.explanations[o.id]}</p>}
@@ -179,7 +179,7 @@ export function Runner(p: RunnerProps) {
           })}
         </div>
         {isTutor && !rev && saving === "saving" && answers[q.id]?.o && <p className="muted small" role="status">Checking your answer</p>}
-        {rev && <p className={`verdict${rev.chosen === rev.key.correctId ? " ok" : ""}`} role="status"><Icon name={rev.chosen === rev.key.correctId ? "check" : "alert"} size={20} /><span><b>Correct answer: {(() => { const o = q.options.find((x) => x.id === rev.key.correctId); return o ? `${o.label}. ${o.text}` : "marked above"; })()}</b>{rev.chosen === rev.key.correctId && " You chose it."}</span></p>}
+        {rev && <p className={`verdict${rev.chosen === rev.key.correctId ? " ok" : ""}`} role="status"><Icon name={rev.chosen === rev.key.correctId ? "check" : "alert"} size={20} /><span><b>{`Correct answer: ${(() => { const o = q.options.find((x) => x.id === rev.key.correctId); return o ? `${o.label}. ${o.text}` : "marked above"; })()}`}</b>{rev.chosen === rev.key.correctId && " You chose it."}</span></p>}
         {isTutor && rev && rev.chosen !== rev.key.correctId && (
           p.aiLocked
             ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} />AI explanation is on paid plans</a>
@@ -188,9 +188,9 @@ export function Runner(p: RunnerProps) {
                 setExplained((x) => new Set(x).add(q.id));
                 openTutor({ explain: { sessionId: p.sessionId, mcqId: q.id, publicId: q.publicId } });
               }}><Icon name="bot" size={16} />{explained.has(q.id) ? "Show the explanation in AI Tutor" : "Explain my mistake with AI"}</button>)}
-        {isTutor && rev ? !!answers[q.id]?.c && <p className="conf">You said: {CONFIDENCE[answers[q.id].c! - 1].toLowerCase()}. It is saved with your answer.</p> : (
+        {isTutor && rev ? !!answers[q.id]?.c && <p className="conf">{`You said: ${CONFIDENCE[answers[q.id].c! - 1].toLowerCase()}. It is saved with your answer.`}</p> : (
           <div className="conf" role="group" aria-label="How sure are you?">
-            <span><b>How sure are you?</b> {isTutor ? "Optional. Pick this before your answer; you will see it next to your result." : "Optional. You will see it next to your result."}</span>
+            <span><b>How sure are you?</b>{` ${isTutor ? "Optional. Pick this before your answer; you will see it next to your result." : "Optional. You will see it next to your result."}`}</span>
             <span className="chips">{CONFIDENCE.map((l, i) => <button key={l} type="button" aria-pressed={(conf ?? answers[q.id]?.c) === i + 1} className="chip" onClick={() => pickConfidence(i + 1)}>{l}</button>)}</span>
           </div>)}
         {msg && <p className="error" role="alert">{msg}</p>}

@@ -56,14 +56,14 @@ export default async function AdminHome() {
         </div>
         {(cleanup.data?.length ?? 0) > 0 && (
           <div className="card"><b className="status-err">Clean-up problems</b>
-            <ul className="list">{cleanup.data!.map((x, i) => <li key={i}>Clean-up on {pktDayTime(x.created_at)}</li>)}</ul>
+            <ul className="list">{cleanup.data!.map((x, i) => <li key={i}>{`Clean-up on ${pktDayTime(x.created_at)}`}</li>)}</ul>
           </div>
         )}
         <section className="card status-strip" aria-label="Connection status">
           <div><h2>Is everything connected?</h2><span className="muted small">{allOk ? "All services working" : "Something here is not set up yet"}</span></div>
           {([["Database", "db", conn.database], ["File storage (R2)", "cloud", conn.storage], ["AI", "cpu", conn.ai]] as const).map(([label, icon, c]) => (
             <div key={label} className="status-item"><span className={`dot ${dot(c)}`} /><span className="icon-tile sm" style={{ background: "var(--surface-2)", color: "var(--navy-700)" }}><Icon name={icon} size={20} /></span>
-              <div><b>{label}:</b> <span className={cls(c)}>{connLabel[c]}</span></div></div>))}
+              <div><b>{`${label}:`}</b> <span className={cls(c)}>{connLabel[c]}</span></div></div>))}
           <div className="status-item"><span className="dot off" /><div><b>Last backup:</b> <span className="status-off">Not set up yet</span></div></div>
         </section>
         {viewer.role === "superadmin" && (

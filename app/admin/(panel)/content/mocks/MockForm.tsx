@@ -11,8 +11,8 @@ export function MockForm({ scopes, defCount, defMinutes }: { scopes: string[]; d
       <label>Name<input name="title" required maxLength={200} /></label>
       <label>Scope (block, module or subject)<input name="scope" list="scopes" autoComplete="off" /><datalist id="scopes">{scopes.map((s) => <option key={s} value={s} />)}</datalist></label>
       <div className="field-row">
-        <label>Number of questions (default {defCount})<input name="count" type="number" min={1} max={300} defaultValue={defCount} required /></label>
-        <label>Time in minutes (default {defMinutes})<input name="minutes" type="number" min={1} max={600} defaultValue={defMinutes} required /></label>
+        <label>{`Number of questions (default ${defCount})`}<input name="count" type="number" min={1} max={300} defaultValue={defCount} required /></label>
+        <label>{`Time in minutes (default ${defMinutes})`}<input name="minutes" type="number" min={1} max={600} defaultValue={defMinutes} required /></label>
       </div>
       <label>How to choose questions
         <select name="method" defaultValue="auto"><option value="auto">Pick at random from published questions in the scope</option><option value="manual">I will list the question IDs</option></select>

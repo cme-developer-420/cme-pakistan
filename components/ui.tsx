@@ -1,17 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
-import { Plate } from "./Plate";
+import { FeaturePic, shapeOf, TermPic, type Feature } from "./Pic";
 
 export type IconName = Parameters<typeof Icon>[0]["name"];
 
 export const SUBJECT_STYLE: Record<string, { icon: Parameters<typeof Icon>[0]["name"]; color: string; tint: string }> = {
-  Anatomy: { icon: "bone", color: "#a3443b", tint: "#f6e4e1" },
-  Physiology: { icon: "pulse", color: "#2f6aa3", tint: "#e1ecf7" },
-  Biochemistry: { icon: "flask", color: "#6a4fa0", tint: "#ebe5f6" },
-  Histology: { icon: "microscope", color: "#a64a78", tint: "#f6e2ec" },
-  Embryology: { icon: "baby", color: "#b9791b", tint: "#f8ecd6" },
-  Minors: { icon: "layers", color: "#4b5f86", tint: "#e4e9f2" },
+  Anatomy: { icon: "bone", color: "#b23a2f", tint: "#ffe6e2" },
+  Physiology: { icon: "pulse", color: "#0b5cd6", tint: "#dcebff" },
+  Biochemistry: { icon: "flask", color: "#6b45bd", tint: "#ece4ff" },
+  Histology: { icon: "microscope", color: "#b03a86", tint: "#ffe3f4" },
+  Embryology: { icon: "baby", color: "#a85a14", tint: "#ffecd8" },
+  Minors: { icon: "layers", color: "#0a6f74", tint: "#d9f5f3" },
 };
 export const subjectStyle = (t: string) => SUBJECT_STYLE[t] ?? SUBJECT_STYLE.Minors;
 
@@ -53,11 +53,11 @@ export function Crumbs({ items }: { items: [string, string?][] }) {
     </nav>);
 }
 
-/** The banner every drawn screen opens with: title, one sentence, chips, engraved plate at the right. */
-export function Banner({ title, text, chips = [], of, icon, tone = "navy", children }: { title: string; text?: ReactNode; chips?: [IconName, string][]; of?: string; icon?: IconName; tone?: "navy" | "light"; children?: ReactNode }) {
+/** The banner every drawn screen opens with: title, one sentence, chips, and at the right its own hero picture or the picture of the block, module or subject it shows. */
+export function Banner({ title, text, chips = [], of, hero, icon, tone = "navy", children }: { title: string; text?: ReactNode; chips?: [IconName, string][]; of?: string; hero?: Feature; icon?: IconName; tone?: "navy" | "light"; children?: ReactNode }) {
   return (
     <section className={`banner ${tone}`} aria-label={title}>
-      {of && <div className="banner-art" aria-hidden="true"><Plate of={of} /></div>}
+      {(hero || of) && <div className={`banner-art${hero ? "" : " term"}`} style={hero && { ["--shape" as string]: shapeOf(hero).toFixed(2) }}>{hero ? <FeaturePic name={hero} sizes="(max-width: 900px) 100vw, 760px" priority /> : <TermPic of={of!} sizes="(max-width: 900px) 100vw, 480px" priority />}</div>}
       {icon && <span className="banner-icon"><Icon name={icon} size={30} /></span>}
       <div className="banner-text">
         <h1>{title}</h1>
@@ -87,22 +87,22 @@ export const RingKey = ({ rows }: { rows: [string, ReactNode, string][] }) => <u
 export const Tag = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="tag"><Icon name={icon} size={16} />{children}</span>;
 
 /** "12 MCQs" tag; nothing at all when there are none. */
-export const Count = ({ icon, n, one }: { icon: IconName; n: number; one: string }) => n > 0 && <Tag icon={icon}>{n.toLocaleString("en-US")} {n === 1 ? one : `${one}s`}</Tag>;
+export const Count = ({ icon, n, one }: { icon: IconName; n: number; one: string }) => n > 0 && <Tag icon={icon}>{`${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`}</Tag>;
 
 /** Card with a picture header (block, module, subject). `children` sits between the picture and the button. */
 export function PicCard({ href, of, title, badge, go, tint, children, current }: { href: string; of: string; title: string; badge?: string; go: string; tint?: string; children?: ReactNode; current?: boolean }) {
   return (
     <article className={`pic-card${current ? " current" : ""}`}>
-      <div className="pic" style={tint ? { ["--tint" as string]: tint } : undefined}><Plate of={of} />{badge && <span className="pic-badge">{badge}</span>}<h3>{title}</h3></div>
-      <div className="pic-body">{children}<Link className={current ? "btn" : "btn-navy"} href={href}>{go}<span className="sr-only"> {title}</span><Icon name="arrow" size={17} /></Link></div>
+      <div className="pic" style={tint ? { ["--tint" as string]: tint } : undefined}><TermPic of={of} sizes="(max-width: 900px) 70vw, 360px" />{badge && <span className="pic-badge">{badge}</span>}<h3>{title}</h3></div>
+      <div className="pic-body">{children}<Link className={current ? "btn" : "btn-navy"} href={href}>{go}<span className="sr-only">{` ${title}`}</span><Icon name="arrow" size={17} /></Link></div>
     </article>);
 }
 
 /** Choice card with a round arrow (Notes, Flashcards, Mock Exams). */
-export function DoorCard({ href, of, title, text, tint, spine }: { href: string; of: string; title: string; text?: ReactNode; tint?: string; spine?: string }) {
+export function DoorCard({ href, of, card, title, text }: { href: string; of?: string; card?: Feature; title: string; text?: ReactNode }) {
   return (
-    <Link href={href} className="door" style={{ ["--tint" as string]: tint, ["--spine" as string]: spine }}>
-      <span className="door-art"><Plate of={of} /></span>
+    <Link href={href} className="door">
+      <span className={`door-art${card ? " feature" : ""}`}>{card ? <FeaturePic name={card} sizes="(max-width: 900px) 100vw, 400px" /> : <TermPic of={of!} sizes="(max-width: 900px) 100vw, 560px" />}</span>
       <span className="door-foot"><span><b>{title}</b>{text && <small>{text}</small>}</span><i><Icon name="arrow" size={18} /></i></span>
     </Link>);
 }
@@ -110,5 +110,11 @@ export function DoorCard({ href, of, title, text, tint, spine }: { href: string;
 /** Row of short true statements under a landing screen. */
 export const Strip = ({ items }: { items: [IconName, string, string?][] }) => <ul className="strip">{items.map(([i, t, d]) => <li key={t}><Icon name={i} size={24} /><span><b>{t}</b>{d && <small>{d}</small>}</span></li>)}</ul>;
 
-/** "42% complete", or plain words when nothing is done yet: nobody is shown a 0%. */
-export const pctText = (pct: number, word = "complete") => (pct > 0 ? `${pct}% ${word}` : "Not started");
+/** "42% complete". Zero is a value too. */
+export const pctText = (pct: number, word = "complete") => `${pct}% ${word}`;
+
+/** Small landscape picture in front of a row. */
+export const Thumb = ({ of }: { of: string }) => <span className="thumb"><TermPic of={of} sizes="96px" /></span>;
+
+/** A card with nothing in it yet: what will stand here, and at most one thing to do. */
+export const Blank = ({ icon, title, children, action }: { icon: IconName; title: string; children?: ReactNode; action?: ReactNode }) => <div className="blank"><span className="mini big round"><Icon name={icon} size={24} /></span><b>{title}</b>{children && <p>{children}</p>}{action}</div>;

@@ -194,7 +194,7 @@ Removed); phone-usable for payments and publishing.
 - Accessibility basics: focus states, labels, contrast on navy/light,
   keyboard navigation for MCQ options.
 
-## Design system update (Faizan, 22 Dec 2026, premium design run; the later decision wins)
+## Design system update (Faizan, 22 Dec 2026; its colours, serif headings and line drawings are replaced by the 23 Dec section at the end)
 
 - Look: a premium medical textbook meets a study dashboard. Navy for authority and headings, cream page
   for reading, white cards. Serif (Source Serif 4) for headings, chapter titles, prices and figures; Inter
@@ -211,3 +211,15 @@ Removed); phone-usable for payments and publishing.
 ### Structure follows the wireframes (23 Dec 2026)
 - `docs/wireframe-map.md` decides what is on each student screen and where. Student styles live in `app/student.css` (after `globals.css`).
 - Navy buttons open things (`.btn-navy`); gold (`.btn`) only for the one next step. One AI panel, no AI page. Motion only for panels and menus; cards fade in with CSS; "reduce motion" is respected.
+
+## Wireframe visual system (Faizan, 23 Dec 2026; the later decision wins)
+
+- Look: bright blue, teal and white with a navy sidebar, as the wireframes. No cream, beige or gold, no serif headings (Inter only), no line-art plates.
+  Tokens are at the top of `app/globals.css` and `app/student.css`.
+- Blue (`.btn`) for the next step, navy (`.btn-navy`) opens things, green for progress. Zero is a value and is shown.
+- **The wireframes decide content and placement. Pictures only fill the picture slots that are drawn there** (Faizan, 23 Dec 2026).
+- Pictures come only through `components/Pic.tsx`. `TERM`: one picture per block, module and subject, never lent to another name.
+  `FEATURE`: one picture per hero or card slot. The box is always landscape, cover, never stretched; `scripts/shots.mjs` checks this on every screen it photographs.
+- One AI chatbot, opened only by the floating doctor (`components/TutorPanel.tsx`), Highlight Ask AI and Explain my mistake. The doctor has a strip of
+  its own beside the page (desktop) or at the end of the bottom bar (phone), so it covers nothing. Hidden in Practice and Mock. No avatar file was supplied: `components/AiMark.tsx` is a line icon.
+- Words next to a value are one string (`{`Open ${title}`}`), so no space is lost in the text layer.

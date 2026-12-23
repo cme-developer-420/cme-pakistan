@@ -33,8 +33,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <Crumbs items={trail} />
-      {tutor ? <Banner title="Tutor Mode" of={subjects[0] ?? "Physiology"} text="One question at a time, explained as soon as you answer, with the notes beside it." chips={chips.filter(([, t]) => t)} />
-        : <Banner title="Practice Mode" icon="target" of={subjects[0] ?? "Physiology"} text={one ? `${one.block.title}, ${one.mod.title}, ${one.subject.title}` : listWords(mods.slice(0, 3))} />}
+      {tutor ? <Banner title="Tutor Mode" of={subjects.length === 1 ? subjects[0] : mods[0]} text="One question at a time, explained as soon as you answer, with the notes beside it." chips={chips.filter(([, t]) => t)} />
+        : <Banner title="Practice Mode" icon="target" hero="practice" text={one ? `${one.block.title}, ${one.mod.title}, ${one.subject.title}` : listWords(mods.slice(0, 3))} />}
       <Runner sessionId={id} mode={s.mode} items={items} initial={answers} revealed={revealed}
         bookmarked={(bm ?? []).map((b) => b.target_id)} flagged={Object.entries(answers).filter(([, a]) => a.f).map(([k]) => k)}
         startedAgoMs={nowMs() - new Date(s.started_at).getTime()} remainingMs={null} aiLocked={v.plan === "free"} places={places} />

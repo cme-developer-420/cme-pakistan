@@ -18,7 +18,7 @@ export default async function EditCard({ params, searchParams }: { params: Promi
   return (
     <><Link href="/admin/content/flashcards" className="back-link"><Icon name="back" size={16} /> All flashcards</Link>
       <div className="page-head"><h2>Flashcard</h2><span className={`status-pill ${c.status}`}>{c.status.replaceAll("_", " ")}</span></div>
-      <div className="stack">{sp.saved && <p className="status-ok">Saved.</p>}{c.review_note && <p className="notice">Reviewer’s note: {c.review_note}</p>}
+      <div className="stack">{sp.saved && <p className="status-ok">Saved.</p>}{c.review_note && <p className="notice">{`Reviewer’s note: ${c.review_note}`}</p>}
         {c.needs_check && <div className="notice"><p>The source of this card changed after it was checked. Compare the card with the source, then change it or confirm it.</p>{v.role !== "author" && (c.author_id !== v.id ? life("confirm", "The card is still right", "You compared this card with its changed source?") : <p>You wrote this card, so someone else has to confirm it.</p>)}</div>}
         <CardView card={c} />
         {editable && <CardForm key={c.status} sources={await sourceOptions()} kinds={CARD_KINDS} initial={{ id, kind: c.kind, front: c.front, back: c.back, source: c.note_id ? `note:${c.note_id}` : c.chapter_id ? `chapter:${c.chapter_id}:${c.topic_id}` : "", mcq: c.mcqs?.public_id ?? "", hasImage: !!c.image_r2_key, live: c.status !== "draft" }} />}

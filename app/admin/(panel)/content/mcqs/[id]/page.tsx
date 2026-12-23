@@ -32,10 +32,10 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
       </div>
       {sp.saved && <p className="status-ok">Saved.</p>}
       {sp.edit && <p className="status-ok">Your change was sent for checking. Students still see the current version.</p>}
-      {m.review_note && <p className="notice">Reviewer’s note: {m.review_note}</p>}
+      {m.review_note && <p className="notice">{`Reviewer’s note: ${m.review_note ?? ""}`}</p>}
       {canEdit && (m.status === "draft" || m.status === "published" || m.status === "hidden")
         ? <McqForm topics={topics.map((t) => t.label)} initial={{ id, topic, stem: m.stem, difficulty: m.difficulty, source_tag: m.source_tag, has_image: m.has_image, options, published: m.status !== "draft" }} />
-        : <div className="card"><p>{m.stem}</p><ul className="list">{options.map((o: { id: string; label: string; text: string }) => <li key={o.id}>{o.label}. {o.text}</li>)}</ul></div>}
+        : <div className="card"><p>{m.stem}</p><ul className="list">{options.map((o: { id: string; label: string; text: string }) => <li key={o.id}>{`${o.label}. ${o.text}`}</li>)}</ul></div>}
       {canEdit && (
         <div className="inline-form" style={{ marginTop: 16 }}>
           {m.status === "published" && life("hide", "Hide from students")}

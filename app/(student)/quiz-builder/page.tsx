@@ -37,7 +37,7 @@ export default async function QuizBuilder({ searchParams }: { searchParams: Prom
           <div className="card-head"><Icon name={view === "templates" ? "bookmark" : "clock"} size={24} /><h2>{view === "templates" ? "Saved templates" : "My quizzes"}</h2></div>
           {list.length === 0 ? <p className="none">{view === "templates" ? "No templates yet. Open My quizzes and save one: its choices are ready for the next quiz." : "You have not built a quiz yet."}</p>
             : <ul className="lines">{list.map((p) => (
-              <li key={p.id}><Icon name={p.mode === "tutor" ? "cap" : "checkfile"} size={21} /><span className="grow"><b>{names(p.config)}</b><small>{plural(p.question_ids.length, "MCQ")}, {p.mode === "tutor" ? "Tutor" : "Practice"} mode, {pktDay(p.started_at)}</small></span>
+              <li key={p.id}><Icon name={p.mode === "tutor" ? "cap" : "checkfile"} size={21} /><span className="grow"><b>{names(p.config)}</b><small>{`${plural(p.question_ids.length, "MCQ")}, ${p.mode === "tutor" ? "Tutor" : "Practice"} mode, ${pktDay(p.started_at)}`}</small></span>
                 {Array.isArray(p.config.topicIds) && <form action={saveTemplate}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="on" value={p.config.saved ? "0" : "1"} /><button className="link-btn">{p.config.saved ? "Remove template" : "Save as template"}</button></form>}
                 {view === "templates" ? <Link className="btn-navy" href={`/quiz-builder?from=${p.id}`}>Use</Link> : <Link className="btn-navy" href={`/session/${p.id}${p.finished_at ? "/result" : ""}`}>{p.finished_at ? "See results" : "Continue"}</Link>}</li>))}</ul>}
         </section>

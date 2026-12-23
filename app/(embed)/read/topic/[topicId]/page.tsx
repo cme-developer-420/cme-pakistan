@@ -24,7 +24,7 @@ export default async function TopicNotesPanel({ params, searchParams }: { params
         <nav className="embed-tabs" aria-label="Files">{items.map((i) => (
           <Link key={i.id} href={`?kind=${kind}&embed=1&item=${i.id}`} className="chip" aria-selected={i.id === pick.id}>{i.title}{i.locked && <Icon name="lock" size={13} />}</Link>))}</nav>)}
       {!r || r.state !== "open"
-        ? <div className="empty"><p><b>{pick.title}</b></p><p>{kind === "textbook" ? "Textbook notes" : "These notes"} are part of the paid plans.</p><LockedLink label="See plans" /></div>
+        ? <div className="empty"><p><b>{pick.title}</b></p><p>{`${kind === "textbook" ? "Textbook notes" : "These notes"} are part of the paid plans.`}</p><LockedLink label="See plans" /></div>
         : <PdfViewer key={r.url} url={r.url} pageFrom={r.pageFrom} aiLocked={viewer.plan === "free"} source={kind === "textbook" ? `chapter:${pick.id}:${topicId}` : `note:${pick.id}`} compact />}
     </>
   );

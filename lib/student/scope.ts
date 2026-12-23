@@ -32,8 +32,6 @@ export function summary(cat: Catalog, rows: ProgressRows, ids: string[]) {
   return { topics: ids.length, mcqs, notes, tried, done, doing, todo: ids.length - done - doing, pct: part(done, ids.length), mcqPct: part(tried, mcqs) };
 }
 
-/** The plate that stands for a block: the one of its first module. */
-export const blockPlate = (cat: Catalog, blockId: string) => cat.modules.find((m) => m.block_id === blockId)?.title ?? "Minors";
 export const modulesOf = (cat: Catalog, blockId: string) => cat.modules.filter((m) => m.block_id === blockId);
 /** Topics in curriculum order: block, module, subject, position. */
 export const inOrder = (cat: Catalog) => cat.blocks.flatMap((b) => modulesOf(cat, b.id)).flatMap((m) => cat.subjects.filter((s) => s.module_id === m.id)).flatMap((s) => cat.topics.filter((t) => t.subject_id === s.id));
