@@ -23,7 +23,7 @@ export default function Welcome() {
           <div className="land-go"><Link href="/signup" className="btn">Start free<Icon name="arrow" size={18} /></Link><a href="#features" className="btn-ghost">Explore features</a></div></div></div>
       </section>
       <ul className="land-strip" id="features">{FEATURES.map(([i, t, d]) => <li key={t}><Icon name={i} size={28} /><b>{t}</b><small>{d}</small></li>)}</ul>
-      <main className="land-plans" id="pricing"><h2>Choose your plan</h2><p>Pay by Easypaisa or bank transfer. A plan starts once the team has checked the payment.</p><PlanCards /></main>
+      <main className="land-plans" id="pricing"><h2>Choose your plan</h2><p>Pay securely via Easypaisa or bank transfer. Access is activated upon payment verification.</p><PlanCards /></main>
       <footer className="land-foot"><span>{`© ${new Date().getFullYear()} Clinicals Made Easy`}</span></footer>
     </div>);
 }

@@ -41,7 +41,7 @@ export const isMissingFn = (e: { code?: string } | null) => !!e && ["PGRST202", 
 
 /** What each plan opens, in one list for the public page, Plans and the buy page. No limits are named to students. */
 export const PLAN_POINTS: Record<Plan, string[]> = {
-  free: ["A preview of the notes and MCQs", "Syllabus tracker and study streak", "Everything else visible, and locked"],
+  free: ["A preview of the notes and MCQs", "Syllabus tracker and study streak", "Paid features shown, unlocked with a plan"],
   monthly: ["Every published MCQ, with all options explained", "Master Notes and Revision Notes", "Quiz Builder and Mock Exams", "Flashcards and your own notes", AI_PITCH.monthly],
   yearly: ["Everything in Monthly", "Study planner, your topics day by day", AI_PITCH.yearly, "One payment covers the whole year"],
 };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PLAN_CONFIG, PLAN_POINTS, type Plan } from "@/lib/plans";
 import { Icon } from "./Icon";
 
-const LINE: Record<Plan, string> = { free: "For a first look", monthly: "Ends after one month and never renews by itself.", yearly: `Works out at Rs ${Math.round(PLAN_CONFIG.yearly.pricePkr / 12)} a month. Ends after 12 months and never renews by itself.` };
+const LINE: Record<Plan, string> = { free: "For a first look", monthly: "Valid for 1 month. No automatic renewal.", yearly: `Rs ${Math.round(PLAN_CONFIG.yearly.pricePkr / 12)}/month. Valid for 1 year with no auto-renewal.` };
 
 /** Free, Monthly, Yearly. Used on the public page (no `current`) and on Plans. */
 export function PlanCards({ current }: { current?: Plan }) {
