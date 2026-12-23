@@ -178,3 +178,6 @@ table.t th { background: #f1f6fd; font-size: 13px; } table.t tbody tr { transiti
 @media (max-width: 600px) { .title-side .btn-ghost { padding: 0 10px; font-size: 14px; } }
 @media (max-width: 700px) { .banner.navy:has(.banner-art)::after { display: none; } .kpi { flex-direction: row; align-items: center; padding: 14px 16px; } .kpi b { font-size: 30px; } .kpi h3 { margin: 2px 0 0; } .table-wrap > table.t { min-width: 640px; } }
 table.t td:first-child b { white-space: nowrap; } .contact-no small { display: block; margin-top: 4px; font: 500 18px/1.4 var(--font); letter-spacing: 0; color: var(--on-navy); }
+
+.plan-col > :is(div, label) { transition: background-color var(--quick) var(--ease); } .plan-col > :is(div, label):not(.on):hover { background-color: #eef4ff; } .plan-col > :is(div, label):active { background-color: #dbe7ff; }
+.plan-col > div > button { transition: color var(--quick) var(--ease), translate var(--quick) var(--ease); } .plan-col > div > button:hover { color: var(--blue-700); } .plan-col > div > button:active { translate: 1px 0; color: var(--navy-900); }

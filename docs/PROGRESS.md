@@ -328,9 +328,10 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 
 ## 24 Dec 2026: Fifteen-item run: fixes, premium look, placeholder data out
 - Migration 0022 (run by Faizan 23 Dec): role rights in the database, remembered devices, `answer_days` counted by a trigger.
-- Pictures: `docs/redesign-2026-12-23/before` and `/after`. Rules of the look: last section of `docs/DESIGN.md`. Payment, contact, settings and student screens are not saved as pictures: they show real details.
+- Pictures: `docs/redesign-2026-12-23/before` and `/after` (after = the live site). Rules of the look: last section of `docs/DESIGN.md`. Payment, contact, settings and student screens are not saved as pictures: they show real details.
 - Removed: five demo accounts with their two answers and two bookmarks; every old locked `cme.live.*` account; six TEST note edits; the TEST textbook chapter with its two page ranges; 25 unused TEST files in R2; the example conversation in the locked AI panel; the backup line.
 - Kept, needed by the test suites and hidden from real students: 4 TEST topics, 18 TEST MCQs, 6 TEST notes, 1 TEST mock, the accounts `cme.seed.free`, `cme.seed.monthly`, `cme.seed.yearly`, `cme.test.free`, and the locked `cme.seed.author`, `cme.seed.reviewer`, `cme.seed.admin` (they own the TEST content). The four TEST students are listed under Admin, Students.
 - "New flashcards a day" is empty again (a test had left a 2): the team must set it before a card can be published.
 - The payment and contact suites never change the real settings any more.
 - Checks on the built site: roles 28; outsider 36; design 22 + 39; 4a 35; 4b 31; 56 35; 7 12 (three textbook checks went with the textbook); 8 36 (stand-in AI); 9 27; promo 56; phase 2 cards 37, plan 19, gates 24; logic 24; db-proof 200.
+- Checks, live site, 24 Dec: roles 28; outsider 37; design 56; 4a 35; 4b 31; 56 35; 7 12; 9 27; promo 56; phase 2 cards 37, plan 19, gates 24. Real AI model (`live-step8.mjs --real`, `gpt-6-luna`) with Master and Revision Notes: 31. In a real browser: the payment button turns within 10 ms, a double press sends one proof, a wrong file gets a clear error.
