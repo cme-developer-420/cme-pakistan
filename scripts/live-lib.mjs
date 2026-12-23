@@ -26,7 +26,12 @@ export async function mkUser(tag, role = "student") {
   if (role !== "student") await svc.from("profiles").update({ role }).eq("id", data.user.id);
   return { id: data.user.id, email, role, secret: null };
 }
-export const rmUser = async (u) => { const r = await svc.auth.admin.deleteUser(u.id); if (r.error) console.log("note: test user kept (audit history):", u.email); };
+/** Closes a TEST account for good: no password anyone knows, no sign-in, no rights in the database. */
+export async function lockUser(id) {
+  const a = await svc.auth.admin.updateUserById(id, { password: randomBytes(24).toString("base64url"), ban_duration: "876000h" }), b = await svc.from("profiles").update({ account_status: "suspended" }).eq("id", id);
+  if (a.error || b.error) throw a.error ?? b.error;
+}
+export const rmUser = async (u) => { const r = await svc.auth.admin.deleteUser(u.id); if (r.error) { await lockUser(u.id); console.log("note: test user kept because of the activity log, and locked:", u.email); } };
 
 export class Session {
   constructor(user) { this.user = user; this.jar = {}; this.did = randomBytes(24).toString("hex"); }

@@ -75,6 +75,10 @@ try {
     ok(`${who}: no write and no team function works`, w.every((x) => x.error || !x.data?.length), w.map((x) => x.error?.code ?? "OPEN").join(" "));
   }
 
+  // ---- no forgotten TEST account opens the team area ----
+  const accounts = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.filter((u) => /^cme\.(live|seed|shot|test)\./.test(u.email) && !users.some((x) => x.id === u.id)), team = (await svc.from("profiles").select("id").neq("role", "student").eq("account_status", "active")).data.map((x) => x.id);
+  const loose = accounts.filter((u) => team.includes(u.id) || (/^cme\.live\./.test(u.email) && !u.banned_until)); ok("no left-over TEST account has team rights or can sign in", !loose.length, loose.map((u) => u.email.split("@")[0]).join(" "));
+
   // ---- what the browser is given ----
   const student = await Promise.all(["/", "/notes", "/quiz-builder", "/planner/new", "/mocks", "/qbank", "/analytics", "/bookmarks", "/plans", "/settings"].map((p) => P.get(p))), adminPages = await Promise.all(["/admin", "/admin/content", "/admin/settings", "/admin/students"].map((p) => B.get(p)));
   const files = [...new Set([...student, ...adminPages, await N.get("/welcome"), await N.get("/login")].flatMap((r) => scripts(r.text)).filter((f) => f.endsWith(".js")))];

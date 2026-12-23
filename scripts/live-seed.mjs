@@ -3,7 +3,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
-import { svc, PASS } from "./live-lib.mjs";
+import { svc, PASS, lockUser } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const B = env.R2_BUCKET;
@@ -15,10 +15,10 @@ async function seedUsers() {
 }
 async function user(email, name, role = "student") {
   const ex = (await seedUsers()).find((u) => u.email === email);
-  if (ex) { await svc.from("profiles").update({ role }).eq("id", ex.id); return ex.id; }
+  if (ex) { await svc.from("profiles").update({ role }).eq("id", ex.id); if (role !== "student") await lockUser(ex.id); return ex.id; }
   const { data, error } = await svc.auth.admin.createUser({ email, password: PASS, email_confirm: true, user_metadata: { name, whatsapp: "03001234567", college: "TEST College", university: "Khyber Medical University", year: "1st Year" } });
   if (error) throw error;
-  if (role !== "student") await svc.from("profiles").update({ role }).eq("id", data.user.id);
+  if (role !== "student") { await svc.from("profiles").update({ role }).eq("id", data.user.id); await lockUser(data.user.id); } // the team ones only stand as author and reviewer, nobody signs in as them
   return data.user.id;
 }
 async function pdf(title, pages) {
