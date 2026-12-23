@@ -4,7 +4,7 @@ import { purgeFile } from "@/lib/admin/purge";
 import { embedMissing, indexMissing } from "@/lib/ai/chunks";
 import { addDays, pktDate } from "@/lib/time";
 
-export type CleanupReport = { purgedNotes: number; purgedChapters: number; purgedMcqs: number; screenshots: number; aiIndexed: number; aiEmbedded: number; remindersDue: number; failures: string[] };
+export type CleanupReport = { purgedNotes: number; purgedMcqs: number; screenshots: number; aiIndexed: number; aiEmbedded: number; remindersDue: number; failures: string[] };
 
 /**
  * Scheduled, idempotent clean-up: removed items past their grace period (R2 file + text + AI chunks),
@@ -14,14 +14,12 @@ export type CleanupReport = { purgedNotes: number; purgedChapters: number; purge
 export async function runCleanup(): Promise<CleanupReport> {
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const rep: CleanupReport = { purgedNotes: 0, purgedChapters: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, aiEmbedded: 0, remindersDue: 0, failures: [] };
+  const rep: CleanupReport = { purgedNotes: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, aiEmbedded: 0, remindersDue: 0, failures: [] };
   if (!r2Configured()) {
     rep.failures.push("File storage (R2) is not set up, nothing could be cleaned.");
   } else {
-    const due = async (table: "notes" | "textbook_chapters") =>
-      (await db.from(table).select("id").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200)).data ?? [];
-    for (const r of await due("notes")) { try { if (await purgeFile("notes", r.id)) rep.purgedNotes++; } catch (e) { rep.failures.push(`note ${r.id}: ${(e as Error).message}`); } }
-    for (const r of await due("textbook_chapters")) { try { if (await purgeFile("textbook_chapters", r.id)) rep.purgedChapters++; } catch (e) { rep.failures.push(`chapter ${r.id}: ${(e as Error).message}`); } }
+    const { data: notes } = await db.from("notes").select("id").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
+    for (const r of notes ?? []) { try { if (await purgeFile(r.id)) rep.purgedNotes++; } catch (e) { rep.failures.push(`note ${r.id}: ${(e as Error).message}`); } }
     const { data: mcqs } = await db.from("mcqs").select("id, image_r2_key").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
     for (const m of mcqs ?? []) {
       try {

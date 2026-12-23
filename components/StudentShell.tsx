@@ -20,14 +20,14 @@ export function StudentShell({ children, name, planLabel, plan, reminders, ai = 
     <MotionRoot><div className="shell">
       <ScrollReset />
       <aside className="sidebar" aria-label="Sidebar">
-        <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark priority width={116} /></Link>
+        <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark priority width={176} /></Link>
         <nav aria-label="Main"><NavLinks list="main" /><hr /><NavLinks list="work" /></nav>
         {free && <Link href="/plans" className="plan-chip"><b>Free preview</b><span>The rest is on the paid plans</span></Link>}
       </aside>
       <div className="main">
         <TopBar name={name} plan={`${planLabel} plan`} reminders={reminders} />
         <header className="mobile-header">
-          <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark width={80} /></Link>
+          <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark width={124} /></Link>
           <Link href="/search" className="icon-btn" aria-label="Search"><Icon name="search" /></Link>
         </header>
         <div className="sheet">

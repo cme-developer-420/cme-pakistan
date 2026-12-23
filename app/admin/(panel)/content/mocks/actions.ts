@@ -10,6 +10,7 @@ export type MockMsg = { error?: string };
 
 /** Scope labels: "Block A", "Block A › Foundation", "Block A › Foundation › Physiology". */
 export async function scopeOptions(): Promise<{ label: string; topicIds: string[] }[]> {
+  await requireAdmin(["author", "reviewer", "superadmin"]); // an exported action: it can be called without the page
   const { data } = await createAdminClient().from("topics")
     .select("id, subjects(title, modules(title, blocks(title)))").neq("status", "hidden").limit(5000);
   type R = { id: string; subjects: { title: string; modules: { title: string; blocks: { title: string } } } };

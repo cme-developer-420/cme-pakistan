@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Crumbs, Empty, LockedLink } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
-import { countLine, getCatalog, placeOf, plural } from "@/lib/student/catalog";
+import { countLine, getCatalog, NOTE_KIND, placeOf, plural } from "@/lib/student/catalog";
 
 type Hit = { kind: string; id: string; title: string; topic_id: string | null; locked: boolean; snippet: string | null };
 type Row = { key: string; href: string | null; title: string; where: string; snippet?: string | null };
-const KIND: Record<string, string> = { lecture: "Lecture notes", textbook: "Textbook notes", revision: "Revision notes", text: "Inside notes" };
+const KIND: Record<string, string> = { ...NOTE_KIND, text: "Inside notes" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const raw = (await searchParams).q;

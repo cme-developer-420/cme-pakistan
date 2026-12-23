@@ -35,7 +35,7 @@ build it in the same clean style.
    R2 / AI: Connected or Not set up yet) so the team can see data is
    actually connected. No charts, no counts-for-decoration.
 2. **Content** — everything students study: structure, topics, MCQs,
-   lecture notes, textbook chapters, revision notes, mock exams,
+   Master Notes, Revision Notes, mock exams,
    free preview picker.
 3. **Check & Publish** — review queue. Author sends for checking;
    a different person approves or sends back with a note.
@@ -49,8 +49,11 @@ build it in the same clean style.
 
 ### Content
 - **Structure:** Year → Block → Module → Subject → Topic. Add / rename /
-  reorder / hide. Deleting a level that has content is blocked with a
-  plain message; hide instead. Six subjects per module incl. Minors.
+  reorder (arrows) / hide / delete, all on the Structure & topics screen.
+  Deleting a level that has content is blocked with a plain message that
+  names what is inside; hide instead. Authors delete empty topics; blocks,
+  modules and subjects are deleted by a superadmin. Each topic shows whether
+  it has Master Notes, Revision Notes or none. Six subjects per module incl. Minors.
 - **Topic:** add topic under a subject; learning objectives typed on the
   topic itself (no separate screen).
 - **Add MCQ:** pick topic first (search by name), then question, options
@@ -62,19 +65,17 @@ build it in the same clean style.
   preview table with problems marked (duplicate, missing topic, missing
   explanation) → fix or skip rows → import as drafts. Nothing imports
   straight to published.
-- **Lecture notes:** Add notes → choose Lecture → pick topic → upload
-  that topic's own PDF (separate PDF per topic; student sees only that
-  topic's PDF) → title → draft / send for checking. Notes are
+- **Notes:** open the topic → Add Master Notes or Add Revision Notes →
+  title → upload the PDF (one note, one topic) → draft / send for checking. Notes are
   **text/document PDFs, not pictures of text** (diagrams, reference
   images, tables inside fine); text is extracted directly on upload —
   **no OCR**. Processing status shown in plain words: "Preparing… /
   Ready / Failed — try again" (retry button). "Failed" includes a PDF
   with no usable text layer: team re-uploads a text PDF.
-- **Textbook notes:** Add notes → choose Textbook chapter → upload chapter
-  PDF **once** → tick every topic it covers → set the **page range for
-  each topic** (viewer shows only those pages; never whole book) →
-  draft / checking. Viewed in-site only; no download.
-- **Revision notes:** same Add notes flow, kind = Revision, topic optional.
+- **Edit, replace or move notes:** one form (kind, topic, title, new PDF).
+  For published notes the change waits for a second person; students keep
+  the old version until then. The replaced PDF is deleted. Search text and AI
+  passages follow at once on publish, move, hide and delete.
 - **Mock exams:** Content → Mock exams → New mock: name, pick scope
   (block/module/subject/topics), number of questions, time, then either
   auto-pick from published MCQs in scope or hand-pick; preview count

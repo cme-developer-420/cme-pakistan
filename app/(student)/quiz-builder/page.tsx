@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { requireViewer } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getCatalog, plural } from "@/lib/student/catalog";
 import { modulesOf } from "@/lib/student/scope";
 import { pktDay } from "@/lib/time";
-import { buildQuiz, saveTemplate, type QuizConfig } from "./actions";
+import { saveTemplate, type QuizConfig } from "./actions";
 import { Choices } from "./Choices";
+import { QuizForm } from "./QuizForm";
 import { TopicPicker } from "./TopicPicker";
 
 type Past = { id: string; mode: string; config: Partial<QuizConfig>; question_ids: string[]; started_at: string; finished_at: string | null };
 
 /** Quiz Builder: content tree on the left, configuration on the right; My quizzes and Saved templates behind the two buttons. */
-export default async function QuizBuilder({ searchParams }: { searchParams: Promise<{ error?: string; view?: string; from?: string }> }) {
+export default async function QuizBuilder({ searchParams }: { searchParams: Promise<{ view?: string; from?: string }> }) {
   const sp = await searchParams, v = await requireViewer(), free = v.plan === "free", view = sp.view === "quizzes" || sp.view === "templates" ? sp.view : null;
   const sb = await createClient();
   const [cat, { data: rows }, { data: facets }] = await Promise.all([
     getCatalog(),
-    free ? { data: [] } : sb.from("quiz_sessions").select("id,mode,config,question_ids,started_at,finished_at").eq("area", "quiz_builder").order("started_at", { ascending: false }).limit(100), // RLS: own sessions only
-    free ? { data: [] } : sb.from("mcqs").select("difficulty,has_image").or("difficulty.not.is.null,has_image.eq.true").limit(5000),
+    sb.from("quiz_sessions").select("id,mode,config,question_ids,started_at,finished_at").eq("area", "quiz_builder").order("started_at", { ascending: false }).limit(100), // RLS: own sessions only
+    (free ? createAdminClient() : sb).from("mcqs").select("difficulty,has_image").eq("status", "published").or("difficulty.not.is.null,has_image.eq.true").limit(5000),
   ]);
   const past = (rows ?? []) as Past[], from = past.find((p) => p.id === sp.from)?.config ?? {};
   const levels = [...new Set((facets ?? []).map((f) => f.difficulty as string | null).filter((x) => !!x))].sort() as string[];
@@ -29,9 +31,7 @@ export default async function QuizBuilder({ searchParams }: { searchParams: Prom
   const list = view === "templates" ? past.filter((p) => p.config.saved) : past;
   return (
     <>
-      <div className="page-title-row"><span className="mini big"><Icon name="target" size={30} /></span><div className="grow"><h1>Quiz Builder</h1><p>One quiz from any block, module, subject or topic.</p></div>{!free && <div className="title-side">{tab("templates", "bookmark", "Saved templates")}{tab("quizzes", "clock", "My quizzes")}</div>}</div>
-      {sp.error && <p className="error" role="alert">{sp.error}</p>}
-      {free && <section className="unlock-bar unlock"><p><Icon name="lock" size={18} />Quiz Builder is part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section>}
+      <div className="page-title-row"><span className="mini big"><Icon name="target" size={30} /></span><div className="grow"><h1>Quiz Builder</h1><p>One quiz from any block, module, subject or topic.</p></div><div className="title-side">{tab("templates", "bookmark", "Saved templates")}{tab("quizzes", "clock", "My quizzes")}</div></div>
       {view ? (
         <section className="card" aria-label={view === "templates" ? "Saved templates" : "My quizzes"}>
           <div className="card-head"><Icon name={view === "templates" ? "bookmark" : "clock"} size={24} /><h2>{view === "templates" ? "Saved templates" : "My quizzes"}</h2></div>
@@ -42,9 +42,9 @@ export default async function QuizBuilder({ searchParams }: { searchParams: Prom
                 {view === "templates" ? <Link className="btn-navy" href={`/quiz-builder?from=${p.id}`}>Use</Link> : <Link className="btn-navy" href={`/session/${p.id}${p.finished_at ? "/result" : ""}`}>{p.finished_at ? "See results" : "Continue"}</Link>}</li>))}</ul>}
         </section>
       ) : (
-        <form action={buildQuiz} key={sp.from}><fieldset disabled={free} className="split wide-left bare">
+        <QuizForm key={sp.from}>
           <TopicPicker tree={tree} start={Array.isArray(from.topicIds) ? from.topicIds : []} />
           <Choices levels={levels} start={from} images={(facets ?? []).some((f) => f.has_image)} />
-        </fieldset></form>)}
+        </QuizForm>)}
     </>);
 }

@@ -19,13 +19,13 @@ let r = await F.get("/");
 ok("free dashboard renders with name + Free plan", r.status === 200 && /TEST Free Student|Assalam/.test(r.text) && /Free/.test(r.text), r.status);
 r = await F.get("/browse"); ok("browse lists the blocks", r.status === 200 && /Block A/.test(r.text) && /Block B/.test(r.text) && /Block C/.test(r.text));
 r = await F.get(`/topic/${T.One}`);
-ok("topic hub (free): preview lecture note open, revision + textbook locked", r.status === 200 && /TEST Lecture notes — Topic One/.test(r.text) && /TEST Revision notes/.test(r.text) && /lock/i.test(r.text), r.status);
+ok("topic hub (free): preview Master Notes open, Revision Notes locked", r.status === 200 && /TEST Master Notes — Topic One/.test(r.text) && /TEST Revision Notes/.test(r.text) && /lock/i.test(r.text), r.status);
 ok("topic hub never ships note text or R2 keys", !/TEST placeholder text|notes\/[0-9a-f-]{36}\.pdf|r2_key/.test(r.text));
 r = await F.get(`/topic/${T.Three}`); ok("topic hub (free): non-preview topic shows locks", r.status === 200 && /lock/i.test(r.text));
-r = await M.get(`/topic/${T.Three}`); ok("topic hub (monthly): renders", r.status === 200 && /TEST Lecture notes — Topic Three/.test(r.text));
-r = await F.get("/notes"); ok("notes tab renders three kinds", r.status === 200 && /Textbook notes/.test(r.text) && /Lecture notes/.test(r.text) && /Revision notes/.test(r.text));
+r = await M.get(`/topic/${T.Three}`); ok("topic hub (monthly): renders", r.status === 200 && /TEST Master Notes — Topic Three/.test(r.text));
+r = await F.get("/notes"); ok("Notes shows the two kinds and nothing else", r.status === 200 && /Master Notes/.test(r.text) && /Revision Notes/.test(r.text) && !/lecture notes|textbook/i.test(r.text));
 r = await F.get("/search?q=TEST"); ok("search (free): titles shown, text snippets only from readable (preview) notes", r.status === 200 && /TEST Topic/.test(r.text) && /Topic One TEST placeholder text/.test(r.text) && !/Revision notes — Topic One TEST placeholder|Topic Three TEST placeholder/.test(r.text), r.status);
-r = await F.get("/search?q=placeholder"); ok("search (free) cannot find locked text", r.status === 200 && !/TEST Lecture notes — Topic Three/.test(r.text));
+r = await F.get("/search?q=placeholder"); ok("search (free) cannot find locked text", r.status === 200 && !/TEST Master Notes — Topic Three/.test(r.text));
 r = await F.get("/plans"); ok("plans page shows Rs 500 + Rs 1,500", /500/.test(r.text) && /1,500/.test(r.text));
 r = await F.get("/contact"); ok("contact page renders (number placeholder)", r.status === 200);
 r = await F.get("/bookmarks"); ok("bookmarks page renders", r.status === 200);
@@ -42,7 +42,12 @@ ok("session page payload carries NO answer keys / explanations before answering"
 r = await F.get(`/qbank/start?mcq=${paidMcq.id}&mode=tutor`);
 ok("free cannot start a paid MCQ by direct link", /qbank\?empty=1/.test(r.loc ?? ""), r.loc);
 r = await M.get(`/session/${fsid}`); ok("another student cannot open someone else's session", r.status === 404 || (r.status >= 300 && r.status < 400), r.status);
-r = await F.get("/quiz-builder"); ok("free sees Quiz Builder locked (whole form disabled)", r.status === 200 && /<fieldset disabled=""/.test(r.text) && /plan/i.test(r.text));
+r = await F.get("/quiz-builder"); ok("free: Quiz Builder is open to use, nothing disabled, no lock message before the last button", r.status === 200 && !/<fieldset disabled=""/.test(r.text) && /name="mode"/.test(r.text) && /name="topic"/.test(r.text) && !/part of the paid plans\.<\/p>/.test(r.text));
+{ const had = async () => (await svc.from("quiz_sessions").select("id", { count: "exact", head: true }).eq("student_id", F.user.id)).count, n0 = await had();
+  r = await F.submit("/quiz-builder", "Create quiz", { topic: [T.One, T.Three], count: "5", mode: "tutor", pool: "mix", random: "on", images: "on" });
+  ok("free presses Create quiz: the server refuses, the plan message with the way to Plans appears, no quiz is made", r.status === 200 && !r.loc && /Quiz Builder is for paid students/.test(r.text) && (await had()) === n0, `${r.status} ${n0} ${await had()}`); }
+r = await M.submit("/quiz-builder", "Create quiz", { topic: [T.One, T.Three], count: "5", mode: "tutor", pool: "mix", random: "on", images: "on" });
+{ const q = (await svc.from("quiz_sessions").select("mode,area,question_ids").eq("id", r.loc?.match(/session\/([0-9a-f-]{36})/)?.[1] ?? "00000000-0000-0000-0000-000000000000").maybeSingle()).data; ok("paid: Quiz Builder starts Tutor mode with the chosen number of questions", q?.mode === "tutor" && q.area === "quiz_builder" && q.question_ids.length === 5, JSON.stringify(q)); }
 r = await F.get("/mocks"); ok("free sees mocks locked (no start form)", r.status === 200 && /TEST Mock/.test(r.text) && !/Start exam/.test(r.text));
 
 r = await M.get(`/qbank/start?topic=${T.One}&mode=tutor`);

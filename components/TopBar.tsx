@@ -28,7 +28,7 @@ function Menu({ label, face, className, children }: { label: string; face: React
     </div>);
 }
 
-const QUICK: [string, IconName, string][] = [["/tutor", "play", "Continue in Tutor mode"], ["/quiz-builder", "sliders", "Create a quiz"], ["/mocks", "timer", "Take a mock exam"], ["/flashcards/study", "cards", "Study due cards"], ["/planner", "calendar", "Open my study plan"]];
+const QUICK: [string, IconName, string][] = [["/quiz-builder", "sliders", "Create a quiz"], ["/mocks", "timer", "Take a mock exam"], ["/flashcards/study", "cards", "Study due cards"], ["/planner", "calendar", "Study planner"]];
 
 export function TopBar({ name, plan, reminders }: { name: string; plan: string; reminders: Reminder[] }) {
   const search = useRef<HTMLInputElement>(null);

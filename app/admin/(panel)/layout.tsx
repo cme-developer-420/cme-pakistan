@@ -21,7 +21,7 @@ async function counts() {
   const db = createAdminClient();
   const w = (t: string) => db.from(t).select("id", { count: "exact", head: true }).eq("status", "waiting_for_checking");
   const [m, n, c, k, e, p, r] = await Promise.all([
-    w("mcqs"), w("notes"), w("textbook_chapters"), w("mock_exams"), w("content_edits"),
+    w("mcqs"), w("notes"), w("flashcards"), w("mock_exams"), w("content_edits"),
     db.from("payments").select("id", { count: "exact", head: true }).eq("status", "pending"),
     db.from("content_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
   ]);
@@ -40,8 +40,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <div className="shell admin">
       <aside className="sidebar admin-side" aria-label="Admin sidebar">
-        <Wordmark width={116} />
-                <AdminNav items={items} />
+        <Wordmark width={176} />
+        <AdminNav items={items} />
         <div className="nav-spacer" />
         <div className="side-user"><span className="avatar" aria-hidden="true">{viewer.name.trim().charAt(0).toUpperCase() || "?"}</span><span><b>{viewer.name}</b><small>{ROLE[viewer.role]}</small></span>
           <form action={logout}><button className="icon-btn" aria-label="Log out" title="Log out"><Icon name="logout" size={18} /></button></form></div>

@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
 import { Crumbs } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { requireViewer } from "@/lib/auth/session";
 import { daysBetween } from "@/lib/student/plan-days";
 import { getPlan } from "@/lib/student/planner";
 import { removePlan } from "@/lib/student/planner-actions";
@@ -11,7 +9,6 @@ import { PlanForm } from "../PlanForm";
 import { planTree } from "../tree";
 
 export default async function NewPlan() {
-  const v = await requireViewer(); if (v.plan === "free") redirect("/planner");
   const [plan, tree] = await Promise.all([getPlan(), planTree()]), today = pktDate(), known = new Set(tree.topics.map((t) => t.id));
   return (
     <><Crumbs items={[["Planner", "/planner"], [plan ? "Edit plan" : "New plan"]]} />

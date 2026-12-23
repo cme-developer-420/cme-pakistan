@@ -86,8 +86,7 @@ database, less team work, and no silent data loss — designed to hold
 
 - MCQ bulk import with a validation report (bad rows listed, good rows
   imported as drafts, nothing auto-published).
-- Textbook chapter uploaded once, ticked to many topics, page range
-  set per topic — never re-upload per topic.
+- One PDF per note, one note per topic: no chapter mapping (23 Dec 2026).
 - One-click payment verify/reject from the queue (screenshot, amount,
   transaction ID and student on one screen; phone-usable).
 - Admin Home shows only what needs attention today; no chart dashboards.

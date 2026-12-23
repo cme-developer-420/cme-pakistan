@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { requireViewer } from "@/lib/auth/session";
 import { getCatalog } from "@/lib/student/catalog";
 import type { DayType, PlanItem } from "@/lib/student/plan-days";
 import { attemptStats, getProgressRows } from "@/lib/student/progress";
@@ -7,8 +8,9 @@ import { inOrder } from "@/lib/student/scope";
 
 export type Plan = { id: string; label: string; starts_on: string; ends_on: string; day_type: DayType; off_dates: string[]; items: PlanItem[] };
 
-/** The student's one study plan, or null (also while migration 0020 has not been run). */
+/** The student's one study plan. Yearly only: on the other plans there is none, and one made on Yearly waits until the student is back. */
 export const getPlan = cache(async (): Promise<Plan | null> => {
+  if ((await requireViewer()).plan !== "yearly") return null;
   const { data } = await (await createClient()).from("study_plans").select("id, label, starts_on, ends_on, day_type, off_dates, items:study_plan_items(topic_id, day, position)").maybeSingle();
   if (!data) return null;
   return { ...data, items: [...(data.items as PlanItem[])].sort((a, b) => a.day.localeCompare(b.day) || a.position - b.position) } as Plan;

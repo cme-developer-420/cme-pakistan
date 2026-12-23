@@ -13,33 +13,24 @@ export default async function AdminHome() {
   const viewer = await requireAdmin();
   const db = createAdminClient();
   const head = (t: string) => db.from(t).select("id", { count: "exact", head: true });
-  const [pay, m, n, c, k, ed, cards, rep, failed, failedC, orphanN, chapters, linked, cleanup, conn] = await Promise.all([
+  const [pay, m, n, k, ed, cards, rep, failed, cleanup, conn] = await Promise.all([
     head("payments").eq("status", "pending"),
     head("mcqs").eq("status", "waiting_for_checking"), head("notes").eq("status", "waiting_for_checking"),
-    head("textbook_chapters").eq("status", "waiting_for_checking"), head("mock_exams").eq("status", "waiting_for_checking"),
+    head("mock_exams").eq("status", "waiting_for_checking"),
     head("content_edits").eq("status", "waiting_for_checking"), head("flashcards").eq("status", "waiting_for_checking"),
     head("content_reports").eq("status", "open"),
     head("notes").eq("text_status", "failed").neq("status", "removed"),
-    head("textbook_chapters").eq("text_status", "failed").neq("status", "removed"),
-    head("notes").is("topic_id", null).neq("status", "removed"),
-    db.from("textbook_chapters").select("id").neq("status", "removed"),
-    db.from("chapter_topics").select("chapter_id"),
     db.from("ops_log").select("kind, created_at").eq("ok", false).eq("kind", "cleanup").order("created_at", { ascending: false }).limit(3),
     connectionStatus(),
   ]);
-  const linkedIds = new Set((linked.data ?? []).map((x) => x.chapter_id));
-  const orphanChapters = (chapters.data ?? []).filter((x) => !linkedIds.has(x.id)).length;
-  const review = (m.count ?? 0) + (n.count ?? 0) + (c.count ?? 0) + (k.count ?? 0) + (ed.count ?? 0) + (cards.count ?? 0);
-  const orphans = (orphanN.count ?? 0) + orphanChapters;
-  const failedAll = (failed.count ?? 0) + (failedC.count ?? 0);
+  const review = (m.count ?? 0) + (n.count ?? 0) + (k.count ?? 0) + (ed.count ?? 0) + (cards.count ?? 0);
 
   type K = { label: string; sub: string; n: number; href: string; roles: string[]; icon: Parameters<typeof Icon>[0]["name"]; tint: string; color: string };
   const rows: K[] = [
     { label: "Waiting for checking", sub: "Content awaiting review", n: review, href: "/admin/check", roles: ["reviewer", "superadmin"], icon: "checkfile", tint: "#fcefd6", color: "#b7771e" },
     { label: "Payments to verify", sub: "Check against the account first", n: pay.count ?? 0, href: "/admin/students?tab=payments", roles: ["operations", "superadmin"], icon: "card", tint: "#dcf1ef", color: "#12857f" },
     { label: "Student reports", sub: "MCQ problems students reported", n: rep.count ?? 0, href: "/admin/students?tab=reports", roles: ["operations", "superadmin"], icon: "flag", tint: "#fbe4e1", color: "#b4372d" },
-    { label: "Notes that failed to prepare", sub: "Re-upload as a text PDF", n: failedAll, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"], icon: "alert", tint: "#fbe4e1", color: "#b4372d" },
-    { label: "Items attached to no topic", sub: "Tick them to a topic", n: orphans, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"], icon: "file", tint: "#e8edfb", color: "#1c3f95" },
+    { label: "Notes that failed to prepare", sub: "Re-upload as a text PDF", n: failed.count ?? 0, href: "/admin/content/notes", roles: ["author", "reviewer", "superadmin"], icon: "alert", tint: "#fbe4e1", color: "#b4372d" },
   ];
   const allOk = conn.database === "connected" && conn.storage === "connected" && conn.ai === "connected";
   return (

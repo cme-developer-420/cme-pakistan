@@ -54,13 +54,13 @@ export const topicsOf = (cat: Catalog, p: ScopeParams) => {
   return s.topic ? [s.topic.id] : s.block ? idsIn(cat, { block: s.block.id, module: s.mod?.id, subject: s.subject?.id }) : cat.topics.map((t) => t.id);
 };
 
-type Row = { id: string; topic_id: string; kind: CardKind; front: string; back: string; image_r2_key: string | null; note_id: string | null; chapter_id: string | null; mcq_id: string | null };
+type Row = { id: string; topic_id: string; kind: CardKind; front: string; back: string; image_r2_key: string | null; note_id: string | null; mcq_id: string | null };
 type State = { last_at: string | null; memory: Memory | null; marked: boolean };
 export type Picked = { row: Row; state: State; steps: Record<Rating, Step> };
 
 /** A card rated "Again" may come back a little early when nothing else is left. */
 const EARLY_MS = (AGAIN_MINUTES + 5) * 60_000;
-const FIELDS = "id, topic_id, kind, front, back, image_r2_key, note_id, chapter_id, mcq_id";
+const FIELDS = "id, topic_id, kind, front, back, image_r2_key, note_id, mcq_id";
 
 /** The next card: what is due (longest waiting first), then new cards inside the daily limit, then cards rated Again a moment ago. */
 export async function pickCard(studentId: string, topics: string[], set: CardSet, limit: number, skip: string[] = []): Promise<Picked | null> {

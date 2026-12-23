@@ -6,7 +6,7 @@ import { Wordmark } from "@/components/Wordmark";
 export default function ErrorPage() {
   return (
     <main className="auth-solo">
-      <Wordmark width={132} />
+      <Wordmark width={190} />
       <h1>This page did not load</h1>
       <p>Check your connection and try again. Your progress is saved.</p>
       <button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button>

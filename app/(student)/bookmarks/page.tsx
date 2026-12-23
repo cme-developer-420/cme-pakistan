@@ -19,21 +19,20 @@ export default async function SavedWork({ searchParams }: { searchParams: Promis
     getCatalog(), studentPools(v.id),
     sb.from("bookmarks").select("target_type,target_id").order("created_at", { ascending: false }).limit(300),
     sb.from("own_notes").select("id,topic_id,body,updated_at").order("updated_at", { ascending: false }).limit(300),
-    sb.from("highlights").select("id,note_id,chapter_id,selected_text,created_at").order("created_at", { ascending: false }).limit(300),
+    sb.from("highlights").select("id,note_id,selected_text,created_at").order("created_at", { ascending: false }).limit(300),
   ]);
   const ids = (t: string) => (marks ?? []).filter((m) => m.target_type === t).map((m) => m.target_id as string), wrong = [...pools.wrong].slice(0, 300), ask = [...new Set([...ids("mcq"), ...wrong])];
   const { data: found } = ask.length ? await sb.from("mcqs").select("id,public_id,stem,topic_id").in("id", ask) : { data: [] }; // RLS: only what the plan can read
   const mcq = new Map((found ?? []).filter((m) => placeOf(cat, m.topic_id)).map((m) => [m.id as string, m]));
   const line = (id: string | null) => { const p = placeOf(cat, id); return p ? `${p.topic.title}, ${p.subject.title}` : ""; };
   const question = (id: string, end?: ReactNode): Row[] => { const m = mcq.get(id); return m ? [{ id, icon: "checkfile", href: `/qbank/start?mcq=${id}&mode=tutor`, title: cut(m.stem), where: `${m.public_id}, ${line(m.topic_id)}`, end }] : []; };
-  const file = (id: string, chapter: boolean) => cat.notes.find((x) => x.id === id && (x.kind === "textbook") === chapter);
-  const open = (n: NonNullable<ReturnType<typeof file>>) => (n.kind === "textbook" ? `/read/chapter/${n.id}?topic=${n.topic_id}` : `/read/note/${n.id}`);
+  const file = (id: string) => cat.notes.find((x) => x.id === id), open = (n: { id: string }) => `/read/note/${n.id}`;
   const drop = (type: string, id: string, t: string) => <form action={removeBookmark} className="over"><input type="hidden" name="type" value={type} /><input type="hidden" name="id" value={id} /><button className="link-btn" aria-label={`Remove bookmark: ${t}`}>Remove</button></form>;
   const rows = {
-    marks: (marks ?? []).flatMap((m): Row[] => { const id = m.target_id as string; if (m.target_type === "mcq") return question(id, drop("mcq", id, "question")); const n = file(id, m.target_type === "chapter"); return n ? [{ id, icon: n.kind === "textbook" ? "book" : "file", href: open(n), title: n.title, where: line(n.topic_id), end: drop(m.target_type, id, n.title) }] : []; }),
+    marks: (marks ?? []).flatMap((m): Row[] => { const id = m.target_id as string; if (m.target_type === "mcq") return question(id, drop("mcq", id, "question")); const n = file(id); return n ? [{ id, icon: "file", href: open(n), title: n.title, where: line(n.topic_id), end: drop(m.target_type, id, n.title) }] : []; }),
     mistakes: wrong.flatMap((id) => question(id)),
     notes: (own ?? []).map((n): Row => { const f = cat.notes.find((x) => x.topic_id === n.topic_id && !x.locked); return { id: n.id, icon: "pen", href: f ? open(f) : `/topic/${n.topic_id}`, title: cut(n.body), where: [line(n.topic_id), pktDay(n.updated_at)].filter(Boolean).join(", ") }; }),
-    highlights: (lines ?? []).map((h): Row => { const n = file(h.note_id ?? h.chapter_id, !!h.chapter_id); return { id: h.id, icon: "pen", href: n ? open(n) : null, title: cut(h.selected_text), where: [n?.title, pktDay(h.created_at)].filter(Boolean).join(", ") }; }),
+    highlights: (lines ?? []).map((h): Row => { const n = file(h.note_id); return { id: h.id, icon: "pen", href: n ? open(n) : null, title: cut(h.selected_text), where: [n?.title, pktDay(h.created_at)].filter(Boolean).join(", ") }; }),
   };
   const TILES = [["marks", "bookmark", "Bookmarks", "item", "Save a note or a question and it waits for you here."], ["mistakes", "alert", "Mistake Book", "question", "A question you answer wrongly waits here until you get it right."], ["notes", "pen", "My notes", "note", "Notes you write beside the page are kept here."], ["highlights", "file", "Highlights", "highlight", "Lines you highlight in the notes are kept here."]] as const;
   const at = TILES.find(([k]) => k === show) ?? TILES[0], list = rows[at[0]];

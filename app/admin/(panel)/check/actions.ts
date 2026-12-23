@@ -5,10 +5,11 @@ import { indexSource } from "@/lib/ai/chunks";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { r2Configured, r2Delete } from "@/lib/r2";
 import { applyEdit } from "@/lib/admin/publish";
 import { audit } from "@/lib/audit";
 
-const TABLE = { mcq: "mcqs", note: "notes", chapter: "textbook_chapters", mock: "mock_exams", card: "flashcards" } as const;
+const TABLE = { mcq: "mcqs", note: "notes", mock: "mock_exams", card: "flashcards" } as const;
 type Kind = keyof typeof TABLE | "edit";
 
 export type CheckMsg = { error?: string };
@@ -27,7 +28,7 @@ export async function publishItem(fd: FormData) {
     else {
       const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null, ...(kind === "card" && { needs_check: false }) }).eq("id", id).eq("status", "waiting_for_checking");
       if (error) err = error.message.replace(/^.*?: /, "");
-      else if (kind === "note" || kind === "chapter") await indexSource(kind, id).catch(() => null); // AI passages; cron retries on failure
+      else if (kind === "note") await indexSource(id).catch(() => null); // AI passages; cron retries on failure
     }
   }
   revalidatePath("/admin/check");
@@ -40,7 +41,11 @@ export async function sendBack(fd: FormData) {
   const note = String(fd.get("note") ?? "").trim().slice(0, 500);
   if (!note) redirect(`/admin/check/${kind}/${id}?error=${encodeURIComponent("Please write a short note for the author.")}`);
   const db = createAdminClient();
-  if (kind === "edit") await db.from("content_edits").update({ status: "sent_back", review_note: note, reviewer_id: me.id }).eq("id", id);
+  if (kind === "edit") {
+    const { data: e } = await db.from("content_edits").update({ status: "sent_back", review_note: note, reviewer_id: me.id }).eq("id", id).eq("status", "waiting_for_checking").select("payload").maybeSingle();
+    const file = e?.payload.r2_key ?? e?.payload.new_image_key; // the upload of a change that is not used
+    if (file && r2Configured()) await r2Delete(file);
+  }
   else if (kind in TABLE) await db.from(TABLE[kind]).update({ status: "draft", review_note: note }).eq("id", id).eq("status", "waiting_for_checking");
   await audit(me.id, "review.sent_back", kind, id, { note });
   redirect("/admin/check?sentback=1");

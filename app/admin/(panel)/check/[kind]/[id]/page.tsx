@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2SignedUrl } from "@/lib/r2";
+import { topicOptions } from "@/lib/admin/hierarchy";
+import { NOTE_KIND, plural, type NoteKind } from "@/lib/student/catalog";
 import { audit } from "@/lib/audit";
 import { CARD_SELECT, CardView, type CardRow } from "../../../content/flashcards/CardView";
 import { publishItem, sendBack } from "../../actions";
@@ -21,6 +23,11 @@ function McqView({ stem, options, imageUrl }: { stem: string; options: Opt[]; im
       ))}</ul>
     </div>
   );
+}
+
+/** Link to a private PDF, for the person checking it only (10 minutes). */
+async function openPdf(key?: string | null, pages?: number | null) {
+  return key && r2Configured() ? <a className="link" href={await r2SignedUrl(key, 600)} target="_blank" rel="noreferrer">{`Open the PDF${pages ? ` (${plural(pages, "page")})` : ""}`}</a> : <span className="muted">No file</span>;
 }
 
 export default async function ReviewItem({ params, searchParams }: { params: Promise<{ kind: string; id: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -41,15 +48,19 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     const { data: e } = await db.from("content_edits").select("*").eq("id", id).maybeSingle();
     if (!e) notFound();
     authorId = e.author_id; status = e.status === "waiting_for_checking" ? "waiting_for_checking" : e.status;
-    const p = e.payload as { stem?: string; options?: Opt[]; title?: string };
-    body = p.options ? <McqView stem={p.stem ?? ""} options={p.options} /> : <div className="card">{`A new PDF file or a change of topics/pages for a published ${e.target_kind ?? ""}. `}<Link href={`/admin/content/${e.target_kind === "note" ? "notes" : e.target_kind === "chapter" ? "chapters" : "mcqs"}/${e.target_id}`}>Open the current version</Link></div>;
-  } else if (kind === "note" || kind === "chapter") {
-    const table = kind === "note" ? "notes" : "textbook_chapters";
-    const { data: n } = await db.from(table).select("*").eq("id", id).maybeSingle();
+    const p = e.payload as { stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number };
+    if (p.options) body = <McqView stem={p.stem ?? ""} options={p.options} />;
+    else {
+      const [{ data: n }, topics] = await Promise.all([db.from("notes").select("title,kind,topic_id,page_count,r2_key").eq("id", e.target_id).maybeSingle(), topicOptions()]);
+      const path = (t?: string) => topics.find((x) => x.id === t)?.label ?? "", kindOf = (k?: string) => NOTE_KIND[k as NoteKind];
+      const rows = [["Title", n?.title, p.title], ["Kind", kindOf(n?.kind), kindOf(p.kind)], ["Topic", path(n?.topic_id), p.topic_id && path(p.topic_id)], ["PDF", await openPdf(n?.r2_key, n?.page_count), p.r2_key && (await openPdf(p.r2_key, p.page_count))]] as const;
+      body = <div className="card"><h2>{`Change to “${n?.title ?? "deleted notes"}”`}</h2><div className="table-wrap"><table className="t"><thead><tr><th /><th>Now</th><th>After publishing</th></tr></thead><tbody>{rows.map(([l, now, then]) => <tr key={l}><th scope="row">{l}</th><td>{now}</td><td>{then ? <b>{then}</b> : <span className="muted">No change</span>}</td></tr>)}</tbody></table></div></div>;
+    }
+  } else if (kind === "note") {
+    const [{ data: n }, topics] = await Promise.all([db.from("notes").select("title,kind,topic_id,page_count,r2_key,status,author_id").eq("id", id).maybeSingle(), topicOptions()]);
     if (!n) notFound();
     authorId = n.author_id; status = n.status;
-    const url = n.r2_key && r2Configured() ? await r2SignedUrl(n.r2_key, 600) : null;
-    body = <div className="card"><h2>{n.title}</h2><p className="muted">{n.page_count ?? "?"}{` pages · text ${n.text_status ?? ""}`}</p>{url ? <a className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href={url} target="_blank" rel="noreferrer">Open the PDF (opens for checking only)</a> : <p className="muted">File storage not available.</p>}</div>;
+    body = <div className="card"><h2>{n.title}</h2><p className="muted">{`${NOTE_KIND[n.kind as NoteKind]}. ${topics.find((t) => t.id === n.topic_id)?.label ?? ""}`}</p>{await openPdf(n.r2_key, n.page_count)}</div>;
   } else if (kind === "mock") {
     const { data: k } = await db.from("mock_exams").select("*, mock_exam_questions(mcq_id)").eq("id", id).maybeSingle();
     if (!k) notFound();

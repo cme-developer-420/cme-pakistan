@@ -5,12 +5,12 @@ import { Icon } from "@/components/Icon";
 import { Banner, Bar, Crumbs, LockedLink, StatePill, type IconName } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { getCatalog, placeOf, plural } from "@/lib/student/catalog";
+import { getCatalog, NOTE_KIND, placeOf, plural, type NoteKind } from "@/lib/student/catalog";
 import { getProgressRows, topicState } from "@/lib/student/progress";
 import { notesMeta } from "@/lib/student/reader";
 import { setNotesDone } from "@/lib/student/actions";
 
-const GROUPS = [["lecture", "Lecture notes"], ["textbook", "Textbook notes"], ["revision", "Revision notes"]] as const;
+const GROUPS = Object.entries(NOTE_KIND) as [NoteKind, string][];
 
 export default async function TopicHub({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,7 +30,7 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
   const pages = await notesMeta(notes);
   const marked = new Set((marks.data ?? []).map((m) => m.target_id));
   const canOpen = (open.count ?? 0) > 0;
-  const hasNotes = c.lectures + c.textbooks > 0;
+  const hasNotes = c.masters > 0;
   const tried = pr?.mcqs_attempted ?? 0;
 
   return (
@@ -50,12 +50,12 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
                 <h2>{label}</h2><ul className="lines">
                 {items.map((r) => (
                   <li key={r.id}>
-                    <Icon name={kind === "textbook" ? "book" : "file"} size={20} />
+                    <Icon name={kind === "master" ? "file" : "clock"} size={20} />
                     <span className="grow">
-                      {r.locked ? <b className="muted">{r.title}</b> : <Link className="cover" href={r.kind === "textbook" ? `/read/chapter/${r.id}?topic=${id}` : `/read/note/${r.id}`}><b>{r.title}</b></Link>}
+                      {r.locked ? <b className="muted">{r.title}</b> : <Link className="cover" href={`/read/note/${r.id}`}><b>{r.title}</b></Link>}
                       {pages.get(r) && <small>{pages.get(r)}</small>}
                     </span>
-                    <span className="over">{r.locked ? <LockedLink /> : <BookmarkButton type={r.kind === "textbook" ? "chapter" : "note"} id={r.id} back={`/topic/${id}`} saved={marked.has(r.id)} />}</span>
+                    <span className="over">{r.locked ? <LockedLink /> : <BookmarkButton type="note" id={r.id} back={`/topic/${id}`} saved={marked.has(r.id)} />}</span>
                   </li>))}</ul>
               </section>);
           })}

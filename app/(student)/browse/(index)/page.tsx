@@ -24,7 +24,7 @@ export default async function Browse({ searchParams }: { searchParams: Promise<{
     : modulesOf(cat, cur.key).map((m) => ({ id: m.id, t: m.title, d: "Six subjects", href: `/browse/${cur.key}?module=${m.id}`, x: summary(cat, rows, idsIn(cat, { module: m.id })) }));
   const goals = cat.topics.filter((t) => cur.ids.includes(t.id) && t.learning_objectives.length);
   const of = (k: string) => cat.notes.filter((n) => n.kind === k && n.topic_id && cur.ids.includes(n.topic_id)).length, q = bySubject ? "" : `&block=${cur.key}`;
-  const res: [IconName, string, number, string][] = [["file", "Lecture notes", of("lecture"), `/notes?kind=lecture${q}`], ["book", "Textbook notes", of("textbook"), `/notes?kind=textbook${q}`], ["file", "Revision notes", of("revision"), `/notes?kind=revision${q}`], ["checkfile", "MCQs", s.mcqs, bySubject ? "/qbank" : `/qbank?block=${cur.key}`]];
+  const res: [IconName, string, number, string][] = [["book", "Master Notes", of("master"), `/notes?kind=master${q}`], ["file", "Revision Notes", of("revision"), `/notes?kind=revision${q}`], ["checkfile", "MCQs", s.mcqs, bySubject ? "/qbank" : `/qbank?block=${cur.key}`]];
   return (
     <>
       <Crumbs items={[["Curriculum"]]} />

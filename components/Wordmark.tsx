@@ -5,7 +5,7 @@ import logoCover from "@/public/brand/logo-navy.png";
 
 /** CME logo. "navy" = on the navy sidebars (white letters), "light" = on white/cream backgrounds,
  *  "cover" = the full-colour logo with its white pages, for the large navy sign-in screen. */
-export function Wordmark({ tone = "navy", width = 132, priority = false }: { tone?: "navy" | "light" | "cover"; width?: number; priority?: boolean }) {
+export function Wordmark({ tone = "navy", width = 176, priority = false }: { tone?: "navy" | "light" | "cover"; width?: number; priority?: boolean }) {
   return (
     <div className="wordmark">
       <Image

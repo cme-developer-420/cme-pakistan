@@ -29,7 +29,7 @@ const A = await import(root + "lib/ai/prompt.ts");
 const C = await import(root + "lib/ai/chunks.ts");
 
 // Minimal catalog: one block → module → subject → three topics with different published resources.
-const counts = { t1: { lectures: 1, textbooks: 0, mcqs: 5 }, t2: { lectures: 0, textbooks: 0, mcqs: 3 }, t3: { lectures: 0, textbooks: 0, mcqs: 0 } };
+const counts = { t1: { masters: 1, notes: 2, mcqs: 5 }, t2: { masters: 0, notes: 1, mcqs: 3 }, t3: { masters: 0, notes: 0, mcqs: 0 } };
 const cat = {
   blocks: [{ id: "b", title: "Block A" }], modules: [{ id: "m", block_id: "b", title: "Blood" }],
   subjects: [{ id: "s", module_id: "m", title: "Physiology" }],

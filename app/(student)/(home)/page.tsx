@@ -14,8 +14,8 @@ import { addDays, pktDate, pktDay } from "@/lib/time";
 
 type Attempt = { topic_id: string; is_correct: boolean; mode: string; created_at: string };
 const QUICK: [string, IconName, string, string, string][] = [
-  ["/qbank", "checkfile", "MCQ Bank", "Practise by topic", "#e0edff"], ["/notes", "file", "CME Notes", "Lecture and revision", "#e3e9ff"], ["/tutor", "play", "Tutor Mode", "Learn as you answer", "#d8f7ee"],
-  ["/mocks", "timer", "Mock Exam", "Timed, marked at once", "#fff1cf"], ["/flashcards", "cards", "Flashcards", "Review what is due", "#ffe3ec"], ["/notes?kind=textbook", "book", "Textbook notes", "Only your topic's pages", "#d9f3f7"]];
+  ["/qbank", "checkfile", "MCQ Bank", "Practise by topic", "#e0edff"], ["/notes", "file", "Notes", "Master and revision", "#e3e9ff"],
+  ["/mocks", "timer", "Mock Exam", "Timed, marked at once", "#fff1cf"], ["/flashcards", "cards", "Flashcards", "Review what is due", "#ffe3ec"]];
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export default async function Dashboard() {
@@ -49,7 +49,7 @@ export default async function Dashboard() {
   const saved = (marks.data ?? []).flatMap((m) => {
     const q = stems?.find((s) => s.id === m.target_id && placeOf(cat, s.topic_id)), n = cat.notes.find((x) => x.id === m.target_id);
     return q ? [{ id: q.id, icon: "checkfile" as IconName, t: q.stem, d: q.public_id as string, href: `/qbank/start?mcq=${q.id}&mode=tutor` }]
-      : n ? [{ id: n.id, icon: "file" as IconName, t: n.title, d: placeOf(cat, n.topic_id)?.subject.title ?? "Notes", href: n.kind === "textbook" ? `/read/chapter/${n.id}?topic=${n.topic_id}` : `/read/note/${n.id}` }] : [];
+      : n ? [{ id: n.id, icon: "file" as IconName, t: n.title, d: placeOf(cat, n.topic_id)?.subject.title ?? "Notes", href: `/read/note/${n.id}` }] : [];
   }).slice(0, 3);
   const mine = plan?.items.filter((i) => i.day === today).flatMap((i) => { const p = placeOf(cat, i.topic_id); return p ? [p] : []; }) ?? [];
   const deadlines = [...(plan && plan.ends_on >= today ? [{ d: plan.ends_on, t: `Finish ${plan.label}`, href: "/planner" }] : []), ...(rem.planEnds ? [{ d: pktDate(new Date(rem.planEnds)), t: "Your CME plan ends", href: "/plans" }] : [])].sort((a, b) => a.d.localeCompare(b.d));
@@ -108,8 +108,7 @@ export default async function Dashboard() {
 
         <section className="card" aria-label="Today's study plan">
           <header><h2>Today&apos;s study plan</h2>{plan && <Link className="link" href="/planner">Open planner</Link>}</header>
-          {!paid ? <Blank icon="calendar" title="A plan for every day" action={seePlans}>Your topics, spread over your study days.</Blank>
-            : !plan ? <Blank icon="calendar" title="No study plan yet" action={<Link className="btn" href="/planner/new">Create a plan</Link>}>Pick your topics and a finish date.</Blank>
+          {!plan ? <Blank icon="calendar" title="No study plan yet" action={<Link className="btn-ghost" href="/planner/new">Create a plan</Link>}>Pick your topics and a finish date.</Blank>
             : mine.length === 0 ? <Blank icon="calendar" title="A free day">No topics are planned for today.</Blank>
             : <ul className="ticklist">{mine.map((p) => { const st = topicState(cat, rows, p.topic.id); return <li key={p.topic.id} className={st === "done" ? "on" : ""}><i>{st === "done" && <Icon name="check" size={13} />}</i><Link href={`/topic/${p.topic.id}`}><b>{p.topic.title}</b><small>{p.subject.title}</small></Link></li>; })}</ul>}
         </section>
@@ -128,7 +127,7 @@ export default async function Dashboard() {
       </div>
 
       <section className="card" aria-label="Quick access"><h2>Quick access</h2>
-        <ul className="quick">{QUICK.map(([href, i, t, d, c]) => <li key={href}><Link href={href} prefetch={href === "/tutor" ? false : undefined} style={{ ["--tint" as string]: c }}><i><Icon name={i} size={22} /></i><b>{t}</b><small>{d}</small></Link></li>)}</ul>
+        <ul className="quick">{QUICK.map(([href, i, t, d, c]) => <li key={href}><Link href={href} style={{ ["--tint" as string]: c }}><i><Icon name={i} size={22} /></i><b>{t}</b><small>{d}</small></Link></li>)}</ul>
       </section>
     </div>
   );

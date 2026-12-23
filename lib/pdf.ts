@@ -27,12 +27,3 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfInfo> {
     return { pageCount: 0, text: "", pages: [], ok: false, error: "The PDF could not be read. Please upload it again." };
   }
 }
-
-/** New PDF containing only pages [from..to] (1-based, inclusive). Used to serve textbook ranges. */
-export async function slicePdf(bytes: Uint8Array, from: number, to: number): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const out = await PDFDocument.create();
-  const idx = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
-  (await out.copyPages(src, idx)).forEach((p) => out.addPage(p));
-  return out.save();
-}

@@ -31,7 +31,7 @@ export function Runner(p: RunnerProps) {
   const [conf, setConf] = useState<number | undefined>();
   const [view, setView] = useState<"q" | "p" | "n">("q");
   const [notesOpen, setNotesOpen] = useState(false);
-  const [notesTab, setNotesTab] = useState<"lecture" | "textbook">("lecture");
+  const [notesTab, setNotesTab] = useState<"master" | "revision">("master");
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [note, setNote] = useState<{ text: string; bad?: boolean; n: number } | null>(null); // short feedback for save actions
@@ -214,7 +214,7 @@ export function Runner(p: RunnerProps) {
               <button className="btn-navy" onClick={openNotes}>Open notes</button></div>
           ) : (
             <div className="notes-open">
-              <div className="note-tabs" role="tablist">{(["lecture", "textbook"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name="book" size={17} />{k === "lecture" ? "Lecture notes" : "Textbook notes"}</button>)}<button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
+              <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
               <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" />
             </div>)}
         </aside>)}

@@ -37,6 +37,12 @@ export async function proxy(request: NextRequest) {
     to.search = "";
     return NextResponse.redirect(to);
   }
+  // The team area does not reveal itself: to everyone else it is the same missing page as any wrong address.
+  // Every page, action and route behind it still checks role and MFA itself (lib/auth/admin.ts).
+  if (path === "/admin" || path.startsWith("/admin/")) {
+    const { data: me } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+    if (!me || me.role === "student") return NextResponse.rewrite(new URL("/not-here", request.url), { request, headers: response.headers });
+  }
   return response;
 }
 

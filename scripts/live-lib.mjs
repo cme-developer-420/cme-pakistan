@@ -55,7 +55,7 @@ export class Session {
     let form;
     for (let go = 0; go < 3 && !form; go++) { // opening the page again is safe (nothing was sent): covers a dropped connection
       const html = (await this.get(path)).text;
-      form = [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(match));
+      form = [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => (match instanceof RegExp ? match.test(f) : f.includes(match)));
     }
     if (!form) return { status: 0, text: `form not found: ${match}`, loc: null };
     const fd = new FormData();

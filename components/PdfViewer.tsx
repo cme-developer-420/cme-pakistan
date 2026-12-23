@@ -9,9 +9,8 @@ import { openTutor } from "./TutorPanel";
 
 type Props = {
   url: string;           // short-lived signed URL issued by the server after the plan check
-  pageFrom?: number;     // first real page number (textbook ranges keep the book's numbering)
   aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use; paid: opens the AI Tutor panel
-  source: string;        // "note:<id>" | "chapter:<id>:<topic>" — sent with Highlight Ask AI
+  source: string;        // "note:<id>", sent with Highlight Ask AI
   compact?: boolean;     // notes panel inside Tutor mode
   saved?: string[];      // this student's highlights, marked on the page
   onHighlight?: (text: string) => void;
@@ -20,7 +19,7 @@ type Props = {
 
 type Entry = { title: string; page: number };
 /** The file's own bookmarks when it has them, else its pages. Fills the contents rail of the reader. */
-async function contentsOf(doc: PDFDocumentProxy, pageFrom: number): Promise<Entry[]> {
+async function contentsOf(doc: PDFDocumentProxy): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const o of (await doc.getOutline().catch(() => null)) ?? []) {
     try {
@@ -28,7 +27,7 @@ async function contentsOf(doc: PDFDocumentProxy, pageFrom: number): Promise<Entr
       if (dest?.[0]) out.push({ title: o.title, page: (await doc.getPageIndex(dest[0])) + 1 });
     } catch { /* a broken bookmark is left out */ }
   }
-  return out.length ? out : Array.from({ length: doc.numPages }, (_, i) => ({ title: `Page ${pageFrom + i}`, page: i + 1 }));
+  return out.length ? out : Array.from({ length: doc.numPages }, (_, i) => ({ title: `Page ${i + 1}`, page: i + 1 }));
 }
 
 /** Marks the saved highlights in the text layers that exist so far (CSS Custom Highlight API; older browsers show the list only). */
@@ -50,7 +49,7 @@ function paint(box: HTMLElement, saved: string[]) {
 }
 
 /** In-site PDF reader: pages rendered on demand, selectable text, no download control. */
-export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact, saved, onHighlight, onNote }: Props) {
+export function PdfViewer({ url, aiLocked, source, compact, saved, onHighlight, onNote }: Props) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -72,13 +71,13 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact, saved,
         const vp = first.getViewport({ scale: 1 });
         if (live) { setRatio(vp.height / vp.width); setDoc(loaded); }
         const target = document.getElementById("reader-contents");
-        if (target && live) { const list = await contentsOf(loaded, pageFrom); if (live) { setContents(list); setRail(target); } }
+        if (target && live) { const list = await contentsOf(loaded); if (live) { setContents(list); setRail(target); } }
       } catch (e) {
         if (live) setError(/403|expired|Unexpected server response/i.test(String(e)) ? "expired" : "failed");
       }
     })();
     return () => { live = false; task?.destroy(); };
-  }, [url, pageFrom]);
+  }, [url]);
 
   const marks = useRef(saved);
   useEffect(() => { marks.current = saved; if (box.current && saved) paint(box.current, saved); }, [saved]);
@@ -108,7 +107,7 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact, saved,
     <div ref={box} className={`pdf${compact ? " compact" : ""}`} onContextMenu={(e) => e.preventDefault()}>
       {rail && createPortal(contents.map((c, i) => <button key={i} type="button" className="rail-link" onClick={() => box.current?.querySelectorAll(".pdf-wrap")[c.page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{c.title}</button>), rail)}
       {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
-      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} label={pageFrom + i} ratio={ratio} onExpired={() => setError("expired")} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onExpired={() => setError("expired")} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
       {ask && <div className="ask-bar" role="toolbar" aria-label="Selected text" style={{ left: ask.x, top: Math.max(ask.y, 0) }} onMouseDown={(e) => e.preventDefault()}>
         {onHighlight && <button type="button" onClick={() => { onHighlight(ask.text); setAsk(null); }}><Icon name="pen" size={16} />Highlight</button>}
         {onNote && <button type="button" onClick={() => { onNote(ask.text); setAsk(null); }}><Icon name="file" size={16} />Add note</button>}
@@ -120,7 +119,7 @@ export function PdfViewer({ url, pageFrom = 1, aiLocked, source, compact, saved,
   );
 }
 
-function Page({ doc, n, label, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; label: number; ratio: number; onExpired: () => void; onText: () => void }) {
+function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onExpired: () => void; onText: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const expired = useRef(onExpired), ready = useRef(onText); // stable: a new parent callback must not restart rendering
   useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
@@ -160,10 +159,10 @@ function Page({ doc, n, label, ratio, onExpired, onText }: { doc: PDFDocumentPro
   }, [doc, n, attempt]);
   return (
     <figure className="pdf-wrap">
-      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${label}`}>
-        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>{`Page ${label} did not load. Try again`}</button>}
+      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${n}`}>
+        {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>{`Page ${n} did not load. Try again`}</button>}
       </div>
-      <figcaption>{label}</figcaption>
+      <figcaption>{n}</figcaption>
     </figure>
   );
 }

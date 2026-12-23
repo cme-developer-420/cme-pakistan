@@ -20,9 +20,9 @@ async function show(cat: Catalog, p: Picked | null): Promise<StudyCard | null> {
   if (!p) return null;
   const at = placeOf(cat, p.row.topic_id), r = p.row;
   if (!at) return null; // not in this student's catalogue
-  const note = cat.notes.find((n) => n.id === (r.note_id ?? r.chapter_id) && n.topic_id === r.topic_id && !n.locked);
+  const note = cat.notes.find((n) => n.id === r.note_id && !n.locked);
   const source = r.mcq_id ? { label: "The MCQ behind this card", href: `/qbank/start?mcq=${r.mcq_id}&mode=tutor` }
-    : note ? { label: note.title, href: r.chapter_id ? `/read/chapter/${note.id}?topic=${r.topic_id}` : `/read/note/${note.id}` } : null;
+    : note ? { label: note.title, href: `/read/note/${note.id}` } : null;
   return {
     id: r.id, kind: r.kind, front: r.front, back: r.back, image: r.image_r2_key && r2Configured() ? await r2SignedUrl(r.image_r2_key, 600) : null,
     place: `${at.topic.title}, ${at.subject.title}`, source, marked: p.state.marked, isNew: !p.state.last_at, last: p.state.last_at,

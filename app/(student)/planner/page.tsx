@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Crumbs, listWords, Ring, RingKey, subjectStyle } from "@/components/ui";
-import { requireViewer } from "@/lib/auth/session";
 import { getCatalog, placeOf, plural } from "@/lib/student/catalog";
 import { daysBetween } from "@/lib/student/plan-days";
 import { getPlan } from "@/lib/student/planner";
@@ -18,10 +17,10 @@ const Emergency = () => (
     <div className="trio-btns">{["24 hours", "48 hours", "7 days"].map((t) => <button key={t} type="button" disabled>{t}</button>)}</div><p className="none">No revision pack has been made for your blocks.</p></section>);
 
 export default async function Planner({ searchParams }: { searchParams: Promise<{ view?: string; m?: string }> }) {
-  const sp = await searchParams, v = await requireViewer(), today = pktDate();
+  const sp = await searchParams, today = pktDate();
   const title = <div className="page-title-row"><span className="mini big navy"><Icon name="calendar" size={28} /></span><div><h1>Study planner</h1><p>A day-by-day plan for the topics you choose.</p></div></div>;
-  if (v.plan === "free") return <><Crumbs items={[["Planner"]]} />{title}<section className="unlock-bar unlock"><p><Icon name="lock" size={18} />The study planner is part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section><PlanForm disabled tree={await planTree()} today={today} initial={{ label: "", topics: [], days: 30, type: "mixed", off: [] }} /><div className="foot-row"><Emergency /></div></>;
   const [plan, cat, rows] = await Promise.all([getPlan(), getCatalog(), getProgressRows()]);
+  // No plan yet, or not on Yearly: the same working form. The Yearly check happens on the server when the plan is sent.
   if (!plan) return <><Crumbs items={[["Planner"]]} />{title}<PlanForm tree={await planTree()} today={today} initial={{ label: "My study plan", topics: [], days: 30, type: "mixed", off: [] }} /><div className="foot-row"><Emergency /></div></>;
 
   const items = plan.items.flatMap((i) => { const p = placeOf(cat, i.topic_id); return p ? [{ ...i, p, st: topicState(cat, rows, i.topic_id) }] : []; }), on = (d: string) => items.filter((i) => i.day === d);

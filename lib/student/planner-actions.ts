@@ -11,8 +11,8 @@ import { getProgressRows, topicState } from "@/lib/student/progress";
 import { addDays, pktDate } from "@/lib/time";
 
 export type PlanInput = { label: string; topics: string[]; days: number; type: DayType; off: string[] };
-type Result = { error?: string };
-const DAY = /^\d{4}-\d{2}-\d{2}$/, FAILED = "The plan was not saved. Please try again.", PAID = "The study planner is part of the paid plans.";
+type Result = { error?: string; gate?: true };
+const DAY = /^\d{4}-\d{2}-\d{2}$/, FAILED = "The plan was not saved. Please try again.", YEARLY: Result = { gate: true, error: "The study planner is part of the Yearly plan." };
 const isDay = (d: unknown): d is string => typeof d === "string" && DAY.test(d) && !Number.isNaN(Date.parse(d));
 
 async function save(v: Viewer, p: { label: string; start: string; end: string; type: DayType; off: string[] }, ids: string[], keep: { topic_id: string; day: string; position: number }[] = []): Promise<Result> {
@@ -29,11 +29,11 @@ async function save(v: Viewer, p: { label: string; start: string; end: string; t
 /** Creates or replaces the student's one plan. Everything is checked and spread again here; the form's preview is only a preview. */
 export async function createPlan(input: PlanInput): Promise<Result> {
   const v = await requireViewer();
-  if (v.plan === "free") return { error: PAID };
+  if (v.plan !== "yearly") return YEARLY;
   const label = String(input?.label ?? "").trim().slice(0, 80) || "Study plan", days = Math.trunc(Number(input?.days)), type: DayType = input?.type === "single" ? "single" : "mixed";
   if (!(days >= 1 && days <= MAX_PLAN_DAYS)) return { error: `Choose between 1 and ${MAX_PLAN_DAYS} days.` };
   const known = new Set((await getCatalog()).topics.map((t) => t.id)), ids = [...new Set(Array.isArray(input.topics) ? input.topics : [])].filter((t) => known.has(t));
-  if (!ids.length) return { error: "Choose at least one topic." };
+  if (!ids.length) return { error: "No topics are published in that choice. Choose at least one topic." };
   const start = pktDate(), end = addDays(start, days - 1), off = [...new Set((Array.isArray(input.off) ? input.off : []).filter(isDay))].filter((d) => d >= start && d <= end).sort();
   const r = await save(v, { label, start, end, type, off }, ids);
   if (r.error) return r;
@@ -49,13 +49,13 @@ async function respread(v: Viewer, plan: Plan | null, off?: string[]): Promise<R
 
 export async function regeneratePlan(): Promise<Result> {
   const v = await requireViewer();
-  return v.plan === "free" ? { error: PAID } : respread(v, await getPlan());
+  return v.plan !== "yearly" ? YEARLY : respread(v, await getPlan());
 }
 
 /** A day the student cannot study: it is marked and its topics go to the days that are left. */
 export async function skipDay(day: string): Promise<Result> {
   const v = await requireViewer(), plan = await getPlan();
-  if (v.plan === "free") return { error: PAID };
+  if (v.plan !== "yearly") return YEARLY;
   if (!plan || !isDay(day) || day < pktDate() || day > plan.ends_on) return { error: "Choose a day of your plan that is still ahead." };
   return respread(v, plan, [...new Set([...plan.off_dates, day])].sort());
 }
@@ -63,7 +63,7 @@ export async function skipDay(day: string): Promise<Result> {
 /** Puts one topic on a day: moves it if the plan has it, adds it if not. */
 export async function placeTopic(topic: string, day: string): Promise<Result> {
   const v = await requireViewer(), plan = await getPlan();
-  if (v.plan === "free") return { error: PAID };
+  if (v.plan !== "yearly") return YEARLY;
   if (!plan || !isDay(day) || day < pktDate() || day > plan.ends_on || plan.off_dates.includes(day)) return { error: "Choose a study day of your plan that is still ahead." };
   if (!(await getCatalog()).topics.some((t) => t.id === topic)) return { error: "Choose a topic." };
   const position = 1 + Math.max(-1, ...plan.items.filter((i) => i.day === day).map((i) => i.position));

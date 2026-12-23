@@ -5,7 +5,7 @@ import { Wordmark } from "@/components/Wordmark";
 export default function NotFound() {
   return (
     <main className="auth-solo">
-      <Wordmark width={132} />
+      <Wordmark width={190} />
       <h1>This page is not here</h1>
       <p>The link may be old, or the page may have moved.</p>
       <Link className="btn" href="/">Go to CME Pakistan</Link>

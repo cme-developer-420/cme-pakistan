@@ -17,8 +17,8 @@ const to = (r, p) => r.status >= 300 && r.status < 400 && new URL(r.loc, BASE).p
 try {
   const real = await realStudent(), boss = await mkUser("boss", "superadmin"), tester = await mkUser("tester"); users.push(boss, tester);
   const row = async (t, q) => (await q(svc.from(t).select("id"))).data[0].id;
-  const topic = await row("topics", (q) => q.eq("title", "TEST Topic One")), note = await row("notes", (q) => q.eq("topic_id", topic).eq("kind", "lecture"));
-  const chapter = await row("textbook_chapters", (q) => q.like("title", "TEST%").limit(1)), mock = await row("mock_exams", (q) => q.like("title", "TEST%").limit(1));
+  const topic = await row("topics", (q) => q.eq("title", "TEST Topic One")), note = await row("notes", (q) => q.eq("topic_id", topic).eq("kind", "master").like("title", "TEST Master Notes — Topic%"));
+  const mock = await row("mock_exams", (q) => q.like("title", "TEST%").limit(1));
   const mcq = await row("mcqs", (q) => q.eq("topic_id", topic).eq("status", "published").limit(1)), block = await row("blocks", (q) => q.eq("position", 1));
   let r;
 
@@ -29,7 +29,7 @@ try {
   ok("admin login lands in /admin", to(r, "/admin"), `${r.status} ${r.loc}`);
   r = await L.get("/admin"); ok("still MFA first: password alone is sent to /admin/mfa", to(r, "/admin/mfa"), r.loc);
   const A = await new Session(boss).signIn({ mfa: true });
-  for (const p of ["/", "/browse", "/qbank", "/notes", "/quiz-builder", "/mocks", "/tutor", "/bookmarks", "/plans", "/plans/pay?plan=yearly", "/settings", "/analytics", `/topic/${topic}`, `/read/note/${note}`, `/read/topic/${topic}?kind=lecture&embed=1`]) {
+  for (const p of ["/", "/browse", "/qbank", "/notes", "/quiz-builder", "/mocks", "/bookmarks", "/plans", "/plans/pay?plan=yearly", "/settings", "/analytics", `/topic/${topic}`, `/read/note/${note}`, `/read/topic/${topic}?kind=master&embed=1`]) {
     r = await A.get(p); ok(`admin on ${p.split("?")[0].replace(/[0-9a-f-]{36}/, "<id>")} is sent to /admin`, to(r, "/admin"), `${r.status} ${r.loc}`);
   }
   r = await A.get("/admin");
@@ -45,22 +45,23 @@ try {
   for (const p of ["/admin", "/admin/content", "/admin/students", "/admin/mfa"]) { r = await S.get(p); ok(`student on ${p}: 404, CME page`, r.status === 404 && /This page is not here/.test(r.text) && !/What needs attention/.test(r.text), r.status); }
   if (part !== "student") {
   const pages = {};
-  for (const p of ["/", "/browse", `/browse/${block}`, "/qbank", "/notes", "/notes?kind=textbook", "/notes?kind=revision", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/analytics", "/bookmarks", "/settings", "/contact", "/search?q=TEST"]) pages[p] = await S.get(p);
+  for (const p of ["/", "/browse", `/browse/${block}`, "/qbank", "/notes", "/notes?kind=master", "/notes?kind=revision", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/analytics", "/bookmarks", "/settings", "/contact", "/search?q=TEST"]) pages[p] = await S.get(p);
   const bad = (f) => Object.entries(pages).filter(([, x]) => f(x)).map(([p]) => p).join(" ");
   ok("all student pages answer 200", !bad((x) => x.status !== 200), bad((x) => x.status !== 200));
   ok("no admin entry anywhere for a student", !bad((x) => /href="\/admin/.test(x.text)), bad((x) => /href="\/admin/.test(x.text)));
-  ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)), bad((x) => /TEST (Topic|Lecture|Revision|Textbook|Mock|seed)/.test(x.text)));
+  ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Master|Revision|Mock|seed)/.test(x.text)), bad((x) => /TEST (Topic|Master|Revision|Mock|seed)/.test(x.text)));
   const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
   ok("free preview size is never a number", !bad(nums), bad(nums));
   const zero = Object.entries(pages).filter(([p]) => ["/", "/browse", "/analytics"].includes(p)); // zero is a value and is shown (brief of 23 Dec 2026)
   ok("a student who has not started sees a real 0% on dashboard, curriculum and analytics", zero.length === 3 && zero.every(([, x]) => />0%</.test(body(x))), zero.map(([p, x]) => `${p} ${/>0%</.test(body(x))}`).join(", "));
   ok("no screen says being prepared or coming soon", !bad((x) => /being prepared|coming soon/i.test(body(x))), bad((x) => /being prepared|coming soon/i.test(body(x))));
   ok("first screen has one clear step", (body(pages["/"]).match(/class="btn"/g) ?? []).length === 1 && (body(pages["/"]).match(/class="banner /g) ?? []).length === 1);
-  ok("free sees Quiz Builder and Mock previews that differ, nothing sendable", /Number of MCQs/.test(body(pages["/quiz-builder"])) && /part of the paid plans/.test(body(pages["/quiz-builder"])) && /<form[^>]*>[\s\S]*?<fieldset disabled=""/.test(pages["/quiz-builder"].text) && /Real exam conditions/.test(body(pages["/mocks"])) && /part of the paid plans/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
-  for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`], ["chapter", `/read/chapter/${chapter}?topic=${topic}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
+  ok("free: Quiz Builder works (nothing disabled), Mock exams stay a preview", /Number of MCQs/.test(body(pages["/quiz-builder"])) && !/<fieldset disabled=""/.test(pages["/quiz-builder"].text) && /Real exam conditions/.test(body(pages["/mocks"])) && /part of the paid plans/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
+  { const plan = await S.get("/planner"), dead = (x) => /<input(?=[^>]*type="checkbox")[^>]*disabled=""/.test(x.text); ok("free, with nothing published yet: every box in Quiz Builder and Planner can still be ticked", plan.status === 200 && !dead(plan) && !dead(pages["/quiz-builder"])); }
+  for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
   r = await S.get(`/qbank/start?mcq=${mcq}&mode=tutor`); ok("TEST question cannot be started by link", !/\/session\//.test(r.loc ?? ""), r.loc);
   ok("no session was created for it", ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0);
-  r = await S.submit("/quiz-builder", "Number of MCQs", { mode: "tutor", count: "10", topics: topic }); ok("free posting the disabled quiz form gets the plans page, no session", to(r, "/plans") && ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0, `${r.status} ${r.loc}`);
+  r = await S.submit("/quiz-builder", "Create quiz", { mode: "tutor", count: "10", topic: [topic], pool: "mix" }); ok("free presses Create quiz: the plan message with a way to Plans, no session", r.status === 200 && !r.loc && /Quiz Builder is for paid students/.test(r.text) && ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0, `${r.status} ${r.loc}`);
   void mock;
   const N = new Session(real); r = await N.get("/"); ok("signed out, / opens the public page", to(r, "/welcome"), r.loc);
   r = await N.get("/qbank"); ok("signed out, any other page asks for login", to(r, "/login"), r.loc);
@@ -91,7 +92,7 @@ try {
   const sub = (await svc.from("topics").select("subject_id").eq("id", topic).single()).data.subject_id;
   const home = body(await X.get("/")), hub = body(await X.get(`/topic/${topic}`)), bank = body(await X.get(`/qbank?subject=${sub}`));
   const list = async (k) => (body(await X.get(`/notes?kind=${k}&subject=${sub}`)).match(/<b[^>]*>TEST Topic One<\/b>/g) ?? []).length;
-  const notes = (await list("lecture")) + (await list("textbook")) + (await list("revision"));
+  const notes = (await list("master")) + (await list("revision"));
   const line = [null, /1 of (\d+) MCQs tried|>(\d+) MCQs</.exec(home.slice(home.indexOf('class="card resume"')))?.slice(1).find(Boolean), /(\d+) notes?</.exec(hub)?.[1]];
   ok("topic: dashboard, topic page and notes list agree", !!line && hub.includes(`${line[1]} MCQs<`) && Number(line[2]) === notes, `${line?.[0]} / notes list ${notes}`);
   const inSub = (await svc.from("topics").select("id").eq("subject_id", sub)).data.map((t) => t.id), { count: phys } = await svc.from("mcqs").select("id", { count: "exact", head: true }).in("topic_id", inSub).eq("status", "published");

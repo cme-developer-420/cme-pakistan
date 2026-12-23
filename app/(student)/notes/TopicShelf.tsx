@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { LockedLink, Thumb } from "@/components/ui";
 
-type Card = { id: string; topic: string; title: string; meta: string; href: string | null };
+type Card = { id: string; topic: string; title: string; meta: string; href: string | null; other: { label: string; href: string | null } | null };
 
 /** The notes of one subject: filter as you type, order, grid or list. */
 export function TopicShelf({ cards, pic }: { cards: Card[]; pic: string }) {
@@ -22,7 +22,8 @@ export function TopicShelf({ cards, pic }: { cards: Card[]; pic: string }) {
       {shown.length === 0 && <p className="none boxed" role="status">{`No topic matches “${q}”.`}</p>}
       <div className={grid ? "shelf" : "shelf as-list"}>{shown.map((c) => (
         <div key={c.id} className="shelf-card"><Thumb of={pic} />
-          <span className="grow">{c.href ? <Link className="cover" href={c.href}><b>{c.topic}</b></Link> : <b className="muted">{c.topic}</b>}<small>{`${c.title}${c.meta && `, ${c.meta}`}`}</small></span>
+          <span className="grow">{c.href ? <Link className="cover" href={c.href}><b>{c.topic}</b></Link> : <b className="muted">{c.topic}</b>}<small>{`${c.title}${c.meta && `, ${c.meta}`}`}</small>
+            {c.other && (c.other.href ? <Link className="twin over" href={c.other.href}><Icon name="file" size={14} />{c.other.label}</Link> : <span className="twin"><Icon name="lock" size={13} />{c.other.label}</span>)}</span>
           {c.href ? <Icon name="chev" size={18} /> : <LockedLink />}</div>))}</div>
     </>);
 }

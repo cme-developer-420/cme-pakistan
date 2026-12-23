@@ -11,10 +11,8 @@ const mainNav: Item[] = [
   { href: "/", label: "Dashboard", icon: "home" },
   { href: "/browse", label: "Curriculum", icon: "layers" },
   { href: "/qbank", label: "MCQ Bank", icon: "checkfile" },
-  { href: "/tutor", label: "Tutor Mode", icon: "play" }, // continues the last open Tutor session, else its own start page
   { href: "/quiz-builder", label: "Quiz Builder", icon: "target" },
-  { href: "/notes", label: "CME Notes", icon: "file" },
-  { href: "/notes?kind=textbook", label: "Textbook notes", icon: "book" },
+  { href: "/notes", label: "Notes", icon: "file" },
   { href: "/flashcards", label: "Flashcards", icon: "cards" },
   { href: "/mocks", label: "Mock Exams", icon: "timer" },
   { href: "/ospe", label: "OSPE / Viva", icon: "stethoscope" },
@@ -43,13 +41,12 @@ export function LinkPending() {
 
 export function NavLinks({ list, size = 19 }: { list: "main" | "work" | "more"; size?: number }) {
   const items = { main: mainNav, work: workNav, more: moreNav }[list];
-  const path = usePathname(), textbook = useSearchParams().get("kind") === "textbook";
+  const path = usePathname();
   const on = (href: string) => {
     if (href === "/") return path === "/";
-    if (href.startsWith("/notes")) return href.includes("?") ? path.startsWith("/read/chapter") || (path.startsWith("/notes") && textbook) : path.startsWith("/read/note") || (path.startsWith("/notes") && !textbook);
-    return path.startsWith(href) || (href === "/browse" && path.startsWith("/topic"));
+    return path.startsWith(href) || (href === "/browse" && path.startsWith("/topic")) || (href === "/notes" && path.startsWith("/read/note"));
   };
-  return items.map((i) => <Link key={i.href} href={i.href} className="nav-link" prefetch={i.href === "/tutor" ? false : undefined} aria-current={on(i.href) ? "page" : undefined}><Icon name={i.icon} size={size} /><span>{i.label}</span><LinkPending /></Link>);
+  return items.map((i) => <Link key={i.href} href={i.href} className="nav-link" aria-current={on(i.href) ? "page" : undefined}><Icon name={i.icon} size={size} /><span>{i.label}</span><LinkPending /></Link>);
 }
 
 /** Every new screen starts at its top; Back and Forward keep the place the browser remembers. */

@@ -10,7 +10,7 @@ import { BASE, Session, svc } from "./live-lib.mjs";
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const topic = (await svc.from("topics").select("id").eq("title", "TEST Topic One").single()).data.id;
-const note = (await svc.from("notes").select("id").eq("topic_id", topic).eq("kind", "lecture").single()).data.id;
+const note = (await svc.from("notes").select("id").eq("topic_id", topic).eq("kind", "master").like("title", "TEST Master Notes — Topic%").single()).data.id;
 const PAGES = [["login", null, "/login"], ["dashboard", 1, "/"], ["curriculum", 1, "/browse"], ["topic", 1, `/topic/${topic}`], ["plans", 1, "/plans"], ["reader", 1, `/read/note/${note}`], ["tutor", 1, `/qbank/start?topic=${topic}&mode=tutor`]];
 const p = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === "cme.seed.yearly@gmail.com");
 const jar = (await new Session(p).signIn()).jar;

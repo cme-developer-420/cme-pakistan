@@ -7,8 +7,8 @@ open — use the placeholder and report it.
 ## What this project is
 
 CME Pakistan (Clinicals Made Easy) is a study platform for medical students
-in Pakistan: MCQ bank with per-option explanations, mock exams, lecture
-notes / textbook notes / revision notes organised topic-wise, an AI tutor
+in Pakistan: MCQ bank with per-option explanations, mock exams, Master
+Notes and Revision Notes organised topic-wise, an AI tutor
 that answers only from CME material with sources, and a syllabus tracker.
 Phase 2 adds flashcards, study planner, own notes, full analytics, OSPE,
 gamification, emergency packs, past papers.
@@ -75,15 +75,11 @@ unit; chapter is never student navigation.
 1st year: Block A = Foundation + Blood; Block B = MSK; Block C = CVS +
 Respiratory. Same six subjects in every module: Physiology, Anatomy,
 Biochemistry, Histology, Embryology, **Minors**. Topics differ per module.
-Topic-wise mapping (locked, Faizan 18 Dec 2026 night): **Lecture notes
-are a separate PDF per topic** — the student sees only that topic's
-lecture PDF, never a bundle. **Textbook notes are the related portion
-only**, never the whole book: the team uploads a textbook chapter PDF
-**once** in the admin panel, ticks it to every topic it covers, and
-sets the **page range for each topic**; the in-site viewer shows only
-those pages for that topic (enforced server-side — never hand the
-student a URL that lets them read the rest of the chapter). One upload,
-many topics — the team never cuts a separate file per topic.
+**Two kinds of notes only (locked, Faizan 23 Dec 2026): Master Notes and
+Revision Notes.** Every note is one PDF, uploaded to exactly one topic; a
+topic can have several. There are no lecture notes, textbook notes or
+textbook chapters any more (old ones became Master Notes, migration 0021
+and `scripts/convert-textbooks.mjs`). The sidebar has one entry, "Notes".
 Notes are **text/document PDFs, not pictures of text** (diagrams,
 reference images and tables inside the PDF are fine). **No OCR** —
 text is extracted directly from the PDF text layer on upload for
@@ -91,8 +87,7 @@ search, highlight Ask AI and the AI tutor. If a PDF has no usable text
 layer, flag it in admin for re-upload as a text PDF; do not build an
 OCR pipeline. AI chatbot / highlight Ask AI are unchanged by this.
 Every MCQ belongs to a topic. Topic completed = **notes AND MCQs both done**.
-Naming (copyright): books are **textbook notes**, notes are **lecture
-notes**. Homepage Notes tab holds textbook / lecture / revision notes.
+Names in the UI: **Master Notes**, **Revision Notes**, **Notes**.
 No download feature — notes are viewed inside the website only.
 Full multi-university curriculum graph is NOT Phase 1; keep topics
 independent so another university's order can layer on later.
@@ -119,13 +114,19 @@ Three plans only:
 
 Highlight Ask AI and explain-after-wrong-MCQ count in the same AI limit.
 Daily limit soft, monthly limit hard. Limits reset midnight Pakistan time.
+**Previews that work (locked, Faizan 23 Dec 2026):** the Study Planner is
+part of the **Yearly plan only**; Quiz Builder is on both paid plans. Everyone
+may use their forms; the plan message appears only when Create is pressed, and
+the server refuses (no plan, quiz or session is saved).
+**Tutor Mode is a mode, not a menu entry:** started from Quiz Builder, a topic
+or the MCQ Bank. No sidebar, top bar or quick-access entry.
 Device limit: **1 laptop + 1 mobile/iPad** per account, enforced server-side.
 Expiry returns account to Free automatically; progress/bookmarks/highlights
 kept; premium locks until renewal. Reminders before expiry (30/7/1 day yearly).
 
 ### MCQ areas and modes (Phase 1)
 Three areas: **Mock Exams tab**, **QBank** (block/module/subject/topic),
-**Quiz Builder** (paid; selects from existing bank only, never generates
+**Quiz Builder** (paid to start, see Previews; selects from existing bank only, never generates
 MCQs; cross-block/module/subject/topic selection). Every area has
 **Tutor mode layout (corrected and locked, Faizan 18 Dec 2026 night):**
 desktop three panels — **LEFT question palette / attempts navigator**
@@ -135,7 +136,7 @@ in distinct colours; progress "12 of 50" + timer), **MIDDLE the MCQ**
 (stem, options, Previous/Next; per-option explanation appears ONLY
 after the student selects an option — never before),
 **RIGHT side first shows only an "Open notes" button/option; the notes
-panel (two tabs: Lecture notes | Textbook notes) appears ONLY after
+panel (two tabs: Master Notes | Revision Notes) appears ONLY after
 the student clicks it** (flow locked, Faizan 18 Dec 2026 night).
 Opening notes before answering counts as help = assisted attempt.
 Notes are NEVER on both sides — the earlier prototype layout
@@ -143,7 +144,7 @@ Notes are NEVER on both sides — the earlier prototype layout
 it. Reference image: `docs/prototype-reference/tutor-mode-corrected-reference.webp`
 (generated mockup with dummy data — layout reference only, its dummy
 text/numbers are not content). Mobile: same flow — Question (with "Open notes" button; notes view
-with Lecture|Textbook tabs only after tapping it) / Palette (grid
+with Master|Revision tabs only after tapping it) / Palette (grid
 reachable without losing the current question). Practice and Mock keep their exam layout with the
 same palette component; no notes there.
 **Practice mode** (exam-style; correct answers and
@@ -191,7 +192,7 @@ entirely inside the website.
 
 ### Phase placement
 Phase 1: accounts/plans/payment, device limit, MCQ bank + 3 areas + 2
-modes, topic hub, notes (3 kinds), AI tutor + Highlight Ask AI (paid),
+modes, topic hub, notes (2 kinds), AI tutor + Highlight Ask AI (paid),
 topic search, bookmarks/wrong review, basic progress, syllabus tracker,
 streaks, admin panel inside same website at `/admin` (one login,
 server-side role check; author/reviewer separation; SIMPLE five-section
@@ -223,7 +224,8 @@ past papers/recalls.
    community link.
 8. Never put real secrets in code, docs, or commits. `.env.example` holds
    names only.
-9. Never rename textbook notes / lecture notes back to books/notes in UI.
+9. Never bring back lecture notes, textbook notes or "CME Notes" as a kind,
+   a menu entry or a label. Only Master Notes and Revision Notes.
 10. Never present an open item (below) as decided, in code or copy.
 
 ## Open items — placeholder in config, report, do not invent
@@ -273,7 +275,7 @@ storage hygiene (note purge, replaced images deleted); upload
 compression, prepared/lazy note pages, dashboard caching; AI exact-match
 cache, published-only sources, short default answers, clear limit
 message; lean attempt rows (IDs + answers only) and log pruning so
-1,000–1,200 users hold; bulk MCQ import, chapter ticked to many topics,
+1,000–1,200 users hold; bulk MCQ import, 
 one-click payment verify; delete = hide then purge, author ≠ reviewer,
 daily backup (location decided after the build — see deferred
 services above), connection status on Admin Home.

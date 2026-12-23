@@ -58,19 +58,14 @@ async function up() {
     mcqIds.push(m.id);
   }
   const notes = [];
-  for (const [ti, kind, title, pages] of [[0, "lecture", "TEST Lecture notes — Topic One", 3], [1, "lecture", "TEST Lecture notes — Topic Two", 2], [2, "lecture", "TEST Lecture notes — Topic Three", 2], [0, "revision", "TEST Revision notes — Topic One", 1]]) {
+  for (const [ti, kind, title, pages] of [[0, "master", "TEST Master Notes — Topic One", 3], [1, "master", "TEST Master Notes — Topic Two", 2], [2, "master", "TEST Master Notes — Topic Three", 2], [0, "revision", "TEST Revision Notes — Topic One", 1]]) {
     const { data: n } = await svc.from("notes").insert({ kind, title, topic_id: topics[ti], r2_key: "pending", text_status: "ready", extracted_text: `${title} TEST placeholder text`, page_count: pages, author_id: author, status: "waiting_for_checking" }).select("id").single();
     const key = `notes/${n.id}.pdf`; await s3.send(new PutObjectCommand({ Bucket: B, Key: key, Body: await pdf(title, pages), ContentType: "application/pdf" }));
     await svc.from("notes").update({ r2_key: key }).eq("id", n.id);
     const r = await svc.from("notes").update({ status: "published", reviewer_id: reviewer }).eq("id", n.id); if (r.error) throw r.error;
     notes.push(n.id);
   }
-  const { data: ch } = await svc.from("textbook_chapters").insert({ title: "TEST Textbook chapter (pages 1–6)", r2_key: "pending", text_status: "ready", extracted_text: "TEST chapter text", page_count: 6, author_id: author, status: "waiting_for_checking" }).select("id").single();
-  await s3.send(new PutObjectCommand({ Bucket: B, Key: `chapters/${ch.id}.pdf`, Body: await pdf("TEST Textbook chapter", 6), ContentType: "application/pdf" }));
-  await svc.from("textbook_chapters").update({ r2_key: `chapters/${ch.id}.pdf` }).eq("id", ch.id);
-  await svc.from("chapter_topics").insert([{ chapter_id: ch.id, topic_id: topics[0], page_from: 2, page_to: 3 }, { chapter_id: ch.id, topic_id: topics[1], page_from: 5, page_to: 6 }]);
-  let r = await svc.from("textbook_chapters").update({ status: "published", reviewer_id: reviewer }).eq("id", ch.id); if (r.error) throw r.error;
-  r = await svc.rpc("set_free_preview", { mcq_ids: mcqIds.slice(0, 10), note_ids: [notes[0], notes[1]] });
+  let r = await svc.rpc("set_free_preview", { mcq_ids: mcqIds.slice(0, 10), note_ids: [notes[0], notes[1]] });
   if (r.error) { // before migration 0013: same effect row by row
     console.log("set_free_preview:", r.error.message, "-> seeding free preview directly");
     await svc.from("free_preview").delete().neq("position", -1);
@@ -81,7 +76,7 @@ async function up() {
   const { data: mock } = await svc.from("mock_exams").insert({ title: "TEST Mock — Block A", question_count: 5, time_limit_minutes: 3, scope: { test: true }, author_id: author, status: "waiting_for_checking" }).select("id").single();
   await svc.from("mock_exam_questions").insert(mcqIds.slice(0, 5).map((id, i) => ({ mock_id: mock.id, mcq_id: id, position: i + 1 })));
   r = await svc.from("mock_exams").update({ status: "published", reviewer_id: reviewer }).eq("id", mock.id); if (r.error) throw r.error;
-  console.log(`seeded: 4 topics, ${mcqIds.length} MCQs, ${notes.length} notes, 1 chapter, 1 mock; free preview = 10 MCQs + 2 notes`);
+  console.log(`seeded: 4 topics, ${mcqIds.length} MCQs, ${notes.length} notes, 1 mock; free preview = 10 MCQs + 2 notes`);
 }
 
 async function down() {

@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import { toggleBookmark, type BookmarkResult } from "@/lib/student/actions";
 import { Icon } from "./Icon";
 
-/** Save/saved for a note or chapter. Says what happened: the label changes and the result is announced. */
-export function BookmarkButton({ type, id, back, saved }: { type: "note" | "chapter"; id: string; back: string; saved: boolean }) {
+/** Save/saved for a note. Says what happened: the label changes and the result is announced. */
+export function BookmarkButton({ type, id, back, saved }: { type: "note"; id: string; back: string; saved: boolean }) {
   const [r, action, pending] = useActionState<BookmarkResult, FormData>(toggleBookmark, {});
   return (
     <form action={action} className="bookmark">

@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/Wordmark";
 
 export const metadata: Metadata = { title: "CME Pakistan, Clinicals Made Easy", description: "MCQs, notes, flashcards and mock exams for MBBS students in Pakistan, in one place." };
 
-const FEATURES: [IconName, string, string][] = [["checkfile", "MCQ Bank", "Every option explained"], ["file", "Notes", "Lecture, textbook, revision"], ["cards", "Flashcards", "Spaced repetition"], ["timer", "Mock exams", "Timed, marked at once"], ["calendar", "Planner", "Your topics, day by day"], ["bot", "AI Tutor", "Answers with the source"]];
+const FEATURES: [IconName, string, string][] = [["checkfile", "MCQ Bank", "Every option explained"], ["file", "Notes", "Master and revision"], ["cards", "Flashcards", "Spaced repetition"], ["timer", "Mock exams", "Timed, marked at once"], ["calendar", "Planner", "Your topics, day by day"], ["bot", "AI Tutor", "Answers with the source"]];
 
 /** Public landing page: what a signed-out visitor sees at the site address. Static, no session lookup. */
 export default function Welcome() {

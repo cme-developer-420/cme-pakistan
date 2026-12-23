@@ -18,10 +18,11 @@ const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const topic = (await svc.from("topics").select("id").eq("title", "TEST Topic One").single()).data.id;
-const note = (await svc.from("notes").select("id").eq("topic_id", topic).eq("kind", "lecture").single()).data.id;
+const note = (await svc.from("notes").select("id").eq("topic_id", topic).eq("kind", "master").like("title", "TEST Master Notes — Topic%").single()).data.id;
 const block = (await svc.from("blocks").select("id").eq("position", 1).single()).data.id;
 const mod = (await svc.from("modules").select("id").eq("block_id", block).eq("title", "Foundation").single()).data.id;
 
+const mine = (await svc.from("topics").select("subject_id").eq("id", topic).single()).data.subject_id;
 const cvs = (await svc.from("modules").select("id").eq("title", "CVS").single()).data.id;
 const phys = (await svc.from("subjects").select("id").eq("module_id", mod).eq("title", "Physiology").single()).data.id;
 // Rules of this design, checked on every screen that is photographed: no picture in an upright box or stretched, nothing under the doctor, no words run together.
@@ -38,15 +39,18 @@ const SHARP = `(async () => { const out = []; for (const i of document.querySele
   const one = Math.min(p.width / b.width, p.height / b.height), row = i.dataset.pic + " shown " + b.width + "x" + b.height + ", file " + p.width + "x" + p.height + " " + (f.size / 1024).toFixed(1) + "KB, " + one.toFixed(2) + " px per px"; if (one < .99) out.push("ENLARGED " + row); else if (LIST) out.push(row); } return [...new Set(out)].join("\\n    "); })()`.replace("LIST", String(Boolean(process.env.SIZES)));
 
 const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
+const PLAN_GATE = `document.querySelector('.plan-col input[type=checkbox]:not(:disabled)').click();setTimeout(() => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith("Review plan")).click(), 400);setTimeout(() => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith("Create study plan")).click(), 1000)`;
 const SCREENS = [
   ["login", null, "/login"], ["signup", null, "/signup"], ["forgot-password", null, "/forgot-password"],
   ["home", "new", "/"], ["browse", "new", "/browse"], ["block", "new", `/browse/${block}?module=${mod}`], ["qbank", "new", "/qbank"], ["quiz-builder", "new", "/quiz-builder"],
   ["mocks", "new", "/mocks"], ["notes", "new", "/notes"], ["plans", "new", "/plans"], ["pay", "new", "/plans/pay?plan=yearly"], ["search", "new", "/search?q=Blood"],
-  ["tutor-start", "new", "/tutor"], ["ai-locked", "new", "/", click("button.doctor"), 1200, "view"], ["textbook", "new", "/notes?kind=textbook"], ["lecture", "new", `/notes?kind=lecture&block=${block}`], ["revision", "new", "/notes?kind=revision"], ["notes-module", "new", `/notes?kind=lecture&module=${mod}`], ["qbank-block", "new", `/qbank?block=${block}`], ["qbank-module", "new", `/qbank?module=${mod}`], ["qbank-cvs", "new", `/qbank?module=${cvs}`], ["qbank-topics", "new", `/qbank?subject=${phys}`], ["mocks-block", "new", `/mocks?block=${block}`], ["browse-subject", "new", "/browse?by=subject"], ["welcome", null, "/welcome"], ["coverage", "new", "/analytics?view=coverage"], ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
+  ["ai-locked", "new", "/", click("button.doctor"), 1200, "view"], ["master", "new", `/notes?kind=master&block=${block}`], ["revision", "new", "/notes?kind=revision"], ["notes-module", "new", `/notes?kind=master&module=${mod}`], ["qbank-block", "new", `/qbank?block=${block}`], ["qbank-module", "new", `/qbank?module=${mod}`], ["qbank-cvs", "new", `/qbank?module=${cvs}`], ["qbank-topics", "new", `/qbank?subject=${phys}`], ["mocks-block", "new", `/mocks?block=${block}`], ["browse-subject", "new", "/browse?by=subject"], ["welcome", null, "/welcome"], ["coverage", "new", "/analytics?view=coverage"], ["bookmarks", "new", "/bookmarks"], ["analytics", "new", "/analytics"], ["settings", "new", "/settings"], ["contact", "new", "/contact"], ["404", "new", "/no-such-page"],
   ["paid-home", "paid", "/"], ["paid-block", "paid", `/browse/${block}?module=${mod}`], ["paid-topic", "paid", `/topic/${topic}`], ["paid-qbank", "paid", "/qbank"],
   ["paid-quiz-builder", "paid", "/quiz-builder"], ["paid-mocks", "paid", "/mocks"], ["paid-notes", "paid", "/notes"], ["paid-reader", "paid", `/read/note/${note}`, null, 5000],
   ["paid-plans", "paid", "/plans"], ["paid-review", "paid", "/bookmarks?show=mistakes"], ["paid-coverage", "paid", "/analytics?view=coverage"], ["paid-own-notes", "paid", "/bookmarks?show=notes"], ["paid-analytics", "paid", "/analytics"], ["paid-bookmarks", "paid", "/bookmarks"],
-  ["flashcards", "new", "/flashcards"], ["planner", "new", "/planner"], ["ospe", "new", "/ospe"], ["past-papers", "new", `/mocks?block=${block}&view=papers`],
+  ["flashcards", "new", "/flashcards"], ["planner", "new", "/planner"], ["planner-new-free", "new", "/planner/new"], ["topic-free", "new", `/topic/${topic}`], ["ai-history", "paid", `/topic/${topic}`, `${click("button.doctor")};setTimeout(() => document.querySelectorAll(".chat-side li button, .chat-side ul button")[0]?.click(), 3500)`, 6000, "view"], ["topic-master-revision", "paid", `/notes?kind=master&subject=${mine}`], ["analytics-topics", "paid", "/analytics?view=topics"],
+  ["planner-gate", "new", "/planner/new", PLAN_GATE, 2500, "view"], ["quiz-gate", "new", "/quiz-builder", `document.querySelectorAll('main input[name="topic"]').forEach((x, i) => { if (i < 3) x.click(); });setTimeout(() => [...document.querySelectorAll('main button')].find((b) => /Create quiz/.test(b.innerText)).click(), 400)`, 3500, "view"],
+  ["admin-structure", "admin", `/admin/content?topic=${topic}#topic-${topic}`], ["admin-note", "admin", `/admin/content/notes/${note}`], ["admin-note-new", "admin", `/admin/content/notes/new?topic=${topic}&kind=revision`], ["ospe", "new", "/ospe"], ["past-papers", "new", `/mocks?block=${block}&view=papers`],
   ["paid-flashcards", "paid", "/flashcards"], ["paid-flashcards-block", "paid", `/flashcards?block=${block}`], ["paid-flashcards-module", "paid", `/flashcards?block=${block}&module=${mod}`], ["study", "paid", `/flashcards/study?topic=${topic}`, null, 1500, "view"], ["study-answer", "paid", `/flashcards/study?topic=${topic}`, click(".study-card .btn-navy"), 1500, "view"],
   ["paid-planner", "paid", "/planner"], ["planner-new", "paid", "/planner/new"], ["planner-list", "paid", "/planner?view=list"], ["paid-ospe", "paid", "/ospe"],
   ["admin-flashcards", "admin", "/admin/content/flashcards"], ["admin-flashcards-new", "admin", "/admin/content/flashcards/new"],
@@ -72,13 +76,15 @@ async function make(role) {
   temp.push(data.user.id);
   return { id: data.user.id, email };
 }
-const who = {};
+const who = {}, chats = [];
 let chrome, ws, profile;
 try {
   if (need.has("new")) who.new = await new Session(await make("student")).signIn();
   if (need.has("admin")) who.admin = await new Session(await make("superadmin")).signIn({ mfa: true });
   if (need.has("paid")) { const p = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === "cme.seed.yearly@gmail.com"); who.paid = await new Session(p).signIn(); }
 
+  // Two past chats for the picture of the history column; both are deleted again.
+  if (SCREENS.some(([n]) => n === "ai-history")) for (const [i, question] of ["TEST What is a placeholder?", "TEST Yeh topic kis bare mein hai?"].entries()) { const c = (await svc.from("ai_conversations").insert({ student_id: who.paid.user.id, created_at: new Date(Date.now() - i * 864e5).toISOString() }).select("id").single()).data.id; chats.push(c); await svc.from("ai_messages").insert({ conversation_id: c, question, answer: "TEST answer for the picture only.", sources: [] }); }
   profile = mkdtempSync(join(tmpdir(), "cme-shots-"));
   chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000); });
@@ -131,6 +137,7 @@ try {
 } finally {
   ws?.close(); chrome?.kill(); await sleep(800);
   if (profile) try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { console.log("Chrome kept its temporary folder:", profile); }
+  if (chats.length) await svc.from("ai_conversations").delete().in("id", chats);
   for (const u of temp) { const r = await svc.auth.admin.deleteUser(u); if (r.error) console.log("temporary user kept:", u, r.error.message); }
 }
 process.exit(0);

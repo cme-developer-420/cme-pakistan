@@ -2,7 +2,7 @@ import { Icon } from "@/components/Icon";
 import { Wordmark } from "@/components/Wordmark";
 import { WarmUp } from "./WarmUp";
 
-const POINTS = [["checkfile", "MCQ Bank", "Every option explained, right and wrong"], ["file", "Notes", "Lecture, textbook and revision notes for each topic"], ["timer", "Mock exams", "Timed like the hall, marked at once"], ["bot", "AI Tutor", "Answers from CME material, with the source"]] as const;
+const POINTS = [["checkfile", "MCQ Bank", "Every option explained, right and wrong"], ["file", "Notes", "Master Notes and Revision Notes for each topic"], ["timer", "Mock exams", "Timed like the hall, marked at once"], ["bot", "AI Tutor", "Answers from CME material, with the source"]] as const;
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (

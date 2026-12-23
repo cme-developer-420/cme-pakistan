@@ -66,7 +66,7 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
   const path = usePathname();
   const topicId = /^\/topic\/([0-9a-f-]{36})/.exec(path)?.[1] ?? null;
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"chat" | "history">("chat");
+  const [side, setSide] = useState(true); // past conversations, beside the chat
   const [usage, setUsage] = useState<UsageView | null>(null);
   const [configured, setConfigured] = useState(true);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -83,7 +83,7 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
   const apply = useCallback((q: string, r: AskReply) => {
     setMsgs((l) => [...l.slice(0, -1), r.ok ? { q, a: r.answer, refused: r.refused, sources: r.sources } : { q, error: r.error }]);
     if (r.usage) setUsage(r.usage);
-    if (r.ok) { setConv(r.conversationId); setPast(null); }
+    if (r.ok) { setConv(r.conversationId); historyAction().then(setPast); }
   }, []);
 
   const explain = useCallback((e: Explain) => {
@@ -95,8 +95,9 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.data?.type !== "cme:tutor") return;
-      setOpen(true); setView("chat");
+      setOpen(true);
       if (locked) return;
+      setSide(false); // asked from the page: the answer stands beside it
       const h = e.data.highlight, x = e.data.explain;
       if (h && typeof h.text === "string" && typeof h.from === "string") setHl({ text: h.text.slice(0, 1500), from: h.from.slice(0, 120) });
       else if (x && UUID.test(String(x.sessionId)) && UUID.test(String(x.mcqId))) explain({ sessionId: x.sessionId, mcqId: x.mcqId, publicId: String(x.publicId ?? "MCQ").slice(0, 20) });
@@ -111,10 +112,12 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [open, locked]);
-  useEffect(() => { if (view === "history" && past === null) historyAction().then(setPast); }, [view, past]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length, pending, open, view]);
+  useEffect(() => { if (open && !locked && past === null) historyAction().then(setPast); }, [open, locked, past]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length, pending, open]);
 
+  const roomForChat = () => { if (window.matchMedia("(max-width: 900px)").matches) setSide(false); }; // phones: the list makes way for the conversation
   const send = (q: string, h?: { mode: HighlightMode }) => {
+    roomForChat();
     const shown = h && hl ? `${H_LABEL.find(([k]) => k === h.mode)?.[1] ?? "Ask"}: “${hl.text.slice(0, 140)}${hl.text.length > 140 ? "…" : ""}”${q ? " — " + q : ""}` : q;
     setMsgs((l) => [...l, { q: shown }]); setText("");
     start(async () => apply(shown, await askAction({ question: q, mode, topicId, conversationId: conv, highlight: h && hl ? { from: hl.from, text: hl.text, mode: h.mode } : null })));
@@ -122,43 +125,43 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
   const openPast = (id: string) => start(async () => {
     const turns = await conversationAction(id);
     setMsgs(turns.map((t) => ({ q: t.q, a: t.a ?? "", refused: t.refused, sources: t.sources })));
-    setConv(id); setHl(null); setView("chat");
+    setConv(id); setHl(null); roomForChat(); input.current?.focus();
   });
-  const newChat = () => { setMsgs([]); setConv(null); setHl(null); setView("chat"); };
+  const newChat = () => { setMsgs([]); setConv(null); setHl(null); roomForChat(); input.current?.focus(); };
   const monthDone = usage?.month === "done";
   const disabled = pending || !configured || monthDone;
 
   return (
     <>
-      {!open && <button type="button" className="doctor" onClick={() => setOpen(true)} aria-label={locked ? "Ask the doctor, AI Tutor, part of the paid plans" : "Ask the doctor, AI Tutor"} title="AI Tutor"><AiMark size={34} />{locked && <span className="lock-badge"><Icon name="lock" size={11} /></span>}</button>}
+      {!open && <button type="button" className="doctor" onClick={() => { setOpen(true); if (!msgs.length) setSide(true); }} aria-label={locked ? "Ask the doctor, AI Tutor, part of the paid plans" : "Ask the doctor, AI Tutor"} title="AI Tutor"><AiMark size={62} />{locked && <span className="lock-badge"><Icon name="lock" size={11} /></span>}</button>}
       <AnimatePresence>{open && (
-        <m.aside initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="tutor-panel" role="dialog" aria-label="AI Tutor">
+        <m.aside initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="tutor-panel" data-side={side ? "1" : "0"} role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
-            <span className="drawer-bot"><AiMark /></span>
+            <span className="drawer-bot"><AiMark size={40} /></span>
             <div><b>AI Tutor</b><span>Only from CME material</span></div>
-            {!locked && <><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={newChat}><Icon name="plus" size={19} /></button>
-            <button type="button" className="icon-btn" aria-label="Past conversations" title="Past conversations" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "chat" : "history")}><Icon name="clock" size={19} /></button></>}
+            <button type="button" className="icon-btn" aria-label={side ? "Hide past conversations" : "Show past conversations"} title="Past conversations" aria-expanded={side} onClick={() => setSide(!side)}><Icon name="clock" size={19} /></button>
             <button type="button" className="icon-btn" aria-label="Close AI Tutor" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
           </header>
           {usage && <UsageNote u={usage} />}
-          {locked ? (
-            <div className="chat-log locked-tutor">
-              <h3>Ask about anything in your notes</h3>
-              <p className="muted">Short answers from CME material only, with the source. In English, Roman Urdu or Urdu.</p>
-              {example}
-              <Link className="btn-link block" href="/plans" onClick={() => setOpen(false)}><Icon name="lock" size={16} />Part of the paid plans. See plans</Link>
-            </div>
-          ) : view === "history" ? (
-            <div className="chat-log" aria-label="Past conversations">
-              <h3>Past conversations</h3>
-              {past === null ? <p className="muted">Loading…</p> : past.length === 0 ? <p className="muted">No past conversations yet.</p> : (
+          <div className="tutor-body">
+            {side && <nav className="chat-side" aria-label="Past conversations">
+              <button type="button" className="btn-ghost" onClick={newChat} disabled={locked || pending}><Icon name="plus" size={17} />New chat</button>
+              <h3>Past chats</h3>
+              {locked ? <p>Your conversations are kept here.</p> : past === null ? <p>Loading…</p> : past.length === 0 ? <p>Your conversations are kept here.</p> : (
                 <ul className="past-list">{past.map((c) => (
-                  <li key={c.id}><button type="button" onClick={() => openPast(c.id)} aria-current={c.id === conv ? "true" : undefined}>
+                  <li key={c.id}><button type="button" onClick={() => openPast(c.id)} disabled={pending} aria-current={c.id === conv ? "true" : undefined}>
                     <span>{c.title}</span><small>{new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Karachi" })}</small></button></li>))}
                 </ul>)}
-            </div>
-          ) : (
-            <div className="chat">
+            </nav>}
+            {locked ? <>
+              <div className="chat-log locked-tutor">
+                <h3>Ask about anything in your notes</h3>
+                <p className="muted">Short answers from CME material only, with the source. In English, Roman Urdu or Urdu.</p>
+                {example}
+                <Link className="btn-link block" href="/plans" onClick={() => setOpen(false)}><Icon name="lock" size={16} />Part of the paid plans. See plans</Link>
+              </div>
+              <div className="chat-input"><div className="chat-row"><input disabled placeholder="Ask about a CME topic" aria-label="Your question, on paid plans" /><button type="button" className="send" aria-label="Send" disabled><Icon name="lock" size={17} /></button></div></div>
+            </> : <>
               <div className="chat-log" aria-live="polite">
                 {!configured && <p className="notice">The AI Tutor is not available yet. Everything else on CME works as normal.</p>}
                 {hl && (
@@ -192,8 +195,8 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
                   <button className="send" aria-label="Send" disabled={disabled || text.trim().length < 2}><Icon name="arrow" size={18} /></button>
                 </div>
               </form>
-            </div>
-          )}
+            </>}
+          </div>
         </m.aside>
       )}</AnimatePresence>
     </>

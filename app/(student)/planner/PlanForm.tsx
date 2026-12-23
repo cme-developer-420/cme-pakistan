@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Gate } from "@/components/Gate";
 import { Icon } from "@/components/Icon";
 import { FeaturePic } from "@/components/Pic";
 import { Month } from "./Month";
@@ -14,17 +15,17 @@ export type PlanStart = { label: string; topics: string[]; days: number; type: D
 const nice = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Plan details, then a look at the days, then the plan itself (the drawn three steps). `topics` come in planning order. */
-export function PlanForm({ tree, today, initial, disabled = false }: { tree: PlanTree; today: string; initial: PlanStart; disabled?: boolean }) {
+export function PlanForm({ tree, today, initial }: { tree: PlanTree; today: string; initial: PlanStart }) {
   const [on, setOn] = useState(() => new Set(initial.topics)), [at, setAt] = useState<{ b?: string; m?: string; s?: string }>(() => { const t = tree.topics.find((x) => initial.topics.includes(x.id)), s = tree.subjects.find((x) => x.id === t?.parent), m = tree.modules.find((x) => x.id === s?.parent); return { b: m?.parent ?? tree.blocks[0]?.id, m: m?.id, s: s?.id }; });
   const [days, setDays] = useState(String(initial.days)), [type, setType] = useState<DayType>(initial.type), [off, setOff] = useState(initial.off), [from, setFrom] = useState(""), [to, setTo] = useState("");
-  const [label, setLabel] = useState(initial.label), [step, setStep] = useState(1), [msg, setMsg] = useState(""), [pending, start] = useTransition();
+  const [label, setLabel] = useState(initial.label), [step, setStep] = useState(1), [msg, setMsg] = useState(""), [gate, setGate] = useState(false), [pending, start] = useTransition();
   const n = Math.trunc(Number(days)), okDays = n >= 1 && n <= MAX_PLAN_DAYS, end = okDays ? addDays(today, n - 1) : today;
-  const subsOf = (m: string) => tree.subjects.filter((s) => s.parent === m).map((s) => s.id), topicsIn = (subs: string[]) => tree.topics.filter((t) => subs.includes(t.parent!)).map((t) => t.id);
+  const subsOf = (m: string) => tree.subjects.filter((s) => s.parent === m).map((s) => s.id), topicsIn = (subs: string[]) => subs.flatMap((s) => { const t = tree.topics.filter((x) => x.parent === s).map((x) => x.id); return t.length ? t : [s]; }); // a subject without topics is ticked as itself
   const inMod = (m: string) => topicsIn(subsOf(m)), inBlock = (b: string) => tree.modules.filter((m) => m.parent === b).flatMap((m) => inMod(m.id));
   const set = (ids: string[], yes: boolean) => setOn((x) => { const c = new Set(x); ids.forEach((i) => (yes ? c.add(i) : c.delete(i))); return c; });
   const picked = tree.topics.filter((t) => on.has(t.id)), offIn = off.filter((d) => d >= today && d <= end), study = daysBetween(today, end).filter((d) => !offIn.includes(d));
   const plan = okDays ? spread(picked.map((t) => ({ id: t.id, subject: t.parent! })), study, type) : null, subject = (id: string) => tree.subjects.find((s) => s.id === id)?.title ?? "";
-  const why = !picked.length ? "Choose at least one topic." : !okDays ? `Choose between 1 and ${MAX_PLAN_DAYS} days.` : !study.length ? "Every day of this plan is marked as unavailable." : !plan ? `One subject per day needs at least ${new Set(picked.map((t) => t.parent)).size} study days for these subjects. You have ${study.length}.` : "";
+  const none = on.size > 0 && !picked.length, why = !on.size ? "Choose at least one topic." : !okDays ? `Choose between 1 and ${MAX_PLAN_DAYS} days.` : !study.length ? "Every day of this plan is marked as unavailable." : picked.length && !plan ? `One subject per day needs at least ${new Set(picked.map((t) => t.parent)).size} study days for these subjects. You have ${study.length}.` : "";
   const addOff = () => { if (!from) return; const last = to && to >= from ? to : from; setOff((x) => [...new Set([...x, ...daysBetween(from, last)])].sort()); setFrom(""); setTo(""); };
   const col = (title: string, rows: Node[], cur: string | undefined, ids: (id: string) => string[], open: (id: string) => void) => (
     <div className="plan-col"><h3>{title}<Icon name="chev" size={15} /></h3>{rows.map((r) => { const t = ids(r.id), c = t.filter((x) => on.has(x)).length; return (
@@ -32,7 +33,7 @@ export function PlanForm({ tree, today, initial, disabled = false }: { tree: Pla
   const tops = at.s ? tree.topics.filter((t) => t.parent === at.s) : [], allIn = tops.length > 0 && tops.every((t) => on.has(t.id));
 
   return (
-    <fieldset className="bare" disabled={disabled || pending}>
+    <fieldset className="bare" disabled={pending}>
       <ol className="steps" aria-label="Steps">{["Plan details", "Review plan", "Your study plan"].map((t, i) => <li key={t} aria-current={step === i + 1 ? "step" : undefined}><i>{i + 1}</i>{t}</li>)}</ol>
       <div className="split wide-left"><div className="stack">
         {step === 1 ? (<>
@@ -52,17 +53,18 @@ export function PlanForm({ tree, today, initial, disabled = false }: { tree: Pla
             <div className="plan-off">{offIn.map((d) => <span key={d} className="tag">{nice(d)}<button type="button" aria-label={`Remove ${nice(d)}`} onClick={() => setOff(off.filter((x) => x !== d))}><Icon name="x" size={14} /></button></span>)}
               <label>From<input type="date" min={today} max={end} value={from} onChange={(e) => setFrom(e.target.value)} /></label><label>To (optional)<input type="date" min={from || today} max={end} value={to} onChange={(e) => setTo(e.target.value)} /></label><button type="button" className="btn-ghost" disabled={!from} onClick={addOff}><Icon name="plus" size={16} />Add dates</button></div></section>
         </>) : (
-          <section className="card" aria-label="Review plan"><header className="card-head"><Icon name="list" size={24} /><div><h2>Review your plan</h2><p>{`${picked.length} ${picked.length === 1 ? "topic" : "topics"} over ${study.length} study ${study.length === 1 ? "day" : "days"}. You can move topics later.`}</p></div></header>
+          <section className="card" aria-label="Review plan"><header className="card-head"><Icon name="list" size={24} /><div><h2>Review your plan</h2><p>{none ? "No topics are published in your choice." : `${picked.length} ${picked.length === 1 ? "topic" : "topics"} over ${study.length} study ${study.length === 1 ? "day" : "days"}. You can move topics later.`}</p></div></header>
             <label className="plan-name">Name of the plan<input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} /></label>
             <ol className="plan-list">{study.map((d) => { const it = plan?.filter((i) => i.day === d) ?? []; return <li key={d}><b>{nice(d)}</b><span>{it.length ? it.map((i) => { const t = tree.topics.find((x) => x.id === i.topic_id)!; return <span key={i.topic_id}>{t.title}<small>{subject(t.parent!)}</small></span>; }) : <small>Free day, for catching up</small>}</span></li>; })}</ol></section>)}
-        <section className={`plan-sum${why ? " wait" : ""}`} aria-label="Plan summary" aria-live="polite"><Icon name={why ? "alert" : "check"} size={22} /><div><b>Plan summary</b><p>{why || `${picked.length} ${picked.length === 1 ? "topic" : "topics"} selected, ${n} ${n === 1 ? "day" : "days"}, ${type === "mixed" ? "multiple subjects per day" : "one subject per day"}${offIn.length ? `, ${offIn.length} unavailable` : ""}`}</p></div></section>
+        <section className={`plan-sum${why ? " wait" : ""}`} aria-label="Plan summary" aria-live="polite"><Icon name={why ? "alert" : "check"} size={22} /><div><b>Plan summary</b><p>{why || `${none ? "No topics are published in your choice" : `${picked.length} ${picked.length === 1 ? "topic" : "topics"} selected`}, ${n} ${n === 1 ? "day" : "days"}, ${type === "mixed" ? "multiple subjects per day" : "one subject per day"}${offIn.length ? `, ${offIn.length} unavailable` : ""}`}</p></div></section>
       </div>
       <aside className="stack">
         <section className="card" aria-label="Your study plan"><div className="card-pic"><FeaturePic name="planner" sizes="(max-width: 1100px) 90vw, 360px" /></div><h2>Your study plan</h2><ul className="ticks">{["Topics spread over your study days", "Your weak topics come first", "Move a topic or skip a day later", "Topics tick off as you finish them"].map((t) => <li key={t}><Icon name="check" size={16} />{t}</li>)}</ul></section>
         <section className="card" aria-label="Calendar overview"><header className="card-head"><Icon name="calendar" size={24} /><h2>Calendar overview</h2></header><Month today={today} days={[...new Set(plan?.map((i) => i.day) ?? [])]} off={offIn} /></section>
         {msg && <p className="error" role="alert">{msg}</p>}
         {step === 1 ? <button type="button" className="btn block" disabled={!!why} onClick={() => { setStep(2); window.scrollTo(0, 0); }}>Review plan<Icon name="arrow" size={17} /></button>
-          : <><button type="button" className="btn block" disabled={!!why} onClick={() => start(async () => { const r = await createPlan({ label, topics: picked.map((t) => t.id), days: n, type, off: offIn }); if (r?.error) setMsg(r.error); })}><Icon name="calendar" size={18} />Create study plan</button><button type="button" className="btn-ghost block" onClick={() => setStep(1)}>Change the details</button></>}
+          : <><button type="button" className="btn block" disabled={!!why} onClick={() => start(async () => { const r = await createPlan({ label, topics: picked.map((t) => t.id), days: n, type, off: offIn }); if (r?.gate) setGate(true); else if (r?.error) setMsg(r.error); })}><Icon name="calendar" size={18} />Create study plan</button><button type="button" className="btn-ghost block" onClick={() => setStep(1)}>Change the details</button></>}
       </aside></div>
+      <Gate open={gate} onClose={() => setGate(false)} title="The study planner is part of the Yearly plan" go="See the Yearly plan">Your plan is ready but not saved. With Yearly you can save it and follow it day by day.</Gate>
     </fieldset>);
 }

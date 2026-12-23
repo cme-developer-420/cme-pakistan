@@ -30,14 +30,14 @@ export async function editOwnNote(id: string, body: string): Promise<Saved<{ at:
   return data?.length ? { item: { at } } : { error: FAILED };
 }
 
-/** A line of a note or chapter page. The student must be able to open that file (RLS and plan decide). */
+/** A line of a note. The student must be able to open that file (RLS and plan decide). */
 export async function addHighlight(source: string, selected: string): Promise<Saved<OwnHighlight>> {
   const v = await requireViewer(), [kind, id] = String(source).split(":"), text = String(selected).replace(/\s+/g, " ").trim().slice(0, 2000);
   if (v.plan === "free") return { error: PAID };
-  if (text.length < 3 || !UUID.test(id ?? "") || (kind !== "note" && kind !== "chapter")) return { error: FAILED };
-  const { data: open } = await (await createClient()).from(kind === "note" ? "notes" : "textbook_chapters").select("id").eq("id", id).maybeSingle();
+  if (text.length < 3 || !UUID.test(id ?? "") || kind !== "note") return { error: FAILED };
+  const { data: open } = await (await createClient()).from("notes").select("id").eq("id", id).maybeSingle();
   if (!open) return { error: "This page is not open on your plan." };
-  const { data } = await createAdminClient().from("highlights").insert({ student_id: v.id, [kind === "note" ? "note_id" : "chapter_id"]: id, selected_text: text }).select("id,created_at").single();
+  const { data } = await createAdminClient().from("highlights").insert({ student_id: v.id, note_id: id, selected_text: text }).select("id,created_at").single();
   return data ? { item: { id: data.id, text, at: data.created_at } } : { error: FAILED };
 }
 

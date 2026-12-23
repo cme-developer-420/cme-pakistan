@@ -1,5 +1,5 @@
 // Phase 2 live proof: flashcards (written -> checked -> studied), own notes, study planner. Real website, real database, TEST data only.
-//   node scripts/live-phase2.mjs cards | plan   two independent halves, may run side by side (about a minute each)
+//   node scripts/live-phase2.mjs cards | plan | gates   three independent parts, may run side by side (about a minute each)
 // Needs migration 0020, the TEST seed and the running website
 // "cards" sets "new flashcards a day" to 2 while it runs and puts the old value back. All its rows and accounts are deleted.
 import { spawn } from "node:child_process";
@@ -10,18 +10,19 @@ import { createClient } from "@supabase/supabase-js";
 import { ANON, BASE, URL_, PASS, Session, done, mkUser, ok, rmUser, svc } from "./live-lib.mjs";
 
 const T = Object.fromEntries((await svc.from("topics").select("id,title").like("title", "TEST Topic%")).data.map((t) => [t.title.split(" ").pop(), t.id]));
-const note = (await svc.from("notes").select("id,content_version").eq("topic_id", T.One).eq("kind", "lecture").single()).data;
+const note = (await svc.from("notes").select("id,content_version").eq("topic_id", T.One).eq("kind", "master").like("title", "TEST Master Notes — Topic%").single()).data;
 const KEY = "flashcard_new_per_day", before = (await svc.from("site_settings").select("value").eq("key", KEY).maybeSingle()).data?.value;
 const setLimit = (value) => svc.from("site_settings").upsert({ key: KEY, value }, { onConflict: "key" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pkt = (d = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date(Date.now() + d * 864e5));
-const CARDS = process.argv[2] !== "plan", PLAN = process.argv[2] !== "cards";
+const part = process.argv[2], CARDS = !part || part === "cards", PLAN = !part || part === "plan", GATES = !part || part === "gates";
 const users = []; let chrome, ws, dir;
-const began = Date.now(), late = () => { if (Date.now() - began > 110000) throw new Error("out of time (110 s)"); }; // stops itself, so its rows are always removed
+const began = Date.now(), late = () => { if (Date.now() - began > 165000) throw new Error("out of time (165 s)"); }; // stops itself, so its rows are always removed
 const user = async (tag, role) => { const u = await mkUser(`p2${tag}`, role); users.push(u); return u; };
 
 try {
-  const [au, re, pa, fr] = await Promise.all([CARDS && user("author", "author"), CARDS && user("reviewer", "reviewer"), user("paid"), user("free")]);
-  await svc.from("subscriptions").insert({ student_id: pa.id, plan: "monthly", ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "TEST live-phase2" });
+  const [au, re, pa, fr, mo] = await Promise.all([CARDS && user("author", "author"), CARDS && user("reviewer", "reviewer"), user("paid"), user("free"), GATES && user("monthly")]);
+  const year = mo ? await svc.from("subscriptions").insert({ student_id: mo.id, plan: "monthly", ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "TEST live-phase2" }) : null; if (year?.error) throw year.error;
+  await svc.from("subscriptions").insert({ student_id: pa.id, plan: PLAN ? "yearly" : "monthly", ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "TEST live-phase2" });
   const [A, R, P, F] = await Promise.all([CARDS && new Session(au).signIn({ mfa: true }), CARDS && new Session(re).signIn({ mfa: true }), new Session(pa).signIn(), new Session(fr).signIn()]);
   let r;
 
@@ -43,13 +44,15 @@ try {
   }
 
   // ---- free: visible but locked, no card text anywhere ----
+  if (!PLAN) {
   r = await F.get("/flashcards"); ok("free: flashcards visible and locked, no card text", r.status === 200 && /part of the paid plans/.test(r.text) && !/TEST card/.test(r.text));
   r = await F.get(`/flashcards/study?topic=${T.One}`); ok("free: study link goes to Plans", /\/plans/.test(r.loc ?? "") && !/TEST card/.test(r.text), r.loc);
-  r = await F.get("/planner"); ok("free: planner visible, form disabled", r.status === 200 && /<fieldset[^>]*disabled/.test(r.text)); r = await F.get("/planner/new"); ok("free: new plan sends back", /\/planner$/.test(r.loc ?? ""), r.loc);
+  for (const p of ["/planner", "/planner/new"]) { r = await F.get(p); ok(`free: ${p} opens and nothing on it is disabled as a lock`, r.status === 200 && !/<fieldset[^>]*disabled/.test(r.text), `${r.status} ${r.loc}`); }
   for (const [who, u] of [["free", fr], ["paid", pa]]) { const sb = createClient(URL_, ANON, { auth: { persistSession: false } }); await sb.auth.signInWithPassword({ email: u.email, password: PASS });
     const c = await sb.from("flashcards").select("front"); ok(`${who}: the API gives no cards`, !c.data?.length); const s = await sb.rpc("save_card_review", {}); ok(`${who}: the API gives no rating function`, !!s.error);
     const w = await sb.from("own_notes").insert({ student_id: u.id, topic_id: T.One, body: "x" }); ok(`${who}: no direct write to own notes`, !!w.error); }
   r = await P.get("/admin/content/flashcards"); ok("student gets no admin flashcards screen", r.status !== 200, r.status);
+  }
   for (const p of ["/ospe", "/ospe?tab=viva", "/mocks?view=papers"]) { r = await P.get(p); ok(`${p} opens`, r.status === 200, r.status); }
 
   // ---- paid student in a real browser ----
@@ -63,7 +66,7 @@ try {
   await send("Page.enable", {}, S); await send("Runtime.enable", {}, S); await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, S);
   for (const [name, value] of Object.entries(P.jar)) await send("Network.setCookie", { name, value, url: BASE }, S);
   const js = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, S)).result?.value;
-  const until = async (e) => { for (let i = 0; i < 48; i++) { if (await js(`!!(${e})`)) return true; await sleep(250); } return false; };
+  const until = async (e) => { for (let i = 0; i < 100; i++) { if (await js(`!!(${e})`)) return true; await sleep(250); } return false; };
   const open = async (p) => { await send("Page.navigate", { url: BASE + p }, S); await until("document.readyState === 'complete' && !document.querySelector('.sk') && document.querySelector('main')"); await sleep(1200); };
   const text = () => js("document.querySelector('main').innerText"), btn = (t, root = "main") => js(`(() => { const b = [...document.querySelectorAll('${root} button')].find((x) => x.innerText.trim().startsWith(${JSON.stringify(t)}) && !x.disabled && !x.closest('fieldset:disabled')); b?.click(); return !!b; })()`);
   const fill = (sel, v) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : e.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
@@ -93,6 +96,20 @@ try {
 
   }
 
+  if (GATES) {
+  // ---- planner: Free and Monthly use it, the Yearly message comes at Create ----
+  const M = await new Session(mo).signIn(), as = async (who) => { await send("Network.clearBrowserCookies", {}, S); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }, S); };
+  for (const [who, sess, u] of [["free", F, fr], ["monthly", M, mo]]) {
+    await as(sess); await open("/planner/new"); await js("[...document.querySelectorAll('.plan-col input[type=checkbox]')].find((x) => !x.disabled).click()"); await fill('.plan-days input[type="number"]', "4");
+    ok(`${who}: choices change the plan summary, no plan message yet`, /4 days/.test(await js("document.querySelector('.plan-sum').innerText")) && !(await js("!!document.querySelector('dialog.gate[open]')")));
+    await btn("Review plan"); await until("document.querySelector('.plan-list')"); ok(`${who}: the review works too`, await js("!!document.querySelector('.plan-list')")); await btn("Create study plan");
+    ok(`${who}: Create study plan shows the Yearly message with a way to Plans`, await until("document.querySelector('dialog.gate[open]')") && /Yearly/.test(await js("document.querySelector('dialog.gate').innerText")) && await js("!!document.querySelector('dialog.gate a[href=\"/plans\"]')"), await js("document.querySelector('dialog.gate')?.innerText"));
+    ok(`${who}: no plan was saved`, !(await svc.from("study_plans").select("id").eq("student_id", u.id)).data.length);
+    const sb = createClient(URL_, ANON, { auth: { persistSession: false } }); await sb.auth.signInWithPassword({ email: u.email, password: PASS }); ok(`${who}: no plan can be written through the API`, !!(await sb.from("study_plans").insert({ student_id: u.id, starts_on: pkt(), ends_on: pkt(3) })).error);
+  }
+  await as(P);
+  }
+
   if (PLAN) {
   // ---- own notes in the reader ----
   await open(`/read/note/${note.id}`); await until("[...document.querySelectorAll('main button')].some((b) => /Add a note|New note|Write a note/i.test(b.innerText))");
@@ -118,7 +135,7 @@ try {
 
   // ---- expiry: locks again, own things stay ----
   await svc.from("subscriptions").update({ ends_at: new Date(Date.now() - 1000).toISOString(), starts_at: new Date(Date.now() - 864e5).toISOString() }).eq("student_id", pa.id);
-  r = await P.get(`/flashcards/study?topic=${T.One}`); ok("after expiry study is locked", /\/plans/.test(r.loc ?? ""), r.loc); if (CARDS) ok("after expiry the card history is kept", (await review()).length === 2);
+  if (CARDS || PLAN) { r = await P.get(`/flashcards/study?topic=${T.One}`); ok("after expiry study is locked", /\/plans/.test(r.loc ?? ""), r.loc); if (CARDS) ok("after expiry the card history is kept", (await review()).length === 2); }
   if (PLAN) { r = await P.get("/bookmarks?show=notes"); ok("after expiry own notes stay readable", /TEST my private note/.test(r.text)); ok("after expiry the study plan is kept", (await svc.from("study_plans").select("id").eq("student_id", pa.id)).data.length === 1); }
 } catch (e) { ok("the run reached its end", false, e.stack); } finally {
   ws?.close(); chrome?.kill(); await sleep(600); if (dir) try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* Chrome still holds it */ }

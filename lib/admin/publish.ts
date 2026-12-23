@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { r2Configured, r2Delete, r2DeletePrefix } from "@/lib/r2";
+import { r2Configured, r2Delete } from "@/lib/r2";
 import { indexSource } from "@/lib/ai/chunks";
 
 type Opt = { label: string; text: string; explanation: string; is_correct: boolean };
@@ -27,26 +27,26 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
     await db.from("mcq_options").update({ is_correct: false }).eq("mcq_id", e.target_id);
     await db.from("mcq_options").upsert(opts.map((o, i) => ({ ...o, mcq_id: e.target_id, position: i })), { onConflict: "mcq_id,label" });
     if (cur?.image_r2_key && cur.image_r2_key !== image && r2Configured()) await r2Delete(cur.image_r2_key); // replaced image: old object deleted
-  } else if (e.target_kind === "note" || e.target_kind === "chapter") {
-    const table = e.target_kind === "note" ? "notes" : "textbook_chapters";
-    const { data: cur } = await db.from(table).select("r2_key, content_version").eq("id", e.target_id).single();
-    if (p.r2_key) {
-      await db.from(table).update({
-        r2_key: p.r2_key, page_count: p.page_count, extracted_text: p.extracted_text, text_status: "ready", text_error: null,
-        ...(p.title ? { title: p.title } : {}), content_version: (cur?.content_version ?? 1) + 1, reviewer_id: reviewerId,
-      }).eq("id", e.target_id);
-      if (cur?.r2_key && cur.r2_key !== p.r2_key && r2Configured()) await r2Delete(cur.r2_key);
-      // text changed: drop old AI chunks and derived range files; they are rebuilt from the new version
-      await db.from("content_chunks").delete().eq("source_type", e.target_kind).eq("source_id", e.target_id);
-      if (e.target_kind === "chapter" && r2Configured()) await r2DeletePrefix(`derived/${e.target_id}/`);
-    }
-    if (e.target_kind === "chapter" && Array.isArray(p.ticks)) {
-      await db.from("chapter_topics").delete().eq("chapter_id", e.target_id);
-      const ticks = p.ticks as { topic_id: string; page_from: number; page_to: number }[];
-      if (ticks.length) await db.from("chapter_topics").insert(ticks.map((t) => ({ ...t, chapter_id: e.target_id })));
-      if (r2Configured()) await r2DeletePrefix(`derived/${e.target_id}/`);
-    }
-    await indexSource(e.target_kind, e.target_id).catch(() => null); // rebuild AI passages for the new text/ticks; cron retries on failure
-  }
+  } else if (e.target_kind === "note") return applyNote(e.target_id, p as NoteChange, reviewerId);
+  return null;
+}
+
+/** Only what changes is in it, so two changes to the same note never undo each other. */
+export type NoteChange = { title?: string; kind?: "master" | "revision"; topic_id?: string; r2_key?: string; page_count?: number; extracted_text?: string };
+
+/** Writes a change to a note and lets everything that depends on it follow: the old file goes, its flashcards move with it,
+ *  and the AI passages are rebuilt for the new version (the nightly clean-up retries a failure). */
+export async function applyNote(id: string, change: NoteChange, reviewerId?: string): Promise<string | null> {
+  const db = createAdminClient(), { data: cur } = await db.from("notes").select("r2_key, content_version").eq("id", id).single();
+  if (!cur) return "These notes no longer exist.";
+  const { title, kind, topic_id, r2_key, page_count, extracted_text } = change;
+  const { error } = await db.from("notes").update({
+    ...(title && { title }), ...(kind && { kind }), ...(topic_id && { topic_id }),
+    ...(r2_key && { r2_key, page_count, extracted_text, text_status: "ready", text_error: null }), ...(reviewerId && { reviewer_id: reviewerId }), content_version: cur.content_version + 1,
+  }).eq("id", id);
+  if (error) return error.code === "23503" ? "The topic of this change no longer exists." : "Could not save. Nothing was changed.";
+  if (r2_key && cur.r2_key && cur.r2_key !== r2_key && r2Configured()) await r2Delete(cur.r2_key);
+  if (topic_id) await db.from("flashcards").update({ topic_id }).eq("note_id", id);
+  await indexSource(id).catch(() => null);
   return null;
 }

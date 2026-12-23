@@ -17,7 +17,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   if (!s) notFound();
   if (s.submitted_at) redirect(`/mock/${id}/result`);
   const remaining = new Date(s.deadline_at).getTime() - nowMs();           // SERVER clock
-  if (remaining <= 0) { await gradeMock(id, v.id); redirect(`/mock/${id}/result`); } // time is up: graded as-is
+  if (remaining <= 0) { await gradeMock(id); redirect(`/mock/${id}/result`); } // time is up: graded as-is
   const items = await loadQuestions(s.question_ids);
   const answers = (s.answers ?? {}) as Record<string, AnswerState>;
   const places = placesOf(await getCatalog(), items.map((i) => i.topicId)), title = (s.mock_exams as { title: string } | null)?.title ?? "Mock exam";

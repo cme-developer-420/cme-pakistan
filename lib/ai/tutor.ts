@@ -1,7 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { AiError, aiConfigured, aiModelName, chat, embed, embeddingsConfigured } from "@/lib/ai/provider";
 import { MAX_TOKENS, buildMessages, isRefusal, refusalFor, cacheKey, keywordTerms, normalizeQuestion, parseAnswer, squash, type HighlightMode, type Mode } from "@/lib/ai/prompt";
-import { pagesOf } from "@/lib/ai/chunks";
+import { NOTE_KIND, type NoteKind } from "@/lib/student/catalog";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
 import type { Viewer } from "@/lib/auth/session";
@@ -28,7 +29,6 @@ export const toReply = (r: AskResult): AskReply => (r.usage ? { ...r, usage: usa
 type Feature = "chat" | "highlight" | "explain";
 type Ctx = { n: number; text: string; source: Source; key: string; id: string };
 
-const KIND_LABEL: Record<string, string> = { lecture: "Lecture notes", revision: "Revision notes", textbook: "Textbook notes" };
 const monthName = (ymd: string) => new Date(ymd + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 const nextMonthStart = () => { const [y, m] = pktDate().split("-").map(Number); return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`; };
 
@@ -60,13 +60,13 @@ async function retrieve(v: Viewer, question: string, topicId: string | null, lim
   const run = (topic: string | null) => db.rpc("ai_retrieve", { p_terms: terms, p_embedding: vec ? `[${vec.join(",")}]` : null, p_topic: topic, p_limit: limit });
   let { data } = await run(topicId);
   if (topicId && !(data ?? []).length) ({ data } = await run(null));
-  type R = { source_type: string; source_id: string; topic_id: string; page_from: number; page_to: number; chunk_text: string; content_version: number; source_kind: string; source_title: string; topic_title: string };
+  type R = { source_type: string; source_id: string; topic_id: string; page_from: number; page_to: number; chunk_text: string; content_version: number; source_kind: NoteKind; source_title: string; topic_title: string };
   return ((data ?? []) as R[]).filter((r) => seesTest(v.email) || !(isTestTitle(r.source_title) || isTestTitle(r.topic_title))).map((r, i) => ({
     n: i + 1, text: r.chunk_text, id: r.source_id,
     key: `${r.source_type}:${r.source_id}:${r.topic_id}:${r.content_version}:${r.page_from}`,
     source: {
-      label: `${KIND_LABEL[r.source_kind] ?? "Notes"} › ${r.topic_title} › ${r.source_title} · page ${r.page_from}`,
-      href: r.source_type === "note" ? `/read/note/${r.source_id}` : `/read/chapter/${r.source_id}?topic=${r.topic_id}`,
+      label: `${NOTE_KIND[r.source_kind]} › ${r.topic_title} › ${r.source_title} · page ${r.page_from}`,
+      href: `/read/note/${r.source_id}`,
     },
   }));
 }
@@ -74,27 +74,16 @@ async function retrieve(v: Viewer, question: string, topicId: string | null, lim
 /** A highlight must really come from a published CME source the student is reading (not free text). */
 async function verifyHighlight(v: Viewer, from: string, text: string): Promise<Ctx | null> {
   const db = createAdminClient();
-  const [kind, id, topic] = from.split(":");
+  const [kind, id] = from.split(":");
   const t = text.replace(/\s+/g, " ").trim();
   if (t.length < 3 || t.length > 1500 || !/^[0-9a-f-]{36}$/.test(id ?? "")) return null;
   if (kind === "note") {
     const { data: n } = await db.from("notes").select("id, kind, title, status, extracted_text, content_version, topic_id, topics(title)").eq("id", id).maybeSingle();
-    if (n?.status !== "published" || (isTestTitle(n.title) && !seesTest(v.email)) || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
+    const { data: open } = await (await createClient()).from("notes").select("id").eq("id", id).maybeSingle(); // the student's own rights: plan, status, and a topic that is shown
+    if (n?.status !== "published" || !open || (isTestTitle(n.title) && !seesTest(v.email)) || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
     await db.from("highlights").insert({ student_id: v.id, note_id: id, selected_text: t });
     const topicTitle = (n.topics as unknown as { title: string } | null)?.title ?? "Topic";
-    return { n: 1, text: t, id, key: `note:${id}:${n.content_version}`, source: { label: `${KIND_LABEL[n.kind]} › ${topicTitle} › ${n.title}`, href: `/read/note/${id}` } };
-  }
-  if (kind === "chapter" && /^[0-9a-f-]{36}$/.test(topic ?? "")) {
-    const [{ data: c }, { data: tick }] = await Promise.all([
-      db.from("textbook_chapters").select("id, title, status, extracted_text, content_version").eq("id", id).maybeSingle(),
-      db.from("chapter_topics").select("page_from, page_to, topics(title)").eq("chapter_id", id).eq("topic_id", topic).maybeSingle(),
-    ]);
-    if (c?.status !== "published" || !tick || (isTestTitle(c.title) && !seesTest(v.email))) return null;
-    const range = pagesOf(c.extracted_text).slice(tick.page_from - 1, tick.page_to).join(" ");
-    if (!squash(range).includes(squash(t))) return null;
-    await db.from("highlights").insert({ student_id: v.id, chapter_id: id, selected_text: t });
-    const topicTitle = (tick.topics as unknown as { title: string } | null)?.title ?? "Topic";
-    return { n: 1, text: t, id, key: `chapter:${id}:${topic}:${c.content_version}`, source: { label: `Textbook notes › ${topicTitle} › ${c.title}`, href: `/read/chapter/${id}?topic=${topic}` } };
+    return { n: 1, text: t, id, key: `note:${id}:${n.content_version}`, source: { label: `${NOTE_KIND[n.kind as NoteKind]} › ${topicTitle} › ${n.title}`, href: `/read/note/${id}` } };
   }
   return null;
 }

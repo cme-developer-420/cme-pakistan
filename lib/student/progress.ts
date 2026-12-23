@@ -20,7 +20,7 @@ export const getProgressRows = cache(async (): Promise<Map<string, Row>> => {
  */
 export function topicState(cat: Catalog, rows: Map<string, Row>, topicId: string): TopicState {
   const r = rows.get(topicId), c = cat.countOf(topicId);
-  const hasNotes = c.lectures + c.textbooks > 0, hasMcqs = c.mcqs > 0;
+  const hasNotes = c.masters > 0, hasMcqs = c.mcqs > 0;
   if (!hasNotes && !hasMcqs) return "not_started";
   const notesOk = !hasNotes || !!r?.notes_done, mcqsOk = !hasMcqs || !!r?.mcqs_done;
   if (notesOk && mcqsOk && r) return "done";

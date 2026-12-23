@@ -22,10 +22,12 @@ await db.exec(`
   create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select jsonb_build_object('aal', nullif(current_setting('request.jwt.claim.aal', true), '')) $$;
   create role anon nologin; create role authenticated nologin;
   create role service_role nologin bypassrls;
   grant usage on schema public, auth to anon, authenticated, service_role;
-  grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to service_role;
   alter default privileges in schema public grant all on sequences to service_role;
   alter default privileges in schema public grant all on functions to service_role;
@@ -35,15 +37,24 @@ for (const f of readdirSync("supabase/migrations").sort()) {
   // Local stand-in for pgvector: no sized vectors and no HNSW here (both verified on Supabase itself).
   const sql = readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists vector;", "")
     .replace(/vector\(1536\)/g, "vector").replace(/create index if not exists \w+ on [\w.]+ using hnsw \([^)]*\);/g, "");
+  if (f.startsWith("0021")) await db.exec(`insert into topics (subject_id, title) select id, 'TEST before 0021' from subjects limit 1;
+    insert into notes (topic_id, kind, title) select id, k, 'TEST old ' || k from topics, unnest(array['lecture','revision']) k;
+    insert into textbook_chapters (title) values ('TEST old chapter'); insert into chapter_topics select c.id, t.id, 2, 3 from textbook_chapters c, topics t`); // a database that is already in use
   try { await db.exec(sql); ok(`migration ${f} applies`, true); }
   catch (e) { ok(`migration ${f} applies`, false, e.message); process.exit(1); }
+}
+{
+  const kinds = (await db.query(`select title, kind from notes order by title`)).rows.map((x) => `${x.title}=${x.kind}`).join();
+  ok("0021 keeps every note: lecture becomes master, revision stays", kinds === "TEST old lecture=master,TEST old revision=revision", kinds);
+  ok("0021 keeps the textbook chapter and its page range", (await db.query(`select page_from, page_to from chapter_topics`)).rows[0]?.page_to === 3);
+  await db.exec(`delete from chapter_topics; delete from textbook_chapters; delete from notes; delete from topics`);
 }
 await db.exec(`grant all on all tables in schema public to service_role;
   grant all on all sequences in schema public to service_role;
   grant execute on all functions in schema public to service_role;`);
 
-async function as(uid, role, sql, params) {
-  await db.exec(`select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role};`);
+async function as(uid, role, sql, params, aal = "aal1") {
+  await db.exec(`select set_config('request.jwt.claim.sub', '${uid ?? ""}', false), set_config('request.jwt.claim.aal', '${aal}', false); set role ${role};`);
   try { const r = await db.query(sql, params); return { rows: r.rows }; }
   catch (e) { return { error: e.message }; }
   finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false);`); }
@@ -147,7 +158,7 @@ for (let i = 1; i < 12; i++) {
 const noteIds = [];
 for (let i = 0; i < 3; i++) {
   const n = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id)
-    values ($1,'lecture',$2,'test/key.pdf','ready','TEST SECRET TEXT',$3) returning id`, [topic, `TEST note ${i}`, U.author]))[0].id;
+    values ($1,'master',$2,'test/key.pdf','ready','TEST SECRET TEXT',$3) returning id`, [topic, `TEST note ${i}`, U.author]))[0].id;
   await su(`update notes set status='waiting_for_checking' where id=$1`, [n]);
   await su(`update notes set status='published', reviewer_id=$2 where id=$1`, [n, U.reviewer]);
   noteIds.push(n);
@@ -367,7 +378,7 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
 
 // ---- 0020: flashcards, own notes, planner ----
 {
-  const note = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'lecture','TEST card source','k','ready','t',$2) returning id`, [topic, U.author]))[0].id;
+  const note = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'master','TEST card source','k','ready','t',$2) returning id`, [topic, U.author]))[0].id;
   const add = (cols, vals) => suTry(`insert into flashcards (topic_id, kind, front, back, author_id${cols}) values ($1,'qa','TEST front','TEST back',$2${vals})`, [topic, U.author]);
   ok("card without a source is refused", !!(await add("", "")).error);
   ok("card with two sources is refused", !!(await add(", note_id, mcq_id", `,'${note}','${m0}'`)).error);
@@ -397,6 +408,45 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   ok("another student sees no plan and no review", (await n(U.free, "study_plans")) === 0 && (await n(U.free, "study_plan_items")) === 0 && (await n(U.free, "flashcard_reviews")) === 0);
   for (const t of ["flashcard_reviews", "own_notes", "study_plans", "study_plan_items"]) ok(`student cannot write ${t} directly`, !!(await as(U.paid, "authenticated", `delete from ${t}`)).error);
   for (const f of ["flashcard_counts()", "save_card_review(uuid,uuid,timestamptz,real,real,boolean,timestamptz,timestamptz,date,int)", "save_study_plan(uuid,text,date,date,text,date[],jsonb)"]) ok(`student cannot run ${f.split("(")[0]}`, (await su(`select has_function_privilege('authenticated','public.${f}','execute') x`))[0].x === false);
+}
+
+// ---- Master and Revision notes, open topics, MFA inside the database (0021) ----
+{
+  const notes = async (who, sql = "select id from public.notes") => { const x = await as(who, "authenticated", sql); return x.rows ?? x.error; };
+  const sub = (await su(`select subject_id s from topics where id=$1`, [topic]))[0].s, shown = noteIds.slice(0, 2);
+  await su(`update profiles set account_status='active' where id=$1`, [U.paid]);
+  ok("only master and revision exist as kinds", !!(await suTry(`insert into notes (topic_id, kind, title) values ($1,'lecture','x')`, [topic])).error && !!(await suTry(`insert into notes (topic_id, kind, title) values ($1,'textbook','x')`, [topic])).error);
+  ok("a note always belongs to a topic", !!(await suTry(`insert into notes (topic_id, kind, title) values (null,'revision','x')`)).error);
+  const t2 = (await su(`insert into topics (subject_id, title, position) values ($1,'TEST topic two',2) returning id`, [sub]))[0].id;
+  const rev = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'revision','TEST revision','k','ready','TEST SECRET TEXT',$2) returning id`, [topic, U.author]))[0].id;
+  await su(`update notes set status='waiting_for_checking' where id=$1`, [rev]); await su(`update notes set status='published', reviewer_id=$2 where id=$1`, [rev, U.reviewer]);
+  const counts = async (t) => (await as(U.paid, "authenticated", `select masters, revisions from catalog_counts() where topic_id='${t}'`)).rows?.[0];
+  const c1 = await counts(topic); ok("counts per topic: masters and revisions apart", c1?.revisions === 1 && c1?.masters >= 2, JSON.stringify(c1));
+  ok("catalogue lists both kinds and no chapter", (await notes(U.paid, "select distinct kind from notes_catalog() order by kind")).map?.((x) => x.kind).join() === "master,revision");
+  const finds = async (who, q = "secret") => (await notes(who, `select id, kind from search_content('${q}')`)).length;
+  ok("search finds the text for a paid student", (await finds(U.paid)) >= 3);
+  const freeHits = await notes(P.b, "select id from search_content('secret') where kind = 'text'");
+  ok("search shows a free student text only inside the 2 preview notes", freeHits.length === 2 && freeHits.every((x) => shown.includes(x.id)), JSON.stringify(freeHits));
+  const ai = async (t = null) => (await su(`select source_id, source_kind from ai_retrieve('bnp', null, $1, 6)`, [t]));
+  ok("AI passages carry the kind master", (await ai())[0]?.source_kind === "master");
+  await su(`update notes set topic_id=$2 where id=$1`, [noteIds[0], t2]);
+  ok("a moved note is gone from AI until its passages are rebuilt, and never answers for its old topic", (await ai()).length === 0 && (await ai(topic)).length === 0);
+  await su(`update content_chunks set topic_id=$2 where source_id=$1`, [noteIds[0], t2]);
+  ok("after the rebuild it answers for its new topic only", (await ai(t2)).length === 1 && (await ai(topic)).length === 0);
+  await su(`update topics set status='hidden' where id=$1`, [t2]);
+  ok("a hidden topic takes its notes out of the API, catalogue, search and AI", !(await notes(U.paid)).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from notes_catalog()")).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from search_content('secret')")).some((x) => x.id === noteIds[0]) && (await ai()).length === 0);
+  await su(`update topics set status='active' where id=$1`, [t2]); await su(`update subjects set status='hidden' where id=$1`, [sub]);
+  ok("a hidden subject does the same for every topic in it", (await notes(U.paid)).length === 0 && (await finds(U.paid)) === 0 && (await ai()).length === 0);
+  await su(`update subjects set status='active' where id=$1`, [sub]); await su(`update notes set status='hidden' where id=$1`, [noteIds[0]]);
+  ok("a hidden note leaves the API, search and AI", !(await notes(U.paid)).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from search_content('secret')")).some((x) => x.id === noteIds[0]) && (await ai()).length === 0);
+  await su(`update notes set status='published' where id=$1`, [noteIds[0]]);
+  ok("chapters are closed to students", !!(await as(U.paid, "authenticated", "select id from textbook_chapters")).error && !!(await as(U.paid, "authenticated", "select chapter_id from chapter_topics")).error);
+  const team = async (aal) => (await as(U.reviewer, "authenticated", "select id from profiles", undefined, aal)).rows.length;
+  ok("team account with the password only reads just itself; with MFA it reads the list", (await team("aal1")) === 1 && (await team("aal2")) > 1);
+  ok("team account without MFA reads no draft content, payments or audit log", (await as(U.reviewer, "authenticated", "select id from mcqs where status <> 'published'")).rows.length === 0 && (await as(U.reviewer, "authenticated", "select id from payments")).rows.length === 0 && (await as(U.reviewer, "authenticated", "select id from audit_log")).rows.length === 0);
+  ok("a student with a second factor is still a student", (await as(U.paid, "authenticated", "select id from profiles", undefined, "aal2")).rows.length === 1);
+  const keys = (await as(U.paid, "authenticated", "select key from site_settings")).rows.map((x) => x.key);
+  ok("students read only the settings their screens show", keys.includes("bank_details") && !keys.some((k) => /retention|purge|mock_default|bookmark/.test(k)) && !!(await as(U.paid, "authenticated", "select updated_by from site_settings")).error, keys.join());
 }
 
 // ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----

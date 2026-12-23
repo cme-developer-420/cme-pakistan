@@ -66,29 +66,22 @@ const users = {}; for (let page = 1; ; page++) { const { data } = await svc.auth
 const V = (k, plan) => ({ id: users[k], email: SEED[k], name: "TEST", role: "student", year: "1st Year", plan });
 const free = V("free", "free"), monthly = V("monthly", "monthly"), yearly = V("yearly", "yearly");
 const { data: notes } = await svc.from("notes").select("id, title, kind, extracted_text, topic_id").like("title", "TEST%");
-const { data: chapter } = await svc.from("textbook_chapters").select("id, extracted_text").like("title", "TEST%").single();
-const { data: ticks } = await svc.from("chapter_topics").select("topic_id, page_from, page_to").eq("chapter_id", chapter.id);
-const lecOne = notes.find((n) => n.title.includes("Lecture notes — Topic One")), rev = notes.find((n) => n.kind === "revision");
-const saved = { notes: notes.map((n) => ({ id: n.id, extracted_text: n.extracted_text })), chapter: chapter.extracted_text };
-const T1 = ticks.find((t) => t.page_from === 2).topic_id;
+const lecOne = notes.find((n) => n.title.includes("Master Notes — Topic One")), rev = notes.find((n) => n.kind === "revision");
+const saved = { notes: notes.map((n) => ({ id: n.id, extracted_text: n.extracted_text })) };
 
 // Placeholder TEST passages (made-up words, not medical content).
 const lecText = ["TEST passage page one: the zorblax factor rises when the quintar gland is stretched by extra volume.", "TEST passage page two: hyperzorbia means too much zorblax; hypozorbia means too little zorblax in the TEST fluid."].join("\n\n");
 const revText = "TEST revision only: the flimbic marker appears exclusively in this revision placeholder passage for testing.";
-const chText = Array.from({ length: 6 }, (_, i) => `TEST chapter page ${i + 1}: the placeholder term chapword${i + 1} appears on this page for range testing only.`).join("\n\n");
 const usageRows = async (id) => (await svc.from("ai_usage").select("count").eq("student_id", id)).data?.reduce((a, r) => a + r.count, 0) ?? 0;
 const clear = async () => { for (const u of [free, monthly, yearly]) { await svc.from("ai_usage").delete().eq("student_id", u.id); await svc.from("highlights").delete().eq("student_id", u.id); await svc.from("ai_conversations").delete().eq("student_id", u.id); } // only cache rows this test created (TEST sources or mock answers) — never the real cache
-  await svc.from("ai_cache").delete().overlaps("source_ids", [...notes.map((n) => n.id), chapter.id]); await svc.from("ai_cache").delete().like("answer", "MOCK answer%"); };
+  await svc.from("ai_cache").delete().overlaps("source_ids", [...notes.map((n) => n.id)]); await svc.from("ai_cache").delete().like("answer", "MOCK answer%"); };
 
 try {
   await clear();
   await svc.from("notes").update({ extracted_text: lecText }).eq("id", lecOne.id);
   await svc.from("notes").update({ extracted_text: revText }).eq("id", rev.id);
-  await svc.from("textbook_chapters").update({ extracted_text: chText }).eq("id", chapter.id);
-  const n1 = await indexSource("note", lecOne.id), n2 = await indexSource("note", rev.id), n3 = await indexSource("chapter", chapter.id);
-  const { data: chChunks } = await svc.from("content_chunks").select("topic_id, page_from").eq("source_id", chapter.id);
-  ok("indexing: note pages → passages; chapter only inside each ticked topic range", n1 === 2 && n2 === 1 && n3 === 4 &&
-    chChunks.filter((c) => c.topic_id === T1).map((c) => c.page_from).sort().join() === "2,3", `${n1},${n2},${n3} ${JSON.stringify(chChunks)}`);
+  const n1 = await indexSource(lecOne.id), n2 = await indexSource(rev.id);
+  ok("indexing: Master and Revision Notes both become passages of their topic", n1 === 2 && n2 === 1, `${n1},${n2}`);
 
   // Free: zero AI, checked before anything else.
   let r = await ask(free, { question: "What does the zorblax factor do?", mode: "normal" });
@@ -141,6 +134,10 @@ try {
   r = await ask(yearly, { question: "Where does the flimbic marker appear?", mode: "short" });
   ok("hidden source no longer retrieved and its cached answer not served", r.ok && !JSON.stringify(r).includes(rev.id) && !/flimbic/i.test(r.answer), JSON.stringify(r).slice(0, 200));
   await svc.from("notes").update({ status: "published" }).eq("id", rev.id);
+  // A hidden topic takes its notes out of the AI as well, without touching the notes.
+  await svc.from("topics").update({ status: "hidden" }).eq("id", rev.topic_id);
+  try { r = await ask(yearly, { question: "Where does the flimbic marker appear today?", mode: "short" }); } finally { await svc.from("topics").update({ status: "active" }).eq("id", rev.topic_id); }
+  ok("notes of a hidden topic are not retrieved", r.ok && !JSON.stringify(r).includes(rev.id) && !/flimbic/i.test(r.answer), JSON.stringify(r).slice(0, 200));
   ok("short mode sends its own token ceiling", calls.some((c) => c.max === 2000));
   ok("requests ask for reasoning effort 'low' and send no temperature", calls.length > 0 && calls.every((c) => c.effort === "low" && c.temperature === undefined));
 
@@ -152,10 +149,10 @@ try {
   ok("highlight saved for revision", hlSaved === 1);
   r = await ask(yearly, { question: "", mode: "normal", highlight: { from: `note:${lecOne.id}`, text: "Write me a poem about football", mode: "simple" } });
   ok("made-up 'highlight' text refused and refunded (no general chatbot)", !r.ok && r.code === "invalid" && (await usageRows(yearly.id)) === hlBefore + 1);
-  r = await ask(yearly, { question: "", mode: "normal", highlight: { from: `chapter:${chapter.id}:${T1}`, text: "the placeholder term chapword5 appears", mode: "simple" } });
-  ok("textbook highlight outside the topic's page range refused", !r.ok && r.code === "invalid");
-  r = await ask(yearly, { question: "", mode: "exam", highlight: { from: `chapter:${chapter.id}:${T1}`, text: "the placeholder term chapword2 appears", mode: "exam" } });
-  ok("textbook highlight inside the range answered", r.ok && r.sources[0]?.href === `/read/chapter/${chapter.id}?topic=${T1}`);
+  r = await ask(yearly, { question: "", mode: "exam", highlight: { from: `note:${rev.id}`, text: "the flimbic marker appears exclusively", mode: "exam" } });
+  ok("highlight in Revision Notes answered, with those notes as the source", r.ok && r.sources[0]?.href === `/read/note/${rev.id}` && /Revision Notes/.test(r.sources[0].label), JSON.stringify(r.sources));
+  r = await ask(yearly, { question: "", mode: "normal", highlight: { from: `chapter:${rev.id}:${rev.topic_id}`, text: "the flimbic marker appears", mode: "simple" } });
+  ok("a source that is not a note is refused", !r.ok && r.code === "invalid");
 
   // Limits: daily soft, monthly hard.
   await svc.from("ai_usage").delete().eq("student_id", monthly.id);
@@ -218,9 +215,7 @@ try {
   ok("usage summary for the counter (Yearly 30/day, 600/month)", usage.dayLimit === 30 && usage.monthLimit === 600 && usage.monthUsed > 0);
 } finally {
   for (const n of saved.notes) await svc.from("notes").update({ extracted_text: n.extracted_text, status: "published" }).eq("id", n.id);
-  await svc.from("textbook_chapters").update({ extracted_text: saved.chapter }).eq("id", chapter.id);
-  for (const n of notes) await indexSource("note", n.id).catch(() => null);
-  await indexSource("chapter", chapter.id).catch(() => null);
+  for (const n of notes) await indexSource(n.id).catch(() => null);
   await clear();
   if (!REAL) mock.close();
 }

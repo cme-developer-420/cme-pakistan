@@ -36,7 +36,7 @@ export default async function QBank({ searchParams }: { searchParams: Promise<Sc
         <section className="card" aria-label="Choose practice mode"><header className="card-head"><Icon name="target" size={26} /><div><h2>Choose practice mode</h2><p>Pick how you want to practise.</p></div></header>
           <div className="picks">
             <label className="pick mode"><input type="radio" name="mode" value="practice" defaultChecked={sp.mode !== "tutor"} /><span className="mini"><Icon name="checkfile" size={22} /></span><span><b>Practice mode</b><small>No explanations, no notes and no correct answers until the end.</small></span><span className="tag">Exam-like</span></label>
-            <label className="pick mode"><input type="radio" name="mode" value="tutor" defaultChecked={sp.mode === "tutor"} /><span className="mini"><Icon name="cap" size={22} /></span><span><b>Tutor mode</b><small>Every option explained after you answer, with lecture and textbook notes at hand.</small></span><span className="tag">Guided learning</span></label>
+            <label className="pick mode"><input type="radio" name="mode" value="tutor" defaultChecked={sp.mode === "tutor"} /><span className="mini"><Icon name="cap" size={22} /></span><span><b>Tutor mode</b><small>Every option explained after you answer, with your notes at hand.</small></span><span className="tag">Guided learning</span></label>
           </div>
           <button className="btn wide">Start practice<Icon name="arrow" size={17} /></button></section>
       </form>);

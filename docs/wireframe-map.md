@@ -21,7 +21,7 @@ behaviour. *Not built*: a locked decision forbids it.
 | L9 | Subtopic level under Topic | Hierarchy ends at Topic (locked). Subtopic screens show the topics of a subject |
 | L10 | Five subjects | Six, with Minors (locked) |
 | L11 | "Block II", Block B = CVS etc. | Block A Foundation + Blood, B MSK, C CVS + Respiratory (locked) |
-| L12 | "CME Notes / Textbook" tabs | "Lecture notes / Textbook notes" (locked names) |
+| L12 | "CME Notes / Textbook" tabs | "Master Notes / Revision Notes" (locked names, 23 Dec 2026) |
 | L13 | Emoji (waving hand, flame) | Line icons (locked) |
 | L14 | Purple admin portal with 9 sections | Five sections, navy (`docs/ADMIN-PANEL.md`, locked) |
 | L15 | 4-step onboarding | One sign-up form with the locked fields |
@@ -35,7 +35,7 @@ Top bar: search box with shortcut hint, "Quick actions" menu, bell, avatar with 
 
 **Sidebar.** The drawings use five different lists. The list built is the one from the most detailed screens (p1b, p2b to p6a, p18 to p21),
 plus the items only the Notes and Quiz Builder pages draw:
-Dashboard, Curriculum, MCQ Bank, Tutor Mode, Quiz Builder, CME Notes, Textbook notes, Flashcards, Mock Exams, OSPE / Viva;
+Dashboard, Curriculum, MCQ Bank, Quiz Builder, Notes, Flashcards, Mock Exams, OSPE / Viva;
 line; Saved Work, Analytics, Planner, Settings, Help & Support.
 "Mistake Book" and "Bookmarks" are inside Saved Work, as p1a panel 12 draws them. Plans is in the avatar menu ("Subscription & Payment", same panel) and in the Free card.
 **Phone.** No phone drawing exists. Locked rule: bottom bar with the doctor at its right end; drawn sections stack in reading order.
@@ -77,7 +77,7 @@ Gaps: a daily question target ("72/100"), exam date, exam readiness formula and 
 **p2a** light version of p1a. **p2b Tutor Mode**: `/session/[id]` (tutor)
 1. Breadcrumb. 2. Banner with chips. 3. Three columns. Left: "MCQ Navigator", set name, progress, legend with counts, 5-wide grid with state marks, bar at the foot (flag, "Question 12 of 20", back, next).
 Middle: Q number, place, bookmark, flag, more; stem; options; the chosen option opens with its explanation; correct answer bar; explanation.
-Right: Lecture notes | Textbook notes tabs.
+Right: Master Notes | Revision Notes tabs.
 Conflicts: L3, L4, L12. Kept: public MCQ ID on the question (locked), all options explained after answering (locked).
 Separate "High-yield reasoning" text and diagram: no such field in the MCQ record. The explanation is the per-option text.
 
@@ -128,7 +128,7 @@ Status: Real (needs migration 0020). Admin side: cards are written or AI-drafted
 **p11a Notes, subjects of a module**: `/notes?kind=…&module=…`. Title with three kind buttons at the right; breadcrumb; navy band (icon, module, "Block A, Revision notes"); Select a subject: 6 cards (icon, name, picture, arrow).
 
 ## Page 12
-**p12a Notes home**: `/notes`. Title; navy banner with picture and 3 points; three cards Lecture / Textbook / Revision notes. "Expert reviewed" is kept as "Checked by a second person" (true: author is never the reviewer).
+**p12a Notes home**: `/notes`. Title; navy banner with picture and 3 points; two cards Master Notes / Revision Notes. "Expert reviewed" is kept as "Checked by a second person" (true: author is never the reviewer).
 **p12b Notes, a block**: `/notes?kind=…&block=…`. Title; Block A/B/C tabs; breadcrumb; navy band with progress and counts; Select a module: cards with icon, counts, progress, arrow.
 
 ## Page 13
@@ -136,7 +136,7 @@ Status: Real (needs migration 0020). Admin side: cards are written or AI-drafted
 
 ## Page 14
 **p14a Notes reader**: `/read/note/[id]`, `/read/chapter/[id]`. Breadcrumb; topic title with bookmark; previous / next / full screen; tabs of the topic; Ask AI and Bookmark at the right; three columns: Contents | page | Notes & highlights (My notes, Highlights, Add a new note). Selecting text: Highlight, Add note, Ask AI, copy.
-Conflicts: L6, L12. High-yield and Mind map tabs: no such content kind. Tabs are Lecture notes / Textbook notes / Revision notes / MCQs.
+Conflicts: L6, L12. High-yield and Mind map tabs: no such content kind. Tabs are Master Notes / Revision Notes / MCQs.
 Own notes specified: attached to a topic, private, kept after expiry, paid. Status: Real (needs migration 0020; the highlights table already exists).
 **p14b Notes, topics of a subject**: `/notes?kind=…&subject=…`. Light banner; breadcrumb; band with counts; Select a topic: search, order, grid / list; picture cards. "All systems" filter: no such field.
 
@@ -205,7 +205,7 @@ Pictures: `docs/wireframe-correction/after`. Before: `docs/wireframe-rebuild/aft
 | Flashcards home / block | Title above the block picture (p10a); "Your progress" at the top right; heart card in the block banner (p9b) |
 | Mock Exams home | Picture on top, navy foot (p17b) |
 | Planner without a plan | Opens the plan form (p8a) directly |
-| Tutor Mode without an open session | Its own start page: modules and their subjects. Not drawn; replaces the jump to the MCQ Bank |
+| Tutor Mode | No menu entry and no start page (23 Dec 2026): chosen in Quiz Builder, on a topic or in the MCQ Bank |
 | Landing | No picture: the drawing in p2a is only 210 px wide and no landing file was supplied. The text is centred until one is |
 | Log in, sign up | Not drawn. White and light blue, feature list at the left, form at the right |
 | Footer | Not drawn; asked for in the brief |

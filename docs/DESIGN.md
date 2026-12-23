@@ -29,7 +29,7 @@ decisions win**. Corrections that override the wireframes:
   states, progress + timer), MIDDLE MCQ + options (explanation appears
   ONLY after the student selects an option), RIGHT side first shows
   only an **"Open notes" button** — the notes panel with
-  **Lecture notes | Textbook notes** tabs appears ONLY after clicking
+  **Master Notes | Revision Notes** tabs appears ONLY after clicking
   it (flow locked, Faizan 18 Dec 2026 night).
   Notes on both sides (the V4 prototype Tutor screenshots) is
   superseded — do not copy that layout. Reference:
@@ -90,13 +90,13 @@ Student:
    Analytics, not here. (Wireframe dashboard was overloaded — do not copy.)
 4. Curriculum browse: Block → Module → Subject → Topic, all six subjects
    incl. **Minors** in every module.
-5. Topic hub: lecture notes, textbook-notes part, MCQs, counts, completion,
+5. Topic hub: Master Notes, Revision Notes, MCQs, counts, completion,
    coming-soon states.
 6. QBank flow: hierarchy → topic → Tutor/Practice choice.
 7. Tutor mode: desktop 3 panels (LEFT question palette/attempts grid
    with progress + timer | MIDDLE MCQ + options, explanation only
    after an option is selected | RIGHT "Open notes" button first,
-   notes panel with Lecture notes / Textbook notes tabs only after
+   notes panel with Master Notes / Revision Notes tabs only after
    clicking it); mobile same flow (Question with "Open notes" button /
    Notes / Palette). MCQ ID (`CME-1042`) shown small on every
    question. See `tutor-mode-corrected-reference.webp` (shows the
@@ -107,10 +107,8 @@ Student:
    autosave indicator), results + review.
 10. Quiz Builder: content tree with cross-module multi-select, count,
     mode, pool (new/wrong/bookmarked/mix), then Tutor/Practice flow.
-11. Notes tab: textbook / lecture / revision lists by hierarchy; notes
-    reader (in-site PDF viewer only, **no download**; lecture notes =
-    separate PDF per topic; textbook notes = only the page range set
-    for that topic; text/document PDFs, highlight + Ask AI on selected
+11. Notes: Master Notes and Revision Notes by hierarchy; notes
+    reader (in-site PDF viewer only, **no download**; text/document PDFs, highlight + Ask AI on selected
     text, saved highlights).
 12. AI Tutor chat: messages, source citations, limit counter
     (today/month remaining), refusal state, locked state for Free.
@@ -138,9 +136,7 @@ Settings in same clean style, no reference image):
     processing, orphans) + connection status (database/R2/AI) —
     no decorative charts.
 21. Content: structure/topics/learning objectives, MCQs (+ID search,
-    bulk import), lecture notes (separate PDF per topic) / textbook
-    notes (chapter uploaded once, tick mapping + page range per topic)
-    / revision notes, mock exams, free-preview picker, Removed list.
+    bulk import), Master and Revision Notes (one PDF, one topic), mock exams, free-preview picker, Removed list.
 22. Check & Publish: review queue, author cannot publish own work.
 23. Students: payments to verify, student plan/expiry/usage, signup
     details (WhatsApp/college/university/year), device

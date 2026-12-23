@@ -77,16 +77,11 @@ every table, default deny. Indicative tables — keep names clear, add
   reference them without moving content or progress.
 
 ### Content
-- `notes` — topic_id (nullable for revision), kind
-  (lecture/textbook/revision), title, R2 key, page count, extracted_text,
+- `notes` — topic_id (required), kind (master/revision, migration 0021), title, R2 key, page count, extracted_text,
   status (draft/waiting_for_checking/published/hidden/removed — final enum everywhere), plan_tag (free_preview/paid), author_id,
   reviewer_id, published_at, content_version.
-- `textbook_chapters` — note_id, chapter title/order, R2 key, page range.
-- `chapter_topics` — chapter_id, topic_id (tick mapping; **page range
-  set per topic** so students see only the related pages of the chapter,
-  never the whole book; viewer enforces the range server-side; one
-  chapter upload serves many topics). Lecture notes are separate PDFs
-  per topic (`notes.topic_id`), never a bundle.
+- `textbook_chapters`, `chapter_topics` — closed on 23 Dec 2026: kept only as
+  the record of what became Master Notes. No student access, nothing writes.
 - `mcqs` — topic_id, **public_id** (unique, visible, format `CME-1042`;
   assigned on first publish, never changed, never reused; student error
   reports and admin search use it; separate from internal UUID), stem,
@@ -170,9 +165,7 @@ every table, default deny. Indicative tables — keep names clear, add
 - Extraction/indexing failures surface in admin with retry; unpublished
   until the team publishes.
 - Student reading: server checks plan → presigned URL (minutes) →
-  in-site viewer only. **No download.** Lecture notes show only that
-  topic's PDF; textbook notes show only the page range set for that
-  topic, enforced server-side (never a URL exposing the whole chapter).
+  in-site viewer only. **No download.** 
   Browser caching headers set so repeat views are cheap; signed URLs
   still expire.
 

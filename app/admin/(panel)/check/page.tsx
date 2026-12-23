@@ -3,35 +3,36 @@ import Link from "next/link";
 import { Empty } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { NOTE_KIND, type NoteKind } from "@/lib/student/catalog";
 import { approveBatch } from "./actions";
 
-type Item = { kind: string; id: string; title: string; topic: string; author: string | null; at: string; mine: boolean; batch?: string | null };
+type Item = { kind: string; id: string; title: string; topic: string; author: string | null; at: string; mine: boolean; what?: string; batch?: string | null };
 
-const KIND: Record<string, string> = { mcq: "MCQ", note: "Notes", chapter: "Textbook chapter", mock: "Mock exam", edit: "Change", card: "Flashcard" };
+const KIND: Record<string, string> = { mcq: "MCQ", mock: "Mock exam", edit: "Change", card: "Flashcard" };
 
 export default async function CheckPage({ searchParams }: { searchParams: Promise<{ published?: string; sentback?: string; error?: string; skipped?: string }> }) {
   const me = await requireAdmin(["reviewer", "superadmin"]);
   const sp = await searchParams;
   const db = createAdminClient();
   const w = "waiting_for_checking";
-  const [m, n, c, k, e, f, team] = await Promise.all([
+  const [m, n, k, e, f, team] = await Promise.all([
     db.from("mcqs").select("id,public_id,stem,author_id,created_at,import_batch_id,topics(title)").eq("status", w).order("created_at").limit(300),
     db.from("notes").select("id,title,kind,author_id,created_at,topics(title)").eq("status", w).order("created_at").limit(100),
-    db.from("textbook_chapters").select("id,title,author_id,created_at").eq("status", w).order("created_at").limit(100),
     db.from("mock_exams").select("id,title,author_id,created_at").eq("status", w).order("created_at").limit(100),
     db.from("content_edits").select("id,target_kind,target_id,author_id,created_at").eq("status", w).order("created_at").limit(100),
     db.from("flashcards").select("id,front,author_id,created_at,topics(title)").eq("status", w).order("created_at").limit(300),
     db.from("profiles").select("id, display_name").neq("role", "student"),
   ]);
+  const ids = (e.data ?? []).map((x) => x.target_id), [cn, cq] = ids.length ? await Promise.all([db.from("notes").select("id,title").in("id", ids), db.from("mcqs").select("id,public_id,stem").in("id", ids)]) : [{ data: [] }, { data: [] }];
+  const changed = new Map([...(cn.data ?? []).map((x) => [x.id, x.title] as const), ...(cq.data ?? []).map((x) => [x.id, `${x.public_id ?? ""} ${x.stem.slice(0, 80)}`] as const)]);
   const name = Object.fromEntries((team.data ?? []).map((t) => [t.id, t.display_name]));
   const t = (x: unknown) => (x as { title: string } | null)?.title ?? "";
   const items: Item[] = [
     ...(m.data ?? []).map((x) => ({ kind: "mcq", id: x.id, title: `${x.stem.slice(0, 90)}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id, batch: x.import_batch_id })),
-    ...(n.data ?? []).map((x) => ({ kind: "note", id: x.id, title: `${x.title}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
-    ...(c.data ?? []).map((x) => ({ kind: "chapter", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(n.data ?? []).map((x) => ({ kind: "note", what: NOTE_KIND[x.kind as NoteKind], id: x.id, title: `${x.title}`, topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
     ...(k.data ?? []).map((x) => ({ kind: "mock", id: x.id, title: `${x.title}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
     ...(f.data ?? []).map((x) => ({ kind: "card", id: x.id, title: x.front.slice(0, 90), topic: t(x.topics), author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
-    ...(e.data ?? []).map((x) => ({ kind: "edit", id: x.id, title: `Change to published ${x.target_kind}`, topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
+    ...(e.data ?? []).map((x) => ({ kind: "edit", id: x.id, title: changed.get(x.target_id) ?? "A published question", what: x.target_kind === "note" ? "Change to notes" : "Change to a question", topic: "", author: name[x.author_id ?? ""], at: x.created_at, mine: x.author_id === me.id })),
   ];
   const batches = new Map<string, Item[]>();
   for (const i of items) if (i.batch) batches.set(i.batch, [...(batches.get(i.batch) ?? []), i]);
@@ -55,7 +56,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
         {single.length > 0 && <div className="card table-wrap"><table className="t"><thead><tr><th>What</th><th>Kind</th><th>Topic</th><th>Author</th><th>Sent</th></tr></thead><tbody>
           {single.map((i) => (
             <tr key={i.kind + i.id}><td><Link href={`/admin/check/${i.kind}/${i.id}`}><b>{i.title}</b></Link>{i.mine && <span className="muted"> (yours)</span>}</td>
-              <td>{KIND[i.kind]}</td><td>{i.topic}</td><td>{i.author ?? ""}</td><td>{pktDay(i.at)}</td></tr>
+              <td>{i.what ?? KIND[i.kind]}</td><td>{i.topic}</td><td>{i.author ?? ""}</td><td>{pktDay(i.at)}</td></tr>
           ))}
         </tbody></table></div>}
       </div>

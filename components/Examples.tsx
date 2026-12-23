@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
  *  (docs/ai-test-results/gpt-6-luna.md, questions 17 and 6), word for word. */
 
 export function ExampleAnswers() {
-  const src = <div className="answer-src"><Icon name="book" size={14} /><div>Source: Heart failure, lecture notes</div></div>;
+  const src = <div className="answer-src"><Icon name="book" size={14} /><div>Source: Heart failure, Master Notes</div></div>;
   return (
     <section className="example" aria-label="Example conversation">
       <div className="example-head"><b>Example conversation</b><span>English and Roman Urdu</span></div>

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  ["/admin/content", "Structure & topics"], ["/admin/content/mcqs", "MCQs"], ["/admin/content/notes", "Lecture & revision notes"],
-  ["/admin/content/chapters", "Textbook chapters"], ["/admin/content/mocks", "Mock exams"], ["/admin/content/flashcards", "Flashcards"],
+  ["/admin/content", "Structure & topics"], ["/admin/content/mcqs", "MCQs"], ["/admin/content/notes", "Notes"],
+  ["/admin/content/mocks", "Mock exams"], ["/admin/content/flashcards", "Flashcards"],
   ["/admin/content/preview", "Free preview"], ["/admin/content/removed", "Removed"],
 ] as const;
 

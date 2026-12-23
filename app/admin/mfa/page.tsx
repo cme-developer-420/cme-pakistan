@@ -9,7 +9,7 @@ export default async function MfaPage() {
   await requireAdmin(undefined, { allowWithoutMfa: true });
   return (
     <div className="auth-solo">
-      <Wordmark width={140} priority />
+      <Wordmark width={190} priority />
       <div className="auth-card">
         <h1>Extra check for the team</h1>
         <p className="muted">Admin accounts need a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy).</p>

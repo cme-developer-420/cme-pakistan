@@ -54,19 +54,18 @@ export async function saveMockAnswer(sessionId: string, mcqId: string, optionId:
   return { ok: !error };
 }
 
-/** Server grading. Also called automatically when the page is opened after the deadline. */
-export async function gradeMock(sessionId: string, studentId: string): Promise<void> {
-  const db = createAdminClient();
-  const { data: s } = await db.from("mock_sessions").select("*").eq("id", sessionId).eq("student_id", studentId).single();
+/** Server grading of the student's own exam. Also called automatically when the page is opened after the deadline. */
+export async function gradeMock(sessionId: string): Promise<void> {
+  const db = createAdminClient(), s = await mine(sessionId);
   if (!s || s.submitted_at) return;
   const keys = await loadKeys(s.question_ids);
   const { data: qs } = await db.from("mcqs").select("id,topic_id").in("id", s.question_ids);
   const topic = new Map((qs ?? []).map((q) => [q.id, q.topic_id]));
-  const answers = s.answers as Record<string, AnswerState>;
+  const answers = s.answers;
   let score = 0;
   const rows = s.question_ids.filter((id: string) => answers[id]?.o).map((id: string) => {
     const a = answers[id]; const correct = a.o === keys[id]?.correctId; if (correct) score++;
-    return { studentId, mcqId: id, topicId: topic.get(id)!, chosenOptionId: a.o!, isCorrect: correct, seconds: a.s ?? 0, confidence: a.c ?? null, assisted: false, mode: "mock" as const, area: "mock" as const, sessionId };
+    return { studentId: s.student_id, mcqId: id, topicId: topic.get(id)!, chosenOptionId: a.o!, isCorrect: correct, seconds: a.s ?? 0, confidence: a.c ?? null, assisted: false, mode: "mock" as const, area: "mock" as const, sessionId };
   });
   // claim the submission first so a double submit cannot grade twice
   const { data: claimed } = await db.from("mock_sessions").update({ submitted_at: new Date().toISOString(), score, total: s.question_ids.length }).eq("id", sessionId).is("submitted_at", null).select("id");
@@ -74,7 +73,6 @@ export async function gradeMock(sessionId: string, studentId: string): Promise<v
 }
 
 export async function submitMock(sessionId: string) {
-  const v = await requireViewer();
-  if (await mine(sessionId)) await gradeMock(sessionId, v.id);
+  await gradeMock(sessionId);
   redirect(`/mock/${sessionId}/result`);
 }

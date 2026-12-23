@@ -7,9 +7,12 @@ export type Topic = { id: string; title: string; position: number; subject_id: s
 export type Subject = { id: string; title: string; position: number; module_id: string };
 export type Module = { id: string; title: string; position: number; block_id: string };
 export type Block = { id: string; title: string; position: number };
-export type NoteItem = { kind: "lecture" | "textbook" | "revision"; id: string; title: string; topic_id: string | null; locked: boolean };
-/** lectures/textbooks drive "topic completed"; `notes` is what the student sees listed on the topic (all three kinds). */
-export type Counts = { mcqs: number; lectures: number; textbooks: number; notes: number };
+/** The two kinds of notes (Faizan, 23 Dec 2026). */
+export const NOTE_KIND = { master: "Master Notes", revision: "Revision Notes" } as const;
+export type NoteKind = keyof typeof NOTE_KIND;
+export type NoteItem = { kind: NoteKind; id: string; title: string; topic_id: string; locked: boolean };
+/** Master Notes drive "topic completed"; `notes` is what the student sees listed on the topic (both kinds). */
+export type Counts = { mcqs: number; masters: number; notes: number };
 
 const by = <T extends { position: number; title: string }>(a: T[]) => [...a].sort((x, y) => x.position - y.position || x.title.localeCompare(y.title));
 
@@ -27,13 +30,15 @@ export const getCatalog = cache(async () => {
   ]);
   const show = (x: { title: string }) => seesTest(viewer.email) || !isTestTitle(x.title);
   const notes = ((n.data ?? []) as NoteItem[]).filter(show);
-  const counts = new Map<string, Counts>(((c.data ?? []) as { topic_id: string; mcqs: number; lectures: number; textbooks: number }[])
-    .map((r) => [r.topic_id, { mcqs: r.mcqs, lectures: r.lectures, textbooks: r.textbooks, notes: 0 }]));
-  for (const x of notes) { const k = x.topic_id && counts.get(x.topic_id); if (k) k.notes++; }
+  const counts = new Map<string, Counts>(((c.data ?? []) as { topic_id: string; mcqs: number; masters: number }[])
+    .map((r) => [r.topic_id, { mcqs: r.mcqs, masters: r.masters, notes: 0 }]));
+  for (const x of notes) { const k = counts.get(x.topic_id); if (k) k.notes++; }
+  // Hiding a block, module or subject hides everything under it, so no total counts what no page shows.
+  const inside = <T extends object>(rows: T[], up: { id: string }[], key: keyof T) => { const ids = new Set<unknown>(up.map((x) => x.id)); return rows.filter((x) => ids.has(x[key])); };
+  const blocks = by((b.data ?? []) as Block[]), modules = by(inside((m.data ?? []) as Module[], blocks, "block_id")), subjects = by(inside((s.data ?? []) as Subject[], modules, "module_id"));
   return {
-    blocks: by((b.data ?? []) as Block[]), modules: by((m.data ?? []) as Module[]), subjects: by((s.data ?? []) as Subject[]),
-    topics: by(((t.data ?? []) as Topic[]).filter(show)), notes,
-    countOf: (id: string): Counts => counts.get(id) ?? { mcqs: 0, lectures: 0, textbooks: 0, notes: 0 },
+    blocks, modules, subjects, topics: by(inside(((t.data ?? []) as Topic[]).filter(show), subjects, "subject_id")), notes,
+    countOf: (id: string): Counts => counts.get(id) ?? { mcqs: 0, masters: 0, notes: 0 },
   };
 });
 export type Catalog = Awaited<ReturnType<typeof getCatalog>>;
@@ -64,5 +69,5 @@ export const getOpenTopics = cache(async (): Promise<Set<string> | null> => {
   const [viewer, cat] = await Promise.all([requireViewer(), getCatalog()]);
   if (viewer.plan !== "free") return null;
   const { data } = await (await createClient()).from("mcqs").select("topic_id").limit(100);
-  return new Set([...(data ?? []).map((m) => m.topic_id as string), ...cat.notes.filter((n) => !n.locked && n.topic_id).map((n) => n.topic_id!)]);
+  return new Set([...(data ?? []).map((m) => m.topic_id as string), ...cat.notes.filter((n) => !n.locked).map((n) => n.topic_id)]);
 });

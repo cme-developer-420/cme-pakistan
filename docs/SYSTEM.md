@@ -38,23 +38,16 @@ Hierarchy: **Year → Block → Module → Subject → Topic.** KMU order.
 Same six subjects in every module: Physiology, Anatomy, Biochemistry,
 Histology, Embryology, Minors. Topics are module-specific.
 
-- Topic is the core unit. Chapter is only an address inside textbook
-  notes, never student navigation.
-- **Topic hub**: opening a topic shows lecture notes, linked textbook-notes
-  part, MCQs, counts, completion state. Missing resources show
+- Topic is the core unit.
+- **Topic hub**: opening a topic shows its Master Notes, Revision Notes,
+  MCQs, counts, completion state. Missing resources show
   "coming soon", never as available. Phase 2 adds flashcards/past papers
   to the same hub.
-- **Lecture notes are a separate PDF per topic** (locked 18 Dec 2026
-night): the student opening a topic sees only that topic's lecture
-PDF. **Textbook notes are the related portion only**, never the whole
-book: the team uploads a textbook chapter PDF **once** in the admin
-panel, ticks it to every topic it covers, and sets the **page range
-for each topic**; the viewer shows only those pages for that topic,
-enforced server-side. One upload, many topics — the team never cuts a
-separate file per topic.
-  Textbook notes appear inside their ticked topics automatically and in
-  the Notes tab; lecture notes are read inside the website. Revision notes:
-  third kind in the Notes tab. Homepage **Notes** tab holds all three.
+- **Two kinds of notes only (locked, Faizan 23 Dec 2026): Master Notes and
+  Revision Notes.** Every note is one PDF, uploaded to exactly one topic; a
+  topic can have several. There are no lecture notes, textbook notes or
+  textbook chapters any more (old ones became Master Notes, migration 0021
+  and `scripts/convert-textbooks.mjs`). The sidebar has one entry, "Notes".
 - Every MCQ belongs to exactly one topic (plus subject/module/block via the
   hierarchy), so weak topics can be practised immediately.
 - Topic completed = notes done AND MCQs done. This drives the tracker.
@@ -116,7 +109,8 @@ Three areas, same two modes everywhere:
   mixing freely across modules (e.g. two subjects from one module plus more
   from another), chooses question count, Tutor/Practice mode, and question
   pool: new / previously wrong / bookmarked / mix. Selects from the
-  existing bank only; **never generates MCQs**. Free students see it locked.
+  existing bank only; **never generates MCQs**. Free students can use the
+  form; the paid-plan message comes at Create quiz (server-enforced).
 
 **Tutor mode layout (corrected and locked, Faizan 18 Dec 2026 night):**
 desktop three panels — **LEFT question palette / attempts navigator**
@@ -126,7 +120,7 @@ in distinct colours; progress "12 of 50" + timer), **MIDDLE the MCQ**
 (stem, options, Previous/Next; per-option explanation appears ONLY
 after the student selects an option — never before),
 **RIGHT side first shows only an "Open notes" button/option; the notes
-panel (two tabs: Lecture notes | Textbook notes) appears ONLY after
+panel (two tabs: Master Notes | Revision Notes) appears ONLY after
 the student clicks it** (flow locked, Faizan 18 Dec 2026 night).
 Opening notes before answering counts as help = assisted attempt.
 Notes are NEVER on both sides — the earlier prototype layout
@@ -134,7 +128,7 @@ Notes are NEVER on both sides — the earlier prototype layout
 it. Reference image: `prototype-reference/tutor-mode-corrected-reference.webp`
 (generated mockup with dummy data — layout reference only, its dummy
 text/numbers are not content). Mobile: same flow — Question (with "Open notes" button; notes view
-with Lecture|Textbook tabs only after tapping it) / Palette (grid
+with Master|Revision tabs only after tapping it) / Palette (grid
 reachable without losing the current question). Practice and Mock keep their exam layout with the
 same palette component; no notes there.
 **Practice mode** (testing): exam-style; correct answers and explanations
@@ -161,7 +155,7 @@ IDs and small numbers only — never copies of question text.
 
 ### 4.2 Topic hub study flow
 
-Topic page: lecture notes, textbook-notes part, MCQ entry (Tutor/Practice),
+Topic page: Master Notes, Revision Notes, MCQ entry (Tutor/Practice),
 counts, completion. Reading notes supports highlight + Ask AI (paid) and
 saved highlights. Marking notes done + completing topic MCQs completes the
 topic for the tracker.
@@ -178,13 +172,10 @@ admin-configurable per mock with labelled defaults.
 
 ### 4.4 Notes reading
 
-Lecture notes and textbook notes are **text/document PDFs** (not
+Master Notes and Revision Notes are **text/document PDFs** (not
 pictures of text; diagrams, reference images and tables inside are
-fine) viewed **inside the website only; no download feature**. Lecture
-notes: separate PDF per topic, student sees only that topic's PDF.
-Textbook notes: chapter PDF uploaded once, admin sets the page range
-per topic, viewer shows only those pages (server-enforced; never expose
-a URL that reveals the rest of the chapter). Files served from a private
+fine) viewed **inside the website only; no download feature**. Each
+note belongs to one topic. Files served from a private
 R2 bucket via short-lived presigned URLs issued only after a server plan
 check. On upload, text is extracted **directly from the PDF text layer**
 for search, highlight Ask AI and the AI tutor — **no OCR**; a PDF with
@@ -194,8 +185,8 @@ preview notes only; other titles visible, content locked.
 
 ### 4.5 AI tutor
 
-Chat that answers **only from CME material** (lecture notes + textbook
-notes), easy language, source shown on every answer. Not in material →
+Chat that answers **only from CME material** (Master and Revision
+Notes), easy language, source shown on every answer. Not in material →
 clear refusal, no guessing. No diagnosis/treatment, no general chat.
 
 Flow: plan check **before** retrieval → hybrid retrieval (keyword for exact
@@ -259,8 +250,7 @@ typing `/admin`. Reference images in `admin-reference/`
 Summary:
 
 - CRUD hierarchy (years/blocks/modules/subjects/topics), learning
-  objectives, MCQs, lecture/textbook/revision notes; draft/publish states.
-- Chapter upload + tick-to-topics mapping; long-chapter splitting support.
+  objectives, MCQs, Master and Revision Notes; draft/publish states.
 - Bulk MCQ import from spreadsheet with topic column; duplicate and
   missing-topic checks before publish.
 - Tag content by plan (free preview vs paid); choose the fixed free
@@ -305,7 +295,8 @@ Summary:
 - **Study planner:** calendar inside website only; student picks scope,
   finish date, minutes/day; uses exam weight, weakness, due revision, time
   left; buffer + mock days; missed days rescheduled within capacity or
-  honestly reported as not fitting; plain logic, no AI; paid, locked free.
+  honestly reported as not fitting; plain logic, no AI. **Yearly plan only**
+  (23 Dec 2026): Free and Monthly use the form, the message comes at Create.
 - **Own notes:** student notes attached to topics, private, kept after expiry.
 - **Full analytics:** trends, weak/slow topics, time, readiness. Mastery
   rule: weak only after ≥5 distinct questions with accuracy <60%; below

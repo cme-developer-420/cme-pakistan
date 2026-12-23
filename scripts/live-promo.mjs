@@ -1,5 +1,5 @@
 // Live proof: promo codes (needs migration 0019), admin plan filter + CSV (0019), payment/contact details from
-// Settings, one AI Tutor panel (no /tutor page), no AI limit numbers on student screens.
+// Settings, one AI Tutor panel, no AI limit numbers on student screens.
 // Real dev server (BASE), real Supabase + R2, real server actions posted like a browser form.
 // TEST accounts, TEST codes and TEST settings only; settings restored and everything removed at the end.
 // Usage: node scripts/live-promo.mjs            (all checks)
@@ -32,7 +32,7 @@ try {
   // ---- one AI Tutor: no separate page, panel only ----
   let r = await P.get("/ai-tutor");
   ok("separate AI Tutor page removed (/ai-tutor → 404)", r.status === 404, r.status);
-  r = await P.get("/tutor"); ok("Tutor Mode opens the open Tutor session or its own start page, never an AI page or the MCQ Bank", /\/session\/[0-9a-f-]{36}$/.test(r.loc ?? "") || (r.status === 200 && T(r).includes("Choose a subject to start") && T(r).includes("mode=tutor")), r.loc ?? r.status);
+  r = await P.get("/tutor"); ok("the old Tutor Mode page leads to Quiz Builder", /\/quiz-builder$/.test(r.loc ?? ""), r.loc ?? r.status);
   r = await P.get("/");
   const aiOnce = (x) => (T(x).match(/<button[^>]*class="doctor"/g) ?? []).length === 1 && !/AI Tutor/.test(T(x).replace(/<button[^>]*class="doctor"[\s\S]*?<\/button>/, "").replace(/<script[\s\S]*?<\/script>/g, ""));
   ok("paid dashboard: no AI Tutor in sidebar, top bar, bottom bar or quick access", r.status === 200 && aiOnce(r));

@@ -1,6 +1,6 @@
 // Live embeddings proof (OpenAI via EMBEDDINGS_* in .env.local; migration 0018 applied):
 // 1) backfill existing passages and check every stored vector is 1536 long;
-// 2) put the AI-TEST-PACK passages (team test material, labelled TEST) into the TEST lecture note,
+// 2) put the AI-TEST-PACK passages (team test material, labelled TEST) into the TEST Master Note,
 //    re-index, and show that meaning search finds a passage for a question with NO shared keywords;
 // 3) restore the TEST note exactly as it was. Never prints keys.
 import { register } from "node:module";
@@ -30,7 +30,7 @@ ok("every stored vector has 1536 numbers (text-embedding-3-small = 0018 column s
 // 2) meaning search on the AI-TEST-PACK passages
 const A = "Heart failure is the inability of the heart to pump enough blood to meet the body's needs. In left ventricular failure, blood backs up into the lungs, causing breathlessness and orthopnoea. In right ventricular failure, blood backs up into the body, causing ankle oedema and raised JVP. BNP is released from stretched ventricles and rises in heart failure.";
 const B = "Nephrotic syndrome is heavy proteinuria above 3.5 g/day with hypoalbuminaemia, oedema and hyperlipidaemia. Nephritic syndrome is haematuria with red cell casts, hypertension and oliguria, usually after glomerular inflammation. In nephrotic syndrome the urine is frothy; in nephritic syndrome it is cola-coloured.";
-const { data: note } = await svc.from("notes").select("id, topic_id, extracted_text").like("title", "TEST Lecture notes — Topic One").single();
+const { data: note } = await svc.from("notes").select("id, topic_id, extracted_text").like("title", "TEST Master Notes — Topic One").single();
 try {
   await svc.from("notes").update({ extracted_text: `TEST ${A}\n\nTEST ${B}` }).eq("id", note.id);
   await indexSource("note", note.id);

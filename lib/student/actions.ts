@@ -13,7 +13,7 @@ export type BookmarkResult = { on?: boolean; error?: string };
 export async function toggleBookmark(_: BookmarkResult, fd: FormData): Promise<BookmarkResult> {
   const v = await requireViewer();
   const type = String(fd.get("type")), id = String(fd.get("id"));
-  if (!["mcq", "note", "chapter"].includes(type) || !/^[0-9a-f-]{36}$/.test(id)) return {};
+  if (!["mcq", "note"].includes(type) || !/^[0-9a-f-]{36}$/.test(id)) return {};
   const back = String(fd.get("back") ?? "/bookmarks");
   const db = createAdminClient();
   const { data: has } = await db.from("bookmarks").select("id").eq("student_id", v.id).eq("target_type", type).eq("target_id", id).maybeSingle();
@@ -21,8 +21,7 @@ export async function toggleBookmark(_: BookmarkResult, fd: FormData): Promise<B
   else {
     // the student must be able to see the item (RLS) — locked content cannot be bookmarked by guessing ids
     const sb = await createClient();
-    const table = type === "mcq" ? "mcqs" : type === "note" ? "notes" : "textbook_chapters";
-    const { data: visible } = await sb.from(table).select("id").eq("id", id).maybeSingle();
+    const { data: visible } = await sb.from(type === "mcq" ? "mcqs" : "notes").select("id").eq("id", id).maybeSingle();
     if (!visible) return { error: "This item is not open on your plan." };
     if (v.plan === "free") {
       const { data: lim } = await db.from("site_settings").select("value").eq("key", "free_bookmark_limit").single();
@@ -39,7 +38,7 @@ export async function toggleBookmark(_: BookmarkResult, fd: FormData): Promise<B
 export async function removeBookmark(fd: FormData) {
   const v = await requireViewer();
   const type = String(fd.get("type")), id = String(fd.get("id"));
-  if (!["mcq", "note", "chapter"].includes(type) || !/^[0-9a-f-]{36}$/.test(id)) return;
+  if (!["mcq", "note"].includes(type) || !/^[0-9a-f-]{36}$/.test(id)) return;
   await createAdminClient().from("bookmarks").delete().eq("student_id", v.id).eq("target_type", type).eq("target_id", id);
   revalidatePath("/bookmarks");
 }
