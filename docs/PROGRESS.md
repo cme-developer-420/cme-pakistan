@@ -324,4 +324,4 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Checks, live site: outsider 36; design 39 + 22; 3-http 24; 4a 34; 4b 31; 56 35; 7 15; 9 28; promo 59; phase 2 cards 37, plan 19, gates 24. On this computer: logic 21; db-proof 177; 8 36 (stand-in AI). Run `live-outsider` without the payment, promo or 4a suites beside it: they change settings too.
 - Emergency revision, OSPE, past papers: still placement only, no specification.
 - Found and closed: three seed team accounts (one superadmin, no MFA set up) and the test team accounts the activity log keeps still opened with the known test password. All are locked (random password, sign-in ban, suspended); `scripts/live-lib.mjs` and `live-seed.mjs` now lock them by themselves and `live-outsider` checks it (37 checks).
-- TO DO by Faizan: the one real superadmin account has no authenticator app set up yet. Until it has, its password alone is enough to set one up.
+- The one real superadmin account has its authenticator app set up (checked on the server, 23 Dec 2026).
