@@ -9,11 +9,15 @@ export const metadata: Metadata = { title: "CME Pakistan, Clinicals Made Easy", 
 
 const FEATURES: [IconName, string, string][] = [["checkfile", "MCQ Bank", "Every option explained"], ["file", "Notes", "Master and revision"], ["cards", "Flashcards", "Spaced repetition"], ["timer", "Mock exams", "Timed, marked at once"], ["calendar", "Planner", "Your topics, day by day"], ["bot", "AI Tutor", "Answers with the source"]];
 
+const PULSE = "h40q9 0 14-10t14 0 10 10h22l7 9 13-74 15 98 10-33h24q10 0 17-14t17 0 12 14h24"; // P wave, QRS, T wave: 239 wide, back on the line
+const BEAT = `M0 110h60${PULSE}h800${PULSE}h140`;
+
 /** Public landing page: what a signed-out visitor sees at the site address. Static, no session lookup. */
 export default function Welcome() {
   return (
     <div className="landing">
       <section className="land-hero" aria-label="CME Pakistan">
+        <svg className="land-beat" viewBox="0 0 1440 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength={1} d={BEAT} /><path pathLength={1} d={BEAT} /></svg>
         <header className="land-top"><Link href="/welcome" aria-label="CME Pakistan"><Wordmark tone="light" width={120} priority /></Link>
           <nav aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a></nav>
           <span className="land-go"><Link href="/login" className="btn-ghost">Log in</Link><Link href="/signup" className="btn">Get started</Link></span></header>

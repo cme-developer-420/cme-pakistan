@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { fileLifecycle, retryFile } from "./files";
 
@@ -12,7 +13,7 @@ export function FileLifecycle({ id, status, textStatus, textError, canEdit }: { 
         <p>Status: <span className={`status-pill ${status}`}>{status.replaceAll("_", " ")}</span>{` Preparing: `}<b className={textStatus === "ready" ? "status-ok" : textStatus === "failed" ? "status-err" : "status-off"}>{textStatus === "ready" ? "Ready" : textStatus === "failed" ? "Failed, try again" : "Preparing…"}</b></p>
         {textError && <p className="error">{textError}</p>}
         {canEdit && textStatus !== "ready" && (
-          <form action={retryFile} className="inline-form"><input type="hidden" name="id" value={id} /><button className="btn-ghost">Try again</button></form>
+          <form action={retryFile} className="inline-form"><input type="hidden" name="id" value={id} /><SubmitButton className="btn-ghost" busy="Reading…">Try again</SubmitButton></form>
         )}
       </div>
       {canEdit && (

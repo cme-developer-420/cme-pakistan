@@ -7,7 +7,7 @@ import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getCatalog, getOpenTopics, placeOf, plural } from "@/lib/student/catalog";
 import { getPlan } from "@/lib/student/planner";
-import { attemptStats, getProgressRows, getStreak, getTodayActivity, topicState, trackerTree } from "@/lib/student/progress";
+import { attemptStats, getProgressRows, getAnswerDays, getStreak, answersOn, topicState } from "@/lib/student/progress";
 import { getReminders } from "@/lib/student/reminders";
 import { idsIn, inOrder, summary } from "@/lib/student/scope";
 import { addDays, pktDate, pktDay } from "@/lib/time";
@@ -20,16 +20,15 @@ const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-G
 
 export default async function Dashboard() {
   const v = await requireViewer(), sb = await createClient(), today = pktDate(), from = addDays(today, -13), paid = v.plan !== "free";
-  const [cat, rows, streak, act, open, plan, rem, att, marks] = await Promise.all([
-    getCatalog(), getProgressRows(), getStreak(), getTodayActivity(), getOpenTopics(), getPlan(), getReminders(),
-    sb.from("attempts").select("topic_id,is_correct,mode,created_at").order("created_at", { ascending: false }).limit(500),
+  const [cat, rows, streak, counted, open, plan, rem, att, marks] = await Promise.all([
+    getCatalog(), getProgressRows(), getStreak(), getAnswerDays(), getOpenTopics(), getPlan(), getReminders(),
+    sb.from("attempts").select("topic_id,is_correct,mode,created_at").order("created_at", { ascending: false }).limit(200),
     sb.from("bookmarks").select("target_type, target_id").order("created_at", { ascending: false }).limit(12),
   ]);
   const answers = ((att.data ?? []) as Attempt[]).filter((a) => placeOf(cat, a.topic_id));
-  const stats = attemptStats(rows), tree = trackerTree(cat, rows), ordered = inOrder(cat);
-  const days = Array.from({ length: 14 }, (_, i) => addDays(from, i)), by = new Map<string, Attempt[]>();
-  for (const a of answers) { const d = pktDate(new Date(a.created_at)); by.set(d, [...(by.get(d) ?? []), a]); }
-  const trend: Point[] = days.map((d) => { const a = by.get(d); return { label: short(d), value: a ? Math.round((a.filter((x) => x.is_correct).length / a.length) * 100) : null, note: a && plural(a.length, "answer") }; });
+  const stats = attemptStats(rows), total = summary(cat, rows, cat.topics.map((t) => t.id)), todays = answersOn(counted, [today]), ordered = inOrder(cat);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(from, i));
+  const trend: Point[] = days.map((d) => { const a = answersOn(counted, [d]); return { label: short(d), value: a.pct, note: a.answered ? plural(a.answered, "answer") : undefined }; });
 
   // Resume: the topic last worked on until it is done, then the first one not done that this plan can open.
   const last = answers[0]?.topic_id;
@@ -43,7 +42,7 @@ export default async function Dashboard() {
 
   // One line per topic and day.
   const groups = new Map<string, { id: string; at: string; mode: string; n: number; right: number }>();
-  for (const a of answers.slice(0, 200)) { const k = `${a.topic_id} ${pktDay(a.created_at)} ${a.mode}`, g = groups.get(k) ?? { id: a.topic_id, at: a.created_at, mode: a.mode, n: 0, right: 0 }; g.n++; if (a.is_correct) g.right++; groups.set(k, g); }
+  for (const a of answers) { const k = `${a.topic_id} ${pktDay(a.created_at)} ${a.mode}`, g = groups.get(k) ?? { id: a.topic_id, at: a.created_at, mode: a.mode, n: 0, right: 0 }; g.n++; if (a.is_correct) g.right++; groups.set(k, g); }
   const mcqMarks = (marks.data ?? []).filter((m) => m.target_type === "mcq").map((m) => m.target_id as string);
   const { data: stems } = mcqMarks.length ? await sb.from("mcqs").select("id, public_id, stem, topic_id").in("id", mcqMarks) : { data: [] };
   const saved = (marks.data ?? []).flatMap((m) => {
@@ -62,11 +61,11 @@ export default async function Dashboard() {
       <Banner title={`Welcome back, ${v.name.split(" ")[0]}`} text="Continue your MBBS journey with Clinicals Made Easy." chips={chips} hero="dashboard" />
 
       <div className="stats" role="group" aria-label="Your figures">
-        {stat("checkfile", "Today's questions", act.mcqs_answered, "answered today")}
-        {stat("target", "Accuracy", accuracy, `${stats.correct} right of ${stats.attempts}`)}
+        {stat("checkfile", "Today's questions", todays.answered, todays.answered ? `${todays.correct} right today` : "None answered yet today")}
+        {stat("target", "Accuracy", accuracy, stats.attempts ? `${stats.correct} right of ${stats.attempts}` : "No questions answered yet")}
         {stat("flame", "Study streak", plural(streak.current, "day"), streak.activeToday ? "Today is counted" : "One MCQ or note counts today")}
         {stat("cards", "Due reviews", paid ? rem.due : 0, paid ? "flashcards to review" : <LockedLink label="Paid plans" />)}
-        {stat("layers", "Coverage progress", `${tree.total.pct}%`, `${tree.total.done} of ${tree.total.total} topics`, <Bar pct={tree.total.pct} />)}
+        {stat("layers", "Coverage progress", `${total.pct}%`, `${total.done} of ${total.topics} topics`, <Bar pct={total.pct} />)}
         {stat("calendar", "Upcoming exam", "Not set", "No exam date is set")}
       </div>
 
@@ -115,7 +114,7 @@ export default async function Dashboard() {
 
         <section className="card" aria-label="Recent activity">
           <h2>Recent activity</h2>
-          {groups.size === 0 ? <Blank icon="clock" title="No activity yet" action={<Link className="btn-ghost" href="/qbank">Answer a question</Link>}>Your sessions are listed here.</Blank>
+          {groups.size === 0 ? <Blank icon="clock" title="No questions answered yet" action={<Link className="btn-ghost" href="/qbank">Answer a question</Link>}>Your sessions are listed here.</Blank>
             : <ul className="lines">{[...groups.values()].slice(0, 4).map((g) => { const p = placeOf(cat, g.id)!; return <li key={g.id + g.at + g.mode}><span className="mini"><Icon name={g.mode === "mock" ? "timer" : g.mode === "tutor" ? "play" : "checkfile"} size={18} /></span><Link className="grow" href={`/topic/${g.id}`}><b>{p.topic.title}</b><small>{`${g.right} of ${g.n} right, ${pktDate(new Date(g.at)) === today ? "today" : pktDay(g.at)}`}</small></Link></li>; })}</ul>}
         </section>
 

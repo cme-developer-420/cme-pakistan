@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/BookmarkButton";
@@ -80,7 +81,7 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
             </ul>
             {notes.some((n) => !n.locked) && (
               <form action={setNotesDone}><input type="hidden" name="topic" value={id} /><input type="hidden" name="done" value={pr?.notes_done ? "0" : "1"} />
-                <button className="btn-ghost" style={{ width: "100%" }}>{pr?.notes_done ? "Mark notes as not done" : "Mark notes as done"}</button></form>)}
+                <SubmitButton className="btn-ghost" busy="Saving…" style={{ width: "100%" }}>{pr?.notes_done ? "Mark notes as not done" : "Mark notes as done"}</SubmitButton></form>)}
             {!pr?.completed_at && viewer.plan !== "free" && <p className="muted small" style={{ margin: "10px 0 0" }}>The topic is complete when both are done.</p>}
           </div>
         </aside>

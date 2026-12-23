@@ -268,7 +268,7 @@ Summary:
   suspend/reactivate — all logged; never edit progress/answers.
 - Reports open the exact MCQ by public ID; fix via review.
 - Settings: team members/roles (superadmin only), activity log,
-  connection status (database/R2/AI) + last backup date.
+  connection status (database/R2/AI).
 - AI feeds only from published content; hide/remove also removes from AI.
 
 ## 5. Payments

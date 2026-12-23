@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
-import { createMock, type MockMsg } from "./actions";
+import { ActionForm, StillNeeded, SubmitButton } from "@/components/Form";
+import { createMock } from "./actions";
 
 export function MockForm({ scopes, defCount, defMinutes }: { scopes: string[]; defCount: string; defMinutes: string }) {
-  const [m, action, pending] = useActionState<MockMsg, FormData>(createMock, {});
+  const check = (f: HTMLFormElement) => { const ids = f.elements.namedItem("ids") as HTMLTextAreaElement; ids.setCustomValidity((f.elements.namedItem("method") as HTMLSelectElement).value === "manual" && !ids.value.trim() ? "the question IDs" : ""); };
   return (
-    <form action={action} className="form card">
+    <ActionForm action={createMock} check={check} className="form card">
       <h2>New mock exam</h2>
       <label>Name<input name="title" required maxLength={200} /></label>
       <label>Scope (block, module or subject)<input name="scope" list="scopes" autoComplete="off" /><datalist id="scopes">{scopes.map((s) => <option key={s} value={s} />)}</datalist></label>
@@ -18,11 +18,11 @@ export function MockForm({ scopes, defCount, defMinutes }: { scopes: string[]; d
         <select name="method" defaultValue="auto"><option value="auto">Pick at random from published questions in the scope</option><option value="manual">I will list the question IDs</option></select>
       </label>
       <label>Question IDs (only for “I will list”, e.g. CME-1001, CME-1002)<textarea name="ids" /></label>
-      {m.error && <p className="error" role="alert">{m.error}</p>}
+      <StillNeeded done="Ready to be sent for checking." />
       <div className="inline-form">
-        <button className="btn-ghost" name="intent" value="draft" disabled={pending}>Save as draft</button>
-        <button className="btn-primary" style={{ padding: "0 24px" }} name="intent" value="submit" disabled={pending}>Send for checking</button>
+        <SubmitButton className="btn-ghost" busy="Saving…" name="intent" value="draft" complete>Save as draft</SubmitButton>
+        <SubmitButton className="btn-primary" busy="Sending…" name="intent" value="submit" complete>Send for checking</SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }

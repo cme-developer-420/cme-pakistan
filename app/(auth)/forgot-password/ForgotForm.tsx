@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { requestReset, type FormState } from "../actions";
@@ -11,13 +12,13 @@ export function ForgotNotice() {
 }
 
 export function ForgotForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(requestReset, {});
+  const [state, action] = useActionState<FormState, FormData>(requestReset, {});
   if (state.sent) return <p className="notice ok" role="status">{`If ${state.email ?? ""} has an account, a reset link is on its way. Open it on this device, and check spam if it takes more than a few minutes.`}</p>;
   return (
     <form action={action} className="form">
       <Field label="Email" icon="mail" name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={state.email} hint="We send a link to choose a new password." />
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</button>
+      <SubmitButton className="btn-primary" busy="Sending…">Send reset link</SubmitButton>
     </form>
   );
 }

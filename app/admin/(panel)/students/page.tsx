@@ -1,3 +1,4 @@
+import { GetForm, SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,13 +74,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <label>Last day it works<input name="expires" type="date" required style={field} /></label>
         </div>
         <p className="muted small" style={{ margin: 0 }}>100% gives the plan at once with no payment. Each student can use a code once. The code stops at the maximum uses, after the last day, or when you disable it.</p>
-        <button className="btn-primary">Create code</button>
+        <SubmitButton className="btn-primary" busy="Creating…">Create code</SubmitButton>
       </form>
       <h2 className="group-title">Codes</h2>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Code</th><th>Discount</th><th>Plan</th><th>Used</th><th>Last day</th><th>Status</th><th /></tr></thead><tbody>
         {codes?.map((c) => (
           <tr key={c.id}><td><code>{c.code}</code></td><td>{`${c.discount_percent ?? ""}%`}</td><td>{PLAN_FOR[c.applies_to]}</td><td>{`${c.used_count ?? ""} of ${c.max_uses ?? ""}`}</td><td>{pktDay(c.expires_at)}</td><td>{state(c)}</td>
-            <td><form action={setPromoDisabled}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="disable" value={c.disabled_at ? "0" : "1"} /><button className="btn-ghost">{c.disabled_at ? "Enable" : "Disable"}</button></form></td></tr>))}
+            <td><form action={setPromoDisabled}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="disable" value={c.disabled_at ? "0" : "1"} /><SubmitButton className="btn-ghost" busy="Saving…">{c.disabled_at ? "Enable" : "Disable"}</SubmitButton></form></td></tr>))}
         {!codes?.length && <tr><td colSpan={7} className="muted">No promo codes yet.</td></tr>}
       </tbody></table></div>
       <h2 className="group-title">Redemptions</h2>
@@ -98,8 +99,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         {data?.map((r) => (
           <tr key={r.id}><td>{r.mcq_id ? <Link href={`/admin/content/mcqs/${r.mcq_id}`}><b>{r.public_id}</b></Link> : r.public_id}</td><td>{r.reason}</td><td>{r.status.replaceAll("_", " ")}</td>
             <td>{r.status === "open" && <div className="inline-form">
-              <form action={resolveReport}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="done" /><button className="btn-ghost">Done</button></form>
-              <form action={resolveReport}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="not_an_error" /><button className="btn-ghost">Not an error</button></form></div>}</td></tr>
+              <form action={resolveReport}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="done" /><SubmitButton className="btn-ghost" busy="Saving…">Done</SubmitButton></form>
+              <form action={resolveReport}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="not_an_error" /><SubmitButton className="btn-ghost" busy="Saving…">Not an error</SubmitButton></form></div>}</td></tr>
         ))}{!data?.length && <tr><td colSpan={4} className="muted">No reports.</td></tr>}
       </tbody></table></div></>);
   }
@@ -120,11 +121,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="page-head"><h1>Students</h1></div>{tabs}
-      <form className="inline-form" role="search" style={{ marginBottom: 12 }}>
+      <GetForm action="/admin/students" className="inline-form" role="search" style={{ marginBottom: 12 }}>
         {planF && <input type="hidden" name="plan" value={planF} />}
         <input name="q" defaultValue={q} placeholder="Name, email, college, university or WhatsApp" aria-label="Search students" style={{ minHeight: 44, minWidth: 280, padding: "0 12px", border: "1px solid var(--border)", borderRadius: 10 }} />
-        <button className="btn-ghost">Search</button>
-      </form>
+        <SubmitButton className="btn-ghost" busy="Searching…">Search</SubmitButton>
+      </GetForm>
       <div className="inline-form" style={{ marginBottom: 12, display: "flex" }}>
         <nav aria-label="Filter by plan" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {PLAN_FILTER.map(([k, l]) => <Link key={l} className="chip" href={`/admin/students?${qs({ plan: k })}`} aria-current={planF === k ? "page" : undefined} aria-selected={planF === k}>{l}</Link>)}

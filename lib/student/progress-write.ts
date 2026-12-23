@@ -18,8 +18,8 @@ export async function recomputeTopic(studentId: string, topicId: string) {
   }).eq("student_id", studentId).eq("topic_id", topicId);
 }
 
-/** Bump today's (PKT) activity counters. */
-export async function bumpActivity(studentId: string, field: "mcqs_answered" | "notes_opened" | "notes_done", by = 1) {
+/** Bump today's (PKT) note counters. Answers are counted by the database itself (answer_days, migration 0022). */
+export async function bumpActivity(studentId: string, field: "notes_opened" | "notes_done", by = 1) {
   const db = createAdminClient();
   const day = pktDate();
   const { data } = await db.from("daily_activity").select(field).eq("student_id", studentId).eq("day", day).maybeSingle();

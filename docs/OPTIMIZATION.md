@@ -99,8 +99,7 @@ database, less team work, and no silent data loss — designed to hold
 - Backup location is **deferred until after the build** (Faizan,
   18 Dec 2026 night), like the email-sending service and error service
   (Sentry): placeholders only during the build, decide + demonstrated
-  restore before pilot; last-backup date shown in Admin Settings/Home
-  once set up.
+  restore before pilot. Admin shows no backup line until then.
 - Connection status on Admin Home in plain words — Database / File
   storage (R2) / AI: Connected or Not set up yet — so the team can see
   data is actually connected without depending on Faizan.

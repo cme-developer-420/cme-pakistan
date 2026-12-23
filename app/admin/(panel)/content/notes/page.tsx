@@ -1,3 +1,4 @@
+import { GetForm, SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { topicOptions } from "@/lib/admin/hierarchy";
@@ -17,13 +18,13 @@ export default async function NotesList({ searchParams }: { searchParams: Promis
   const href = (p: number) => `/admin/content/notes?${new URLSearchParams({ ...(q && { q }), ...(kind && { kind }), ...(status && { status }), page: String(p) })}`;
   return (
     <div className="stack">
-      <form className="inline-form admin-find" role="search">
+      <GetForm action="/admin/content/notes" className="inline-form admin-find" role="search">
         <input name="q" defaultValue={q} placeholder="Title, topic or subject" aria-label="Search notes" />
         <select name="kind" defaultValue={kind} aria-label="Kind"><option value="">Both kinds</option>{Object.entries(NOTE_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <select name="status" defaultValue={status} aria-label="Status"><option value="">Any status</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select>
-        <button className="btn-ghost">Search</button>
+        <SubmitButton className="btn-ghost" busy="Searching…">Search</SubmitButton>
         {(v.role === "author" || v.role === "superadmin") && <Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 20px" }} href="/admin/content/notes/new">Add notes</Link>}
-      </form>
+      </GetForm>
       <div className="card table-wrap"><table className="t"><thead><tr><th>Title</th><th>Kind</th><th>Topic</th><th>Status</th><th>PDF</th></tr></thead><tbody>
         {hits.slice((page - 1) * PAGE, page * PAGE).map((n) => (
           <tr key={n.id}><td><Link href={`/admin/content/notes/${n.id}`}><b>{n.title}</b></Link></td><td>{NOTE_KIND[n.kind as NoteKind]}</td>

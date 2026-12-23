@@ -1,7 +1,7 @@
 // Live proof: promo codes (needs migration 0019), admin plan filter + CSV (0019), payment/contact details from
 // Settings, one AI Tutor panel, no AI limit numbers on student screens.
 // Real dev server (BASE), real Supabase + R2, real server actions posted like a browser form.
-// TEST accounts, TEST codes and TEST settings only; settings restored and everything removed at the end.
+// TEST accounts, TEST codes only; everything removed at the end.
 // Usage: node scripts/live-promo.mjs            (all checks)
 //        node scripts/live-promo.mjs --no-0019  (only the checks that do not need migration 0019)
 import sharp from "sharp";
@@ -54,28 +54,17 @@ try {
     ok(`dashboard (${who}): no AI question counts in the sidebar or banners`, !/\d+\s*(AI )?questions? (a|per) (day|month)/i.test(d) && !/AI doctor: \d/.test(d));
   }
 
-  // ---- payment + contact details from Settings replace placeholders ----
-  await svc.from("site_settings").update({ value: "" }).in("key", KEYS);
-  r = await P.get("/contact");
-  ok("before saving: contact says plainly there is no number yet, nothing invented", visible(r).includes("The number appears here once the team publishes it") && !T(r).includes('href="tel:'));
-  const BANK = `TEST Bank ${tag}\nAccount title TEST CME\nIBAN TEST-0000`, EP = `TEST Easypaisa ${tag} 0300-0000000`, PHONE = "0300-TEST-1234";
-  r = await A.submit("/admin/settings", 'name="contact_number"', { contact_number: PHONE, bank_details: BANK, easypaisa_details: EP });
-  ok("admin saves Easypaisa, bank and contact details in Settings", r.status === 303 || r.status === 200, r.status);
-  const saved = Object.fromEntries(((await svc.from("site_settings").select("key, value").in("key", KEYS)).data ?? []).map((x) => [x.key, x.value]));
-  ok("settings stored exactly as typed (browser CRLF line breaks saved as plain new lines)", saved.bank_details === BANK && saved.easypaisa_details === EP && saved.contact_number === PHONE, JSON.stringify(saved));
+  // ---- payment + contact details: the real ones students use. Read and compared, never changed. ----
+  const now = Object.fromEntries((orig ?? []).map((o) => [o.key, o.value.trim()])), first = (k) => now[k]?.split("\n")[0].trim();
   for (const plan of ["monthly", "yearly"]) {
-    const t = visible(await P.get(`/plans/pay?plan=${plan}`));
-    ok(`buy page (${plan}): real Easypaisa + bank details + contact number shown, no placeholder text`,
-      t.includes(`TEST Easypaisa ${tag}`) && t.includes(`TEST Bank ${tag}`) && t.includes("IBAN TEST-0000") && t.includes(PHONE) && !/coming soon|have not been added/i.test(t));
+    r = await P.get(`/plans/pay?plan=${plan}`); const t = visible(r);
+    ok(`buy page (${plan}): the saved bank and Easypaisa details, no placeholder`, ["bank_details", "easypaisa_details"].every((k) => !now[k] || t.includes(first(k))) && !/coming soon|have not been added|TEST (Bank|Easypaisa)/i.test(t));
+    if (now.contact_number) ok(`buy page (${plan}): one "Text on WhatsApp" button to wa.me with the country code, nothing to call`, (T(r).match(/href="https:\/\/wa\.me\/92\d{10}"/g) ?? []).length === 1 && t.includes("Text on WhatsApp") && !/tel:|Call now|Call or message/i.test(T(r)));
   }
   r = await P.get("/contact");
-  ok("Talk to a real person: saved number shown (tap to call), no 'coming soon'", visible(r).includes(PHONE) && T(r).includes('href="tel:0300') && !/coming soon/i.test(visible(r)));
-  r = await A.get("/admin/settings");
-  ok("admin Settings form shows the saved values", T(r).includes(`TEST Easypaisa ${tag}`) && T(r).includes(PHONE));
-  await svc.from("site_settings").update({ value: "" }).eq("key", "bank_details");
-  const onlyEp = visible(await P.get("/plans/pay?plan=yearly"));
-  ok("only Easypaisa saved → only Easypaisa offered, still no placeholder", onlyEp.includes(`TEST Easypaisa ${tag}`) && !onlyEp.includes("Bank transfer") && !/coming soon/i.test(onlyEp));
-  await svc.from("site_settings").update({ value: BANK }).eq("key", "bank_details");
+  if (now.contact_number) ok("Talk to a real person: Text on WhatsApp, wa.me with the country code, no Call now", /href="https:\/\/wa\.me\/92\d{10}"/.test(T(r)) && visible(r).includes("Text on WhatsApp") && !/tel:|Call now/i.test(T(r)));
+  else ok("Talk to a real person without a number: no dead button", !/wa\.me|tel:/.test(T(r)) && visible(r).includes("appears here once the team publishes it"));
+  r = await A.get("/admin/settings"); ok("Operations cannot open Settings", r.status === 404, r.status);
 
   if (with0019) {
     // ---- promo codes: admin creates / disables ----
@@ -128,7 +117,7 @@ try {
     const wins = race.filter((x) => x.loc?.includes("activated=monthly")).length;
     const plans = [await planOf(s3u), await planOf(s4u)];
     ok("race: exactly one of two simultaneous redemptions wins, the other gets 'fully used'", wins === 1 && plans.filter((p) => p === "monthly").length === 1
-      && race.some((x) => decodeURIComponent(x.loc ?? "").includes("maximum number of times")) && (await svc.from("promo_codes").select("used_count").eq("code", C.race).single()).data.used_count === 1, JSON.stringify(race.map((x) => x.loc)));
+      && race.some((x) => x.text.includes("maximum number of times")) && (await svc.from("promo_codes").select("used_count").eq("code", C.race).single()).data.used_count === 1, JSON.stringify(race.map((x) => x.loc)));
 
     // ---- partial discount reduces the amount to pay ----
     const s5 = await mkUser("promo-s5"); users.push(s5); const S5 = await new Session(s5).signIn();
@@ -195,9 +184,6 @@ try {
     ok("a student cannot download the CSV (404)", stuCsv.status === 404, stuCsv.status);
   }
 } finally {
-  for (const o of orig ?? []) await svc.from("site_settings").update({ value: o.value, updated_by: null }).eq("key", o.key);
-  const back = (await svc.from("site_settings").select("key, value").in("key", KEYS)).data ?? [];
-  ok("settings restored to their original values", back.every((b) => b.value === (orig ?? []).find((o) => o.key === b.key)?.value));
   const ids = users.map((u) => u.id);
   if (with0019) {
     await svc.from("promo_redemptions").delete().in("student_id", ids);

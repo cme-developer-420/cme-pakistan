@@ -1,5 +1,5 @@
 import type { Block, Catalog, Module, Subject, Topic } from "@/lib/student/catalog";
-import { topicState, type ProgressRows } from "@/lib/student/progress";
+import { pctOf, topicState, type ProgressRows } from "@/lib/student/progress";
 
 export type ScopeParams = { block?: string; module?: string; subject?: string; topic?: string };
 export type Scope = { block?: Block; mod?: Module; subject?: Subject; topic?: Topic };
@@ -28,8 +28,7 @@ export function summary(cat: Catalog, rows: ProgressRows, ids: string[]) {
     mcqs += c.mcqs; notes += c.notes; tried += Math.min(c.mcqs, rows.get(id)?.mcqs_attempted ?? 0);
     if (st === "done") done++; else if (st === "in_progress") doing++;
   }
-  const part = (a: number, b: number) => (b ? (a > 0 ? Math.max(1, Math.round((a / b) * 100)) : 0) : 0);
-  return { topics: ids.length, mcqs, notes, tried, done, doing, todo: ids.length - done - doing, pct: part(done, ids.length), mcqPct: part(tried, mcqs) };
+  return { topics: ids.length, mcqs, notes, tried, done, doing, todo: ids.length - done - doing, pct: pctOf(done, ids.length), mcqPct: pctOf(tried, mcqs) };
 }
 
 export const modulesOf = (cat: Catalog, blockId: string) => cat.modules.filter((m) => m.block_id === blockId);

@@ -104,6 +104,8 @@ finally {
   for (const t of ["notes"]) for (const x of (await svc.from(t).select("id,r2_key").in("title", OWN_TITLES)).data ?? []) { if (x.r2_key) await r2Del(x.r2_key); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
   for (const x of (await svc.from("mcqs").select("id,image_r2_key").like("stem", "TEST image%")).data ?? []) { if (x.image_r2_key) await r2Del(x.image_r2_key); await svc.from("mcq_options").delete().eq("mcq_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); }
   if (topicId) await svc.from("topics").delete().eq("id", topicId);
+  const own = (await svc.from("content_edits").select("id,payload").in("author_id", users.map((u) => u.id))).data ?? []; // their notes are deleted by now; an edit left behind would keep the account
+  for (const x of own) if (x.payload?.r2_key) await r2Del(x.payload.r2_key); await svc.from("content_edits").delete().in("id", own.map((x) => x.id));
   for (const u of users) await rmUser(u);
 }
 done();

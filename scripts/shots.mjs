@@ -1,5 +1,5 @@
 // Design screenshots, desktop + mobile, through the installed Chrome (no extra dependency).
-//   node scripts/shots.mjs before            all screens into docs/wireframe-correction/before
+//   node scripts/shots.mjs before            all screens into docs/redesign-2026-12-23/before
 //   node scripts/shots.mjs after home,plans  only the named screens
 // One run at a time may use the TEST Yearly student (the device limit signs the other one out).
 // Needs the dev server and the TEST seed. "new" = a fresh Free student (deleted again), "paid" = the TEST Yearly
@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { BASE, PASS, Session, svc } from "./live-lib.mjs";
 
 const [, , set = "after", only = ""] = process.argv;
-const OUT = join("docs", "wireframe-correction", set); mkdirSync(OUT, { recursive: true });
+const OUT = join("docs", "redesign-2026-12-23", set); mkdirSync(OUT, { recursive: true });
 const pick = only ? only.split(",") : null;
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,6 +27,7 @@ const cvs = (await svc.from("modules").select("id").eq("title", "CVS").single())
 const phys = (await svc.from("subjects").select("id").eq("module_id", mod).eq("title", "Physiology").single()).data.id;
 // Rules of this design, checked on every screen that is photographed: no picture in an upright box or stretched, nothing under the doctor, no words run together.
 const RULES = `(() => { const out = [], seen = (e) => e.getClientRects().length > 0;
+  const side = document.querySelector(".sidebar"), main = document.querySelector(".shell .main"); if (main && Math.round(main.getBoundingClientRect().left) !== (seen(side) ? side.offsetWidth : 0)) out.push("FRAME: page starts at " + Math.round(main.getBoundingClientRect().left) + "px, viewport " + innerWidth);
   for (const i of document.querySelectorAll("img[data-pic]")) { if (!seen(i)) continue; const b = i.getBoundingClientRect(); if (b.width / b.height < 1.2) out.push("UPRIGHT " + i.dataset.pic + " " + Math.round(b.width) + "x" + Math.round(b.height)); if (getComputedStyle(i).objectFit !== "cover") out.push("STRETCHED " + i.dataset.pic); if (i.complete && !i.naturalWidth) out.push("BROKEN " + i.dataset.pic); }
   const d = document.querySelector(".doctor"); if (d && seen(d)) { const a = d.getBoundingClientRect(); for (const e of document.querySelectorAll("main a, main button, main .card, main input, .foot a, .bottom-nav a, .bottom-nav summary")) { if (!seen(e)) continue; const b = e.getBoundingClientRect(); if (b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top && !(innerWidth < 901 && e.closest("main, .foot"))) out.push("UNDER THE DOCTOR " + (e.textContent || e.tagName).slice(0, 30)); } }
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => n.data && seen(n.parentElement) && !n.parentElement.closest("script, style, .sr-only, .answer-text, kbd") ? 1 : 2); let p = null, n;
@@ -113,7 +114,7 @@ try {
         for (let i = 0; i < 240; i++) { await sleep(250); if (await ev("location.href !== 'about:blank' && document.readyState === 'complete' && !document.querySelector('.sk')").catch(() => false)) break; }
         if (person && await ev("location.pathname === '/login' || !!document.querySelector('.sk') || document.body.innerText.includes('This page did not load') || location.protocol === 'chrome-error:'")) throw new Error("page did not load");
         await sleep(js ? 1500 : 600);
-        await ev("document.head.insertAdjacentHTML('beforeend','<style>nextjs-portal{display:none!important}*{animation:none!important}</style>')");
+        await ev("document.head.insertAdjacentHTML('beforeend','<style>nextjs-portal{display:none!important}*,*::before,*::after{animation:none!important}</style>')");
         if (["admin-students", "admin-payments", "admin-settings"].includes(name)) await ev("document.head.insertAdjacentHTML('beforeend','<style>table.t tbody,.person,.log{filter:blur(6px)}</style>')"); // real people: never in a saved picture
         if (js) await ev(js);
         await sleep(ms);

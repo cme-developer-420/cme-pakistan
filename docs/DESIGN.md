@@ -142,7 +142,7 @@ Settings in same clean style, no reference image):
     details (WhatsApp/college/university/year), device
     reset, manual plan grant/extend, suspend, reports by MCQ ID.
 24. Settings: Talk number, bank/Easypaisa, team roles, activity log,
-    connection status (database/R2/AI) + last backup.
+    connection status (database/R2/AI).
 Plain labels only (Draft / Waiting for checking / Published / Hidden /
 Removed); phone-usable for payments and publishing.
 
@@ -219,3 +219,13 @@ Removed); phone-usable for payments and publishing.
 - One AI chatbot, opened only by the floating doctor (`components/TutorPanel.tsx`), Highlight Ask AI and Explain my mistake. The doctor has a strip of
   its own beside the page (desktop) or at the end of the bottom bar (phone), so it covers nothing. Hidden in Practice and Mock. No avatar file was supplied: `components/AiMark.tsx` is a line icon.
 - Words next to a value are one string (`{`Open ${title}`}`), so no space is lost in the text layer.
+
+## 24 Dec 2026: the look (wins over older style notes above)
+Placement and content still come from the wireframes. Only the visual layer changed; all of it is in `app/feel.css`, loaded last.
+- Character: exact, lit, tactile. Navy is the frame, white the paper, blue the action. Student and admin share the same frame.
+- Type: Red Hat Display for headings and figures, Inter for everything else.
+- Depth: soft layered shadows, light from the top left. Links that are cards rise a little and carry a light that follows the mouse. Pictures are never scaled.
+- Buttons are soft keys: hover lifts, press sinks, focus shows a ring, waiting shows its own words in the same width, disabled is flat.
+- Signature: one heartbeat. It runs along the top while a page loads, is drawn once in navy banners, and crosses the landing page.
+- Motion: content arrives in a short stagger, bars and rings fill, the blue menu marker slides to the page chosen. "Reduce motion" turns it off. `motion` stays the only animation library.
+- The locked AI panel no longer shows an example conversation: no sample content anywhere.

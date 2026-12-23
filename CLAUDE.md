@@ -186,8 +186,9 @@ Bank account + Easypaisa. Student uploads screenshot + transaction ID;
 admin verifies against the receiving account (screenshot alone is not
 proof) before activation. Every activation recorded with who/when.
 No WhatsApp community link, no in-app community in any phase.
-**Talk to a real person** with a CME number (number added later — config
-placeholder). Syllabus tracker Phase 1; calendar study planner Phase 2,
+**Talk to a real person**: the CME number is WhatsApp. Students get a
+"Text on WhatsApp" button (wa.me link), never "Call now"; no number, no
+button (locked, 24 Dec 2026). Syllabus tracker Phase 1; calendar study planner Phase 2,
 entirely inside the website.
 
 ### Phase placement

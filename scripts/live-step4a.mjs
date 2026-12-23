@@ -1,5 +1,5 @@
 // Step 4 live proof (no R2 needed): admin access control, MFA gate, author/reviewer flow, structure, import.
-import { svc, ok, done, mkUser, rmUser, Session } from "./live-lib.mjs";
+import { svc, ok, done, mkUser, rmUser, Session, totp } from "./live-lib.mjs";
 
 const users = [];
 try {
@@ -21,7 +21,7 @@ try {
   const home = await A2.get("/admin");
   ok("admin with MFA (aal2) sees Home", home.status === 200 && /What needs attention today/.test(home.text), home.status);
   const homeText = home.text.replaceAll("<!-- -->", ""); // React text-node separators
-  ok("Home shows connection status lines", /Database:/.test(homeText) && /File storage \(R2\):/.test(homeText) && /AI:/.test(homeText));
+  ok("author's Home has no connection status and no backup line", !/Database:|File storage|backup/i.test(homeText));
   ok("author cannot open Students / Settings / Check & Publish (404)", (await A2.get("/admin/students")).status === 404 && (await A2.get("/admin/settings")).status === 404 && (await A2.get("/admin/check")).status === 404);
 
   // structure: add a TEST topic
@@ -95,12 +95,14 @@ try {
 
   // team roles / settings
   const B = Aboss;
-  await B.submit("/admin/settings", 'name="contact_number"', { contact_number: "0300-TEST", bank_details: "", easypaisa_details: "" });
-  const { data: st } = await svc.from("site_settings").select("value").eq("key", "contact_number").single();
-  ok("superadmin saves settings (Talk number)", st.value === "0300-TEST");
+  // The saved details are the real ones students pay to, so the suite saves the same values again and never other ones.
+  const KEYS = ["contact_number", "contact_hours", "contact_reply", "bank_details", "easypaisa_details"], cfg = async () => Object.fromEntries(((await svc.from("site_settings").select("key,value").in("key", KEYS)).data ?? []).map((x) => [x.key, x.value]));
+  const real = await cfg(), wrongCode = await B.submit("/admin/settings", 'name="contact_number"', { ...real, contact_reply: "TEST must not be saved", code: "000000" });
+  ok("settings without the right code: refused, nothing saved", /not correct/.test(wrongCode.text) && JSON.stringify(await cfg()) === JSON.stringify(real));
+  const good = await B.submit("/admin/settings", 'name="contact_number"', { ...real, code: totp(boss.secret) });
+  ok("superadmin saves settings with a fresh code", /Students see it now/.test(good.text) && JSON.stringify(await cfg()) === JSON.stringify(real), good.status);
   const { data: sa } = await svc.from("audit_log").select("id").eq("action", "settings.changed").eq("target_id", "contact_number");
   ok("settings change is in the audit log", sa.length >= 1);
-  await svc.from("site_settings").update({ value: "" }).eq("key", "contact_number");
   const O = await new Session(ops).signIn({ mfa: true });
   const sl = await O.get("/admin/students");
   ok("operations sees Students list with signup details", sl.status === 200 && /TEST student/.test(sl.text) && /Test College/.test(sl.text));

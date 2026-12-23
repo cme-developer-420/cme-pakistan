@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 const paths: Record<string, ReactNode> = {
+  whatsapp: <><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" /><path d="M9 8.2c-.7.7-.6 2 .9 3.9s3.300 2.700 4.300 2.200c.6-.3.9-.9.8-1.300l-1.800-.9-.9.8c-.9-.3-1.700-1.100-2.100-2l.7-.9-.8-1.800z" /></>,
   stethoscope: (
     <>
       <path d="M6 3v6a4 4 0 0 0 8 0V3" />

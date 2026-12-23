@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { requireViewer } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,6 +27,7 @@ export default async function QuizBuilder({ searchParams }: { searchParams: Prom
   const levels = [...new Set((facets ?? []).map((f) => f.difficulty as string | null).filter((x) => !!x))].sort() as string[];
   const tree = cat.blocks.map((b) => ({ id: b.id, title: b.title, inside: modulesOf(cat, b.id).map((m) => ({ id: m.id, title: `${m.title} module`, inside: cat.subjects.filter((s) => s.module_id === m.id).map((s) => ({
     id: s.id, title: s.title, topics: cat.topics.filter((t) => t.subject_id === s.id).map((t) => ({ id: t.id, title: t.title, mcqs: cat.countOf(t.id).mcqs })).filter((t) => t.mcqs > 0) })) })) }));
+  const ready = cat.topics.reduce((n, t) => n + cat.countOf(t.id).mcqs, 0);
   const tab = (key: "templates" | "quizzes", icon: "bookmark" | "clock", label: string) => <Link className="btn-ghost" href={view === key ? "/quiz-builder" : `/quiz-builder?view=${key}`} aria-current={view === key ? "page" : undefined}><Icon name={icon} size={18} />{label}</Link>;
   const names = (c: Partial<QuizConfig>) => { const t = (Array.isArray(c.topicIds) ? c.topicIds : []).flatMap((id) => cat.topics.find((x) => x.id === id)?.title ?? []); return t.length ? `${t.slice(0, 2).join(", ")}${t.length > 2 ? ` and ${t.length - 2} more` : ""}` : "Mixed topics"; };
   const list = view === "templates" ? past.filter((p) => p.config.saved) : past;
@@ -38,13 +40,14 @@ export default async function QuizBuilder({ searchParams }: { searchParams: Prom
           {list.length === 0 ? <p className="none">{view === "templates" ? "No templates yet. Open My quizzes and save one: its choices are ready for the next quiz." : "You have not built a quiz yet."}</p>
             : <ul className="lines">{list.map((p) => (
               <li key={p.id}><Icon name={p.mode === "tutor" ? "cap" : "checkfile"} size={21} /><span className="grow"><b>{names(p.config)}</b><small>{`${plural(p.question_ids.length, "MCQ")}, ${p.mode === "tutor" ? "Tutor" : "Practice"} mode, ${pktDay(p.started_at)}`}</small></span>
-                {Array.isArray(p.config.topicIds) && <form action={saveTemplate}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="on" value={p.config.saved ? "0" : "1"} /><button className="link-btn">{p.config.saved ? "Remove template" : "Save as template"}</button></form>}
+                {Array.isArray(p.config.topicIds) && <form action={saveTemplate}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="on" value={p.config.saved ? "0" : "1"} /><SubmitButton className="link-btn" busy="Saving…">{p.config.saved ? "Remove template" : "Save as template"}</SubmitButton></form>}
                 {view === "templates" ? <Link className="btn-navy" href={`/quiz-builder?from=${p.id}`}>Use</Link> : <Link className="btn-navy" href={`/session/${p.id}${p.finished_at ? "/result" : ""}`}>{p.finished_at ? "See results" : "Continue"}</Link>}</li>))}</ul>}
         </section>
       ) : (
+        <>{!ready && <p className="notice info" role="status"><b>No MCQs are published yet.</b> You can look through the choices, and a quiz can be created once the first questions are here.</p>}
         <QuizForm key={sp.from}>
           <TopicPicker tree={tree} start={Array.isArray(from.topicIds) ? from.topicIds : []} />
           <Choices levels={levels} start={from} images={(facets ?? []).some((f) => f.has_image)} />
-        </QuizForm>)}
+        </QuizForm></>)}
     </>);
 }

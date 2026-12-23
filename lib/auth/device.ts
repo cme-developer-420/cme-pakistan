@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -54,6 +55,28 @@ export async function registerDevice(userId: string, replace: boolean): Promise<
   });
   if (error) return { ok: false, deviceClass: cls }; // lost a race against the unique index
   return { ok: true };
+}
+
+const DAYS = 30;
+/** Team only: may this browser skip the authenticator code? True for 30 days after a code was entered here with "Remember this
+ *  device". The database forgets it by itself on a new password, a new role or a closed account (0022). */
+export const codeRemembered = cache(async (userId: string): Promise<boolean> => {
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (!id) return false;
+  const { data } = await createAdminClient().from("devices").select("id").eq("student_id", userId).eq("fingerprint_hash", hash(id))
+    .is("revoked_at", null).gt("code_remembered_until", new Date().toISOString()).maybeSingle();
+  return !!data;
+});
+
+export async function rememberCode(userId: string) {
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (id) await createAdminClient().from("devices").update({ code_remembered_until: new Date(Date.now() + DAYS * 864e5).toISOString() })
+    .eq("student_id", userId).eq("fingerprint_hash", hash(id)).is("revoked_at", null);
+}
+
+/** Every device of this team member asks for the code again. */
+export async function forgetCodes(userId: string) {
+  await createAdminClient().from("devices").update({ code_remembered_until: null }).eq("student_id", userId).not("code_remembered_until", "is", null);
 }
 
 /** Per-request check: is this browser still a registered, active device of the user? */

@@ -27,32 +27,37 @@ export function topicState(cat: Catalog, rows: Map<string, Row>, topicId: string
   return r && (r.notes_done || r.mcqs_attempted > 0) ? "in_progress" : "not_started";
 }
 
-export function rollup(cat: Catalog, rows: Map<string, Row>, topicIds: string[]) {
-  const total = topicIds.length;
-  const done = topicIds.filter((id) => topicState(cat, rows, id) === "done").length;
-  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+/** Share in whole percent. A little is never shown as 0, and not quite everything is never shown as 100. */
+export const pctOf = (a: number, b: number) => (!b || a <= 0 ? 0 : a >= b ? 100 : Math.min(99, Math.max(1, Math.round((a / b) * 100))));
+
+export type AnswerDay = { day: string; topic_id: string; answered: number; correct: number; seconds: number };
+
+/**
+ * Every answered question of this student, per day and topic (counted by the database with each answer, migration 0022).
+ * Today's questions, accuracy by day, study time and the streak all come from here, so they can never disagree.
+ */
+export const getAnswerDays = cache(async (): Promise<AnswerDay[]> => {
+  const [sb, cat] = await Promise.all([createClient(), getCatalog()]), shown = new Set(cat.topics.map((t) => t.id)), all: AnswerDay[] = [];
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await sb.from("answer_days").select("day,topic_id,answered,correct,seconds").order("day", { ascending: false }).order("topic_id").range(at, at + 999);
+    if (error) throw new Error(`Could not load your answers: ${error.message}`);
+    all.push(...(data as AnswerDay[]));
+    if (data.length < 1000) return all.filter((r) => shown.has(r.topic_id));
+  }
+});
+
+/** The answers of some days added up. `pct` is null when nothing was answered. */
+export function answersOn(rows: AnswerDay[], days: string[]) {
+  const at = rows.filter((r) => days.includes(r.day)), sum = (k: "answered" | "correct" | "seconds") => at.reduce((n, r) => n + r[k], 0);
+  const answered = sum("answered"), correct = sum("correct");
+  return { answered, correct, seconds: sum("seconds"), pct: answered ? Math.round((correct / answered) * 100) : null };
 }
 
-export const trackerTree = (cat: Catalog, rows: Map<string, Row>) => {
-  const topicsOfSubject = (sid: string) => cat.topics.filter((t) => t.subject_id === sid).map((t) => t.id);
-  const subjectsOfModule = (mid: string) => cat.subjects.filter((s) => s.module_id === mid);
-  const modulesOfBlock = (bid: string) => cat.modules.filter((m) => m.block_id === bid);
-  const blocks = cat.blocks.map((b) => {
-    const modules = modulesOfBlock(b.id).map((m) => {
-      const subjects = subjectsOfModule(m.id).map((s) => ({ ...s, ...rollup(cat, rows, topicsOfSubject(s.id)) }));
-      return { ...m, subjects, ...rollup(cat, rows, subjects.flatMap((s) => topicsOfSubject(s.id))) };
-    });
-    return { ...b, modules, ...rollup(cat, rows, modules.flatMap((m) => m.subjects.flatMap((s) => topicsOfSubject(s.id)))) };
-  });
-  return { blocks, total: rollup(cat, rows, cat.topics.map((t) => t.id)) };
-};
-
-/** Current and best daily streak from PKT dates. Today not yet active does not break yesterday's streak. */
+/** Current and best daily streak from PKT dates: a day counts with an answer or a note. Today not yet active does not break yesterday's streak. */
 export const getStreak = cache(async () => {
-  const sb = await createClient();
-  const { data } = await sb.from("daily_activity").select("day,mcqs_answered,notes_opened,notes_done").order("day", { ascending: false }).limit(800);
-  const days = new Set((data ?? []).filter((d) => d.mcqs_answered + d.notes_opened + d.notes_done > 0).map((d) => d.day as string));
-  return computeStreak(days, pktDate());
+  const [sb, answers] = await Promise.all([createClient(), getAnswerDays()]);
+  const { data } = await sb.from("daily_activity").select("day").or("notes_opened.gt.0,notes_done.gt.0").order("day", { ascending: false }).limit(800);
+  return computeStreak(new Set([...answers.map((r) => r.day), ...(data ?? []).map((d) => d.day as string)]), pktDate());
 });
 
 export function computeStreak(days: Set<string>, today: string) {
@@ -82,9 +87,3 @@ export function attemptStats(rows: Map<string, Row>) {
     topics,
   };
 }
-
-export const getTodayActivity = cache(async () => {
-  const sb = await createClient();
-  const { data } = await sb.from("daily_activity").select("mcqs_answered,notes_opened,notes_done").eq("day", pktDate()).maybeSingle();
-  return data ?? { mcqs_answered: 0, notes_opened: 0, notes_done: 0 };
-});

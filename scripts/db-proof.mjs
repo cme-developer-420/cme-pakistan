@@ -19,7 +19,7 @@ await db.exec(`
   create function public.vector_dims(v public.vector) returns int language sql immutable as 'select array_length(v, 1)';
   create function public.vec_cos_stub(a public.vector, b public.vector) returns float8 language sql immutable as 'select 0::float8';
   create operator public.<=> (leftarg = public.vector, rightarg = public.vector, function = public.vec_cos_stub);
-  create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text);
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text, encrypted_password text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable as
@@ -84,7 +84,7 @@ const U = { author: "a0000000-0000-0000-0000-000000000001", reviewer: "a0000000-
   free: "a0000000-0000-0000-0000-000000000003", paid: "a0000000-0000-0000-0000-000000000004",
   expired: "a0000000-0000-0000-0000-000000000005" };
 for (const [k, id] of Object.entries(U)) {
-  await su(`insert into auth.users values ($1, $2)`, [id, JSON.stringify({ name: `TEST ${k}`, whatsapp: "03001234567",
+  await su(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [id, JSON.stringify({ name: `TEST ${k}`, whatsapp: "03001234567",
     college: "Test College", university: "Test Univ", year: "1st", role: "superadmin" })]);
 }
 const p = await su(`select * from profiles where id=$1`, [U.free]);
@@ -271,10 +271,18 @@ await su(`select ai_refund($1,'chat')`, [U.free]);
 ok("refund gives one back", (await su(`select * from ai_take($1,'highlight',3)`, [U.free]))[0].allowed === true);
 r = await as(U.paid, "authenticated", `select count(*)::int n from ai_usage`);
 ok("students see only their own AI usage", r.rows?.[0]?.n === 0, JSON.stringify(r.rows ?? r.error));
-await su(`select bump_topic_attempts($1,$2,2,3,1)`, [U.free, topic]);
-await su(`select bump_topic_attempts($1,$2,1,1,1)`, [U.free, topic]);
-const tpc = (await su(`select mcqs_attempted, attempts_total, attempts_correct from topic_progress where student_id=$1 and topic_id=$2`, [U.free, topic]))[0];
-ok("topic attempt counters increment atomically", tpc.mcqs_attempted === 3 && tpc.attempts_total === 4 && tpc.attempts_correct === 2, JSON.stringify(tpc));
+const quiz = [await mkMcq("count 1"), await mkMcq("count 2"), await mkMcq("count 3")];
+const tpNow = async () => (await su(`select mcqs_attempted, attempts_total, attempts_correct from topic_progress where student_id=$1 and topic_id=$2`, [U.free, topic]))[0] ?? { mcqs_attempted: 0, attempts_total: 0, attempts_correct: 0 };
+const before = await tpNow(), answer = (rows) => su(`insert into attempts (student_id, mcq_id, topic_id, is_correct, seconds, mode, area, created_at) select $1, x.m, $2, x.c, 10, 'tutor', 'qbank', x.t from jsonb_to_recordset($3) as x(m uuid, c boolean, t timestamptz)`, [U.free, topic, JSON.stringify(rows)]);
+await answer([{ m: quiz[0], c: true, t: "2026-12-01T10:00:00Z" }, { m: quiz[0], c: false, t: "2026-12-01T10:01:00Z" }, { m: quiz[1], c: false, t: "2026-12-01T20:00:00Z" }]);
+await answer([{ m: quiz[1], c: true, t: "2026-12-02T10:00:00Z" }]); await answer([{ m: quiz[2], c: false, t: "2026-12-02T10:00:00Z" }]);
+await su(`select bump_topic_attempts($1,$2,9,9,9)`, [U.free, topic]); // what the older website still calls: counts nothing
+const tpc = await tpNow();
+ok("answers count themselves: 3 different questions, 5 answers, 2 right", tpc.mcqs_attempted - before.mcqs_attempted === 3 && tpc.attempts_total - before.attempts_total === 5 && tpc.attempts_correct - before.attempts_correct === 2, JSON.stringify(tpc));
+const ad = await su(`select day::text, answered, correct, seconds from answer_days where student_id=$1 and day in ('2026-12-01','2026-12-02') order by day`, [U.free]);
+ok("answers per Pakistan day: 1 am on 2 December counts on 2 December", JSON.stringify(ad) === JSON.stringify([{ day: "2026-12-01", answered: 2, correct: 1, seconds: 20 }, { day: "2026-12-02", answered: 3, correct: 1, seconds: 30 }]), JSON.stringify(ad));
+ok("the days, the topic counters and the answers themselves always add up to the same", (await su(`select (select count(*) from attempts)::int a, (select coalesce(sum(answered),0) from answer_days)::int b, (select coalesce(sum(attempts_total),0) from topic_progress)::int c, (select count(*) from attempts where is_correct)::int d, (select coalesce(sum(correct),0) from answer_days)::int e, (select coalesce(sum(attempts_correct),0) from topic_progress)::int f`)).every((x) => x.a === x.b && x.b === x.c && x.d === x.e && x.e === x.f));
+ok("a student reads only their own answer days and cannot write them", (await as(U.free, "authenticated", "select day from answer_days")).rows.length >= 2 && (await as(U.paid, "authenticated", "select day from answer_days")).rows.length === 0 && !!(await as(U.free, "authenticated", "update answer_days set correct = 99")).error);
 
 // ---- payment decisions (0016) ----
 const pay = (await su(`insert into payments (student_id, plan, amount_pkr, method, transaction_id, screenshot_r2_key) values ($1,'yearly',1500,'easypaisa','TXN-VERIFY-1','payments/x.webp') returning id`, [U.free]))[0].id;
@@ -441,9 +449,26 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   ok("a hidden note leaves the API, search and AI", !(await notes(U.paid)).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from search_content('secret')")).some((x) => x.id === noteIds[0]) && (await ai()).length === 0);
   await su(`update notes set status='published' where id=$1`, [noteIds[0]]);
   ok("chapters are closed to students", !!(await as(U.paid, "authenticated", "select id from textbook_chapters")).error && !!(await as(U.paid, "authenticated", "select chapter_id from chapter_topics")).error);
-  const team = async (aal) => (await as(U.reviewer, "authenticated", "select id from profiles", undefined, aal)).rows.length;
-  ok("team account with the password only reads just itself; with MFA it reads the list", (await team("aal1")) === 1 && (await team("aal2")) > 1);
-  ok("team account without MFA reads no draft content, payments or audit log", (await as(U.reviewer, "authenticated", "select id from mcqs where status <> 'published'")).rows.length === 0 && (await as(U.reviewer, "authenticated", "select id from payments")).rows.length === 0 && (await as(U.reviewer, "authenticated", "select id from audit_log")).rows.length === 0);
+  // each role reads its own part and nothing else (0022)
+  const roles = {}; for (const [i, role] of ["operations", "superadmin"].entries()) { roles[role] = `a0000000-0000-0000-0000-0000000000c${i}`; await su(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [roles[role], JSON.stringify({ name: `TEST ${role}` })]); await su(`update profiles set role=$2 where id=$1`, [roles[role], role]); }
+  Object.assign(roles, { author: U.author, reviewer: U.reviewer });
+  await su(`insert into topics (subject_id, title, status) values ($1,'TEST hidden topic','hidden')`, [sub]); await su(`insert into ops_log (kind, ok) values ('cleanup', true)`);
+  const PART = { students: ["profiles where id <> auth.uid()", "payments", "subscriptions where student_id <> auth.uid()"], content: ["mcqs where status <> 'published'", "notes where status <> 'published'", "topics where status <> 'active'"], owner: ["audit_log", "ops_log", "site_settings where key = 'payment_screenshot_retention_days'"] };
+  await su(`insert into notes (topic_id, kind, title) values ($1,'revision','TEST draft')`, [topic]);
+  const SEES = { author: ["content"], reviewer: ["content"], operations: ["students"], superadmin: ["students", "content", "owner"] };
+  for (const [role, id] of Object.entries(roles)) for (const [part, list] of Object.entries(PART)) {
+    const got = []; for (const t of list) got.push(((await as(id, "authenticated", `select 1 from ${t}`, undefined, "aal2")).rows ?? []).length > 0);
+    ok(`${role} asking the database directly ${SEES[role].includes(part) ? "reads" : "gets nothing of"} ${part}`, got.every((x) => x === SEES[role].includes(part)), got.join());
+  }
+  for (const [role, id] of Object.entries(roles)) { const rows = []; for (const t of Object.values(PART).flat()) rows.push(((await as(id, "authenticated", `select 1 from ${t}`)).rows ?? []).length); ok(`${role} with the password only, without the code, reads none of it`, rows.every((x) => x === 0), rows.join()); }
+  // the remembered admin code
+  const remember = () => su(`insert into devices (student_id, device_class, fingerprint_hash, code_remembered_until) values ($1,'laptop','fp-code', now() + interval '30 days') on conflict do nothing`, [roles.operations]).then(() => su(`update devices set code_remembered_until = now() + interval '30 days' where student_id=$1`, [roles.operations]));
+  const kept = async () => (await su(`select code_remembered_until u from devices where student_id=$1`, [roles.operations]))[0].u !== null;
+  await remember(); ok("the browser can neither read nor set the remembered code", !!(await as(roles.operations, "authenticated", "select code_remembered_until from devices", undefined, "aal2")).error && !!(await as(roles.operations, "authenticated", "update devices set code_remembered_until = now()", undefined, "aal2")).error && await kept());
+  await su(`update profiles set display_name='TEST ops' where id=$1`, [roles.operations]); ok("changing the name keeps it", await kept());
+  await su(`update profiles set role='reviewer' where id=$1`, [roles.operations]); ok("a new role forgets it", !(await kept()));
+  await remember(); await su(`update auth.users set encrypted_password='x' where id=$1`, [roles.operations]); ok("a new password forgets it", !(await kept()));
+  await remember(); await su(`update profiles set account_status='suspended' where id=$1`, [roles.operations]); ok("a suspended account forgets it", !(await kept()));
   ok("a student with a second factor is still a student", (await as(U.paid, "authenticated", "select id from profiles", undefined, "aal2")).rows.length === 1);
   const keys = (await as(U.paid, "authenticated", "select key from site_settings")).rows.map((x) => x.key);
   ok("students read only the settings their screens show", keys.includes("bank_details") && !keys.some((k) => /retention|purge|mock_default|bookmark/.test(k)) && !!(await as(U.paid, "authenticated", "select updated_by from site_settings")).error, keys.join());

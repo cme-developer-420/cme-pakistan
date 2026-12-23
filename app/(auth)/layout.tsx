@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Icon } from "@/components/Icon";
+import { NavPulse } from "@/components/NavPulse";
 import { Wordmark } from "@/components/Wordmark";
 import { WarmUp } from "./WarmUp";
 
@@ -7,7 +9,7 @@ const POINTS = [["checkfile", "MCQ Bank", "Every option explained, right and wro
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth">
-      <WarmUp />
+      <WarmUp /><Suspense><NavPulse /></Suspense>
       <section className="auth-side" aria-label="CME Pakistan">
         <header className="auth-head"><Wordmark tone="light" width={120} priority /><p className="auth-name">Clinicals Made Easy</p></header>
         <div><h2>Your first year, block by block</h2><p>One place for the whole of 1st Year MBBS.</p></div>

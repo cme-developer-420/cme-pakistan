@@ -1,8 +1,7 @@
 "use client";
 
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
+import { SubmitButton } from "./Form";
 
 /** Asks one plain-language question before a destructive action submits. */
-export function ConfirmButton({ message, ...rest }: { message: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button {...rest} onClick={(e) => { if (!confirm(message)) e.preventDefault(); }} />;
-}
+export const ConfirmButton = ({ message, ...rest }: { message: string } & ComponentProps<typeof SubmitButton>) => <SubmitButton {...rest} confirm={message} />;

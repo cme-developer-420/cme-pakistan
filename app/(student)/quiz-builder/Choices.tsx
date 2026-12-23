@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { QuizConfig } from "./actions";
@@ -27,6 +28,6 @@ export function Choices({ levels, start, images }: { levels: string[]; start: Pa
       <fieldset><legend><Icon name="sliders" size={19} />Additional options</legend>
         <div className="ticks-col"><label><input type="checkbox" name="random" defaultChecked={start.random !== false} />Randomize questions</label>
           {images && <label><input type="checkbox" name="images" defaultChecked={start.images !== false} />Include image-based MCQs</label>}{!images && <input type="hidden" name="images" value="on" />}</div></fieldset>
-      <button className="btn wide"><Icon name="play" size={19} />Create quiz</button>
+      <SubmitButton className="btn wide" busy="Creating your quiz…"><Icon name="play" size={19} />Create quiz</SubmitButton>
     </section>);
 }

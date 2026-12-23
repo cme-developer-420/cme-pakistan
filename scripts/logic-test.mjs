@@ -24,6 +24,8 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hooks));
 
 const P = await import(root + "lib/student/progress.ts");
+const S = await import(root + "lib/student/scope.ts");
+const V = await import(root + "lib/auth/validate.ts");
 const T = await import(root + "lib/time.ts");
 const A = await import(root + "lib/ai/prompt.ts");
 const C = await import(root + "lib/ai/chunks.ts");
@@ -50,11 +52,23 @@ test("missing resource type (coming soon) does not block completion", () => {
 test("topic with nothing published is never done", () => {
   assert.equal(P.topicState(cat, new Map([row("t3", { notes_done: true, mcqs_done: true })]), "t3"), "not_started");
 });
-test("rollup percentages through block/module/subject", () => {
-  const tree = P.trackerTree(cat, new Map([row("t1", { notes_done: true, mcqs_done: true }), row("t2")]));
-  assert.deepEqual(tree.total, { done: 1, total: 3, pct: 33 });
-  assert.equal(tree.blocks[0].pct, 33);
-  assert.equal(tree.blocks[0].modules[0].subjects[0].done, 1);
+test("block, module, subject and total are counted from the same topics", () => {
+  const rows = new Map([row("t1", { notes_done: true, mcqs_done: true }), row("t2")]), all = S.summary(cat, rows, ["t1", "t2", "t3"]);
+  assert.deepEqual([all.done, all.topics, all.pct], [1, 3, 33]);
+  for (const at of [{ block: "b" }, { module: "m" }, { subject: "s" }]) assert.deepEqual(S.summary(cat, rows, S.idsIn(cat, at)), all);
+});
+test("a little is never 0%, almost everything is never 100%", () => {
+  assert.equal(P.pctOf(1, 400), 1); assert.equal(P.pctOf(399, 400), 99); assert.equal(P.pctOf(400, 400), 100); assert.equal(P.pctOf(0, 0), 0);
+});
+test("answers of chosen days add up, and no answers is not 0% right", () => {
+  const rows = [{ day: "2026-12-22", topic_id: "t1", answered: 3, correct: 1, seconds: 30 }, { day: "2026-12-23", topic_id: "t1", answered: 1, correct: 1, seconds: 5 }];
+  assert.deepEqual(P.answersOn(rows, ["2026-12-22", "2026-12-23"]), { answered: 4, correct: 2, seconds: 35, pct: 50 });
+  assert.deepEqual(P.answersOn(rows, ["2026-12-01"]), { answered: 0, correct: 0, seconds: 0, pct: null });
+});
+test("WhatsApp link: country code added, no link without a real number", () => {
+  for (const n of ["0300 1234567", "+92 300 1234567", "923001234567", "0092-300-1234567", "+92 0300 1234567", "3001234567"]) assert.equal(V.whatsAppUrl(n), "https://wa.me/923001234567", n);
+  assert.equal(V.whatsAppUrl("+44 7700 900123"), "https://wa.me/447700900123");
+  for (const n of ["", null, undefined, "12", "to follow"]) assert.equal(V.whatsAppUrl(n), null);
 });
 test("PKT date flips at Pakistan midnight, not UTC", () => {
   assert.equal(T.pktDate(new Date("2026-12-18T18:59:59Z")), "2026-12-18"); // 23:59:59 PKT

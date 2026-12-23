@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
@@ -57,8 +58,8 @@ export function Runner(p: RunnerProps) {
   }, [isMock]);
 
   const remaining = p.remainingMs !== null ? p.remainingMs - now : null;
-  const submitting = useRef(false);
-  const finish = useCallback(() => { if (submitting.current) return; submitting.current = true; start(() => { (isMock ? submitMock(p.sessionId) : finishSession(p.sessionId)); }); }, [isMock, p.sessionId]);
+  const submitting = useRef(false), [ending, setEnding] = useState(false), [reported, sendReport] = useTransition();
+  const finish = useCallback(() => { if (submitting.current) return; submitting.current = true; setEnding(true); start(() => { (isMock ? submitMock(p.sessionId) : finishSession(p.sessionId)); }); }, [isMock, p.sessionId]);
   useEffect(() => { if (isMock && remaining !== null && remaining <= 0) finish(); }, [isMock, remaining, finish]);
 
   const say = (text: string, bad?: boolean) => setNote((x) => ({ text, bad, n: (x?.n ?? 0) + 1 }));
@@ -107,7 +108,7 @@ export function Runner(p: RunnerProps) {
   const status = (id: string) => {
     const a = answers[id], r = revealed[id];
     if (isTutor && r) return r.chosen === r.key.correctId ? "correct" : "wrong";
-    return a?.o ? "answered" : skipped.has(id) ? "skipped" : "todo";
+    return a?.o ? (isTutor ? "todo" : "answered") : skipped.has(id) ? "skipped" : "todo";
   };
   const STATE: Record<ReturnType<typeof status>, [string, "check" | "x" | "skip" | null]> = { correct: ["Correct", "check"], wrong: ["Wrong", "x"], answered: ["Submitted", "check"], skipped: ["Skipped", "skip"], todo: ["Not attempted", null] };
   const tally = (s: ReturnType<typeof status>) => p.items.filter((i) => status(i.id) === s).length;
@@ -121,7 +122,7 @@ export function Runner(p: RunnerProps) {
   /** Practice and Mock keep the choice the moment it is made; this moves on to the next question without an answer. */
   const submit = () => { const n = p.items.length, next = Array.from({ length: n - 1 }, (_, i) => (idx + 1 + i) % n).find((i) => !answers[p.items[i].id]?.o); if (next === undefined) end(); else go(next); };
   const clock = <span className={`clock${isMock && remaining !== null && remaining < 60000 ? " low" : ""}`} aria-live="off"><Icon name="timer" size={22} /><span><small>{isMock ? "Time remaining" : "Time used"}</small><b>{fmt(isMock && remaining !== null ? remaining : p.startedAgoMs + now)}</b></span></span>;
-  const finishBtn = <button className="finish" onClick={end}><Icon name="flag" size={18} />{isMock ? "Submit exam" : "Finish session"}</button>;
+  const finishBtn = <SubmitButton type="button" className="finish" busy={isMock ? "Submitting…" : "Finishing…"} waiting={ending} onClick={end}><Icon name="flag" size={18} />{isMock ? "Submit exam" : "Finish session"}</SubmitButton>;
   const icon = (name: "bookmark" | "flag" | "alert", on: boolean, label: string, act: () => void) => <button type="button" className="icon-btn" aria-pressed={on} aria-label={label} title={label} onClick={act}><Icon name={name} size={20} /></button>;
 
   return (
@@ -159,8 +160,8 @@ export function Runner(p: RunnerProps) {
           {icon("flag", flags.has(q.id), flags.has(q.id) ? "Remove the flag" : "Flag this question", toggleFlag)}
           {!isMock && icon("alert", reporting, "Report a problem with this question", () => setReporting(!reporting))}</div>
         {reporting && (
-          <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
-            <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><button className="btn-navy">Send report</button></form>)}
+          <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); sendReport(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
+            <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn-navy" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}
         <p className="q-stem">{q.stem}</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {q.imageUrl && <img className="q-img" src={q.imageUrl} alt="Figure for this question" loading="lazy" />}
@@ -168,7 +169,7 @@ export function Runner(p: RunnerProps) {
           {q.options.map((o) => {
             const k = rev?.key, isChosen = chosen === o.id;
             return (
-              <div key={o.id} className={`opt-box${k ? (o.id === k.correctId ? " correct" : isChosen ? " wrong" : " seen") : isChosen ? " chosen" : ""}`}>
+              <div key={o.id} data-wait={(isTutor && !k && isChosen && saving === "saving") || undefined} className={`opt-box${k ? (o.id === k.correctId ? " correct" : isChosen ? " wrong" : " seen") : isChosen ? " chosen" : ""}`}>
                 <button role="radio" aria-checked={isChosen} className="opt" disabled={isTutor && !!rev} onClick={() => choose(o.id)}
                   onKeyDown={(e) => { if (e.key >= "1" && e.key <= "5") { const t = q.options[Number(e.key) - 1]; if (t) choose(t.id); } }}>
                   <i className="dot" /><b>{`${o.label}.`}</b><span className="grow">{o.text}</span>
@@ -200,7 +201,7 @@ export function Runner(p: RunnerProps) {
         <button className="btn-ghost" disabled={idx === 0} onClick={() => go(idx - 1)}><Icon name="back" size={17} />Previous</button>
         <span className="grow" />
         {!isTutor && <><button className="btn-ghost" disabled={last || !!answers[q.id]?.o} onClick={skip}>Skip<Icon name="skip" size={17} /></button>
-          <button className="btn submit" disabled={!answers[q.id]?.o || saving === "saving"} onClick={submit}><Icon name="check" size={18} />Submit answer</button></>}
+          <SubmitButton type="button" className="btn submit" busy="Saving…" waiting={saving === "saving"} disabled={!answers[q.id]?.o} onClick={submit}><Icon name="check" size={18} />Submit answer</SubmitButton></>}
         <button className="btn-navy" disabled={last} onClick={skip}>Next<Icon name="arrow" size={17} /></button>
       </div></div>
 

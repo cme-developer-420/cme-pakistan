@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mockLifecycle, scopeOptions } from "./actions";
@@ -14,7 +15,7 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
   ]);
   const s = Object.fromEntries((set ?? []).map((x) => [x.key, x.value]));
   const canEdit = v.role === "author" || v.role === "superadmin";
-  const btn = (id: string, op: string, label: string) => <form key={op} action={mockLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /><button className="btn-ghost">{label}</button></form>;
+  const btn = (id: string, op: string, label: string) => <form key={op} action={mockLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /><SubmitButton className="btn-ghost">{label}</SubmitButton></form>;
   return (
     <div className="stack">
       {sp.created && <p className="status-ok">Mock exam saved.</p>}

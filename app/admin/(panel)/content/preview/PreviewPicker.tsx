@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SubmitButton } from "@/components/Form";
 
 type Item = { id: string; label: string };
 
@@ -18,7 +19,7 @@ export function PreviewPicker({ mcqs, notes, chosenMcqs, chosenNotes, action }: 
         <ul className="list">{notes.map((x) => <li key={x.id}><label className="check" style={{ display: "flex", gap: 8 }}><input type="checkbox" name="note" value={x.id} checked={n.has(x.id)} onChange={() => flip(n, setN, x.id)} />{` ${x.label}`}</label></li>)}</ul>
         {!notes.length && <p className="muted">No published notes yet.</p>}
       </section>
-      <button className="btn-primary" disabled={m.size !== 10 || n.size !== 2}>Save free preview (replaces it for all free students at once)</button>
+      <SubmitButton className="btn-primary" busy="Saving…" disabled={m.size !== 10 || n.size !== 2}>Save free preview (replaces it for all free students at once)</SubmitButton>
     </form>
   );
 }

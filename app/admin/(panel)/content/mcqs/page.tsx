@@ -1,3 +1,4 @@
+import { GetForm, SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,15 +29,15 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
   const href = (p: number) => `/admin/content/mcqs?${new URLSearchParams({ ...(q && { q }), ...(sp.status && { status: sp.status }), page: String(p) })}`;
   return (
     <div className="stack">
-      <form className="inline-form" role="search">
+      <GetForm action="/admin/content/mcqs" className="inline-form admin-find" role="search">
         <input name="q" defaultValue={q} placeholder="Find by ID (CME-1042), word or topic" aria-label="Search questions" style={{ minHeight: 44, minWidth: 260, padding: "0 12px", border: "1px solid var(--border)", borderRadius: 10 }} />
         <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" style={{ minHeight: 44, padding: "0 12px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "var(--surface)", font: "inherit" }}>
           <option value="">Any status</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
         </select>
-        <button className="btn-ghost">Search</button>
+        <SubmitButton className="btn-ghost" busy="Searching…">Search</SubmitButton>
         {canEdit && <><Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 18px" }} href="/admin/content/mcqs/new">Add a question</Link>
           <Link className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href="/admin/content/mcqs/import">Import from Excel/CSV</Link></>}
-      </form>
+      </GetForm>
       <div className="card table-wrap"><table className="t"><thead><tr><th>ID</th><th>Question</th><th>Topic</th><th>Status</th></tr></thead><tbody>
         {data?.map((m) => (
           <tr key={m.id}><td><Link href={`/admin/content/mcqs/${m.id}`}><b>{m.public_id ?? "—"}</b></Link></td>

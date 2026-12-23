@@ -123,14 +123,19 @@ build it in the same clean style.
 ### Settings
 - Talk number; bank account details; Easypaisa details (empty = payment
   page shows "details coming soon", never invented details).
-- Team members: invite by email, role = Author / Reviewer / Operations /
-  Superadmin (Faizan). Only superadmin changes roles. MFA required.
+- Team members (24 Dec 2026): real members only, with name, email and role.
+  Superadmin (the founders): everything. Author: topics, notes, MCQs, mocks,
+  flashcards, sending for checking; nothing else. Reviewer: reads content,
+  checks and publishes what others wrote. Operations: students, payments,
+  device reset, promo codes. Only a superadmin changes roles, and every
+  role, contact, payment or settings change asks for a fresh MFA code.
+- MFA: a device may be remembered for 30 days. The code is asked again on a
+  new device, after a password change and after a role change.
 - Activity log: who did what, when (publish, payment, plan change,
   settings, delete) — read-only list, plain sentences.
 - Connection status: three plain lines — Database: Connected,
   File storage (R2): Connected / Not set up yet, AI: Connected /
-  Not set up yet — plus last backup date (backup location deferred
-  until after the build; shows "Not set up yet" until then). This is how the team knows
+  Not set up yet. No backup line (removed, 24 Dec 2026). This is how the team knows
   data is actually connected without asking Faizan. (Faizan's worry,
   18 Dec 2026: panel must not silently disconnect from site/R2/Supabase.)
 - AI material control is automatic: only published notes/chapters feed
@@ -161,5 +166,5 @@ transaction ID, verifying admin) stays for audit/disputes. Replaced MCQ
 images delete the old file; removed notes purge R2 after grace; cleanup
 failures appear on Home. Bulk MCQ import reports bad rows and imports
 drafts only; a chapter is uploaded once and ticked to many topics.
-Delete always means hide first, purge later; author ≠ reviewer; daily
-backup date and Database/R2/AI connection status stay visible.
+Delete always means hide first, purge later; author ≠ reviewer;
+Database/R2/AI connection status stays visible.

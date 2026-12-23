@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Banner, Blank, Crumbs, DoorCard, listWords, Strip } from "@/components/ui";
@@ -35,7 +36,7 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
       <article key={m.id} className="mock-card"><span className="mini big"><Icon name="checkfile" size={26} /></span>
         <div className="grow"><h3>{m.title}</h3><p>{m.scope.label || "Whole year"}</p>{past.map((x) => <Link key={x.id} className="link" href={`/mock/${x.id}/result`}>{`Scored ${x.score ?? ""} of ${x.total ?? ""} on ${pktDay(x.submitted_at!)}`}</Link>)}</div>
         <span className="fact"><Icon name="clock" size={19} />{span(m.time_limit_minutes)}</span><span className="fact"><Icon name="help" size={19} />{plural(m.question_count, "MCQ")}</span>
-        {free ? <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><button className="btn-navy">{running ? "Resume exam" : "Start exam"}</button></form>}
+        {free ? <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><SubmitButton className="btn-navy" busy="Opening…">{running ? "Resume exam" : "Start exam"}</SubmitButton></form>}
       </article>);
   };
 

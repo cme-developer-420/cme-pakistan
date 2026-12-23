@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { pktDay } from "@/lib/time";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,7 +23,7 @@ export default async function RemovedPage() {
     <tr key={kind + id}><td>{title}</td><td>{NAME[kind]}</td><td>{when(purge)}</td>
       <td>{canEdit && (
         <div className="inline-form">
-          <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="restore" /><button className="btn-ghost">Restore</button></form>
+          <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="restore" /><SubmitButton className="btn-ghost" busy="Restoring…">Restore</SubmitButton></form>
           <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="purge" /><ConfirmButton message="Delete for good? The file, its text and its AI material are erased and this cannot be undone." className="btn-danger">Delete for good</ConfirmButton></form>
         </div>)}</td></tr>
   );

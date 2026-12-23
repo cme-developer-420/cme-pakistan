@@ -13,26 +13,28 @@ const KINDS = [
   ["revision", NOTE_KIND.revision, "Short notes for quick revision before a test."],
 ] as const;
 
+/** Said while a kind has nothing published at all, so no page promises what is not there. */
+const NONE = { master: "No Master Notes are published yet. The full notes of a topic open here once the team has checked them.", revision: "No Revision Notes are published yet. Short notes for the days before a test open here once the team has checked them." };
+
 const hrefOf = (n: NoteItem) => (n.locked ? null : `/read/note/${n.id}`);
 
 /** Notes: the kind first, then block, module, subject and topic, one drawn screen per step. */
 export default async function Notes({ searchParams }: { searchParams: Promise<ScopeParams & { kind?: string }> }) {
   const sp = await searchParams;
-  const kind = KINDS.find(([k]) => k === sp.kind);
+  const kind = KINDS.find(([k]) => k === sp.kind), cat = await getCatalog(), out = (k: string) => cat.notes.filter((n) => n.kind === k).length;
   if (!kind) return (
     <>
       <div className="page-title-row"><span className="mini big"><Icon name="file" size={28} /></span><div><h1>Notes</h1><p>Two kinds of notes, read inside the website.</p></div></div>
-      <Banner title="Notes for understanding and for the exam" text="Every topic has its own notes, next to its MCQs." hero="notes" chips={[["layers", "Follows your curriculum"], ["shield", "Checked by a second person"], ["pen", "Highlight and add your own"]]} />
-      <div className="doors two-up">{KINDS.map(([k, t, d]) => <DoorCard key={k} href={`/notes?kind=${k}`} card={k} title={t} text={d} />)}</div>
+      <Banner title="Notes for understanding and for the exam" text={cat.notes.length ? "Notes sit in their topic, next to its MCQs." : "The team is preparing the notes. Each one opens here once a second person has checked it."} hero="notes" chips={[["layers", "Follows your curriculum"], ["shield", "Checked by a second person"], ["pen", "Highlight and add your own"]]} />
+      <div className="doors two-up">{KINDS.map(([k, t, d]) => <DoorCard key={k} href={`/notes?kind=${k}`} card={k} title={t} text={<>{d}<span className="tags"><Tag icon="file">{out(k) ? plural(out(k), "note") : "None published yet"}</Tag></span></>} />)}</div>
     </>);
 
-  const [k, label, about] = kind, [cat, rows] = await Promise.all([getCatalog(), getProgressRows()]);
+  const [k, label, text] = kind, rows = await getProgressRows(), about = out(k) ? text : NONE[k];
   const { block, mod, subject } = scopeOf(cat, sp), items = cat.notes.filter((n) => n.kind === k), of = (ids: string[]) => items.filter((n) => ids.includes(n.topic_id));
   const at = (q: string) => `/notes?kind=${k}${q}`;
   const trail: [string, string?][] = [["Notes", "/notes"], [label, at("")], ...(block ? [[block.title, at(`&block=${block.id}`)] as [string, string]] : []), ...(mod ? [[mod.title, at(`&module=${mod.id}`)] as [string, string]] : []), ...(subject ? [[subject.title] as [string]] : [])];
   trail[trail.length - 1] = [trail.at(-1)![0]];
-  const here = subject ? `&subject=${subject.id}` : mod ? `&module=${mod.id}` : block ? `&block=${block.id}` : "";
-  const kinds = <nav className="seg" aria-label="Kind of notes">{KINDS.map(([x, t]) => <Link key={x} href={`/notes?kind=${x}${here}`} aria-current={x === k ? "page" : undefined}>{t}</Link>)}</nav>;
+  const some = (n: number) => (n ? plural(n, "note") : "None published yet");
   const band = (icon: IconName, title: string, sub: string, facts: [IconName, number, string][], pic?: string, pct?: { done: number; total: number; pct: number }) => (
     <section className={`navy-band${pic ? " with-pic" : ""}`} aria-label={title}>{pic && <div className="banner-art term"><TermPic of={pic} sizes="(max-width: 900px) 100vw, 480px" priority /></div>}<span className="mini big"><Icon name={icon} size={28} /></span><div className="grow"><h2>{title}</h2><p>{sub}</p></div>
       {pct && <div className="band-prog"><small>Overall progress</small><Bar pct={pct.pct} /><small>{`${pct.done} of ${pct.total} topics done`}</small></div>}
@@ -41,20 +43,19 @@ export default async function Notes({ searchParams }: { searchParams: Promise<Sc
   // ---- topics of a subject ----
   if (subject && mod && block) {
     const st = subjectStyle(subject.title), topics = cat.topics.filter((t) => t.subject_id === subject.id), mine = of(topics.map((t) => t.id)), pages = await notesMeta(mine);
-    const twin = KINDS.find(([x]) => x !== k)!; // the topic's other kind, one tap away on the same card
-    const cards = topics.flatMap((t) => mine.filter((n) => n.topic_id === t.id).map((n, i) => { const o = i === 0 && cat.notes.find((x) => x.topic_id === t.id && x.kind === twin[0]); return { id: n.id, topic: t.title, title: n.title, meta: pages.get(n) ?? "", href: hrefOf(n), other: o ? { label: twin[1], href: hrefOf(o) } : null }; }));
+    const cards = topics.flatMap((t) => mine.filter((n) => n.topic_id === t.id).map((n) => ({ id: n.id, topic: t.title, title: n.title, meta: pages.get(n) ?? "", href: hrefOf(n) })));
     return (
       <><Crumbs items={trail} /><Banner tone="light" icon="file" title={label} text={about} of={subject.title} />
         {band(st.icon, subject.title, `${mod.title} module, ${block.title}`, [["list", topics.length, "topic"], ["file", mine.length, "note"]])}
-        <div className="section-row"><div><h2 className="block-title">Select a topic</h2><p>{subject.title === "Minors" ? `${MINORS_HINT}.` : `${label} for each topic of ${subject.title}.`}</p></div>{kinds}</div>
-        {cards.length ? <TopicShelf cards={cards} pic={subject.title} /> : <p className="none boxed">{`No ${label} are published in ${subject.title} for ${mod.title}.`}</p>}</>);
+        <div className="section-row"><div><h2 className="block-title">Select a topic</h2><p>{subject.title === "Minors" ? `${MINORS_HINT}.` : `${label} for each topic of ${subject.title}.`}</p></div></div>
+        {cards.length ? <TopicShelf cards={cards} pic={subject.title} /> : <p className="none boxed">{k === "master" ? `No Master Notes are published for ${subject.title} in ${mod.title} yet.` : `No Revision Notes are published for ${subject.title} in ${mod.title} yet.`}</p>}</>);
   }
 
   // ---- subjects of a module ----
   if (mod && block) {
     const subjects = cat.subjects.filter((s) => s.module_id === mod.id);
     return (
-      <><div className="section-row top"><h1>Notes</h1>{kinds}</div><Crumbs items={trail} />
+      <><h1>{label}</h1><Crumbs items={trail} />
         {band("layers", mod.title, `${block.title}, ${label}`, [["layers", subjects.length, "subject"], ["file", of(idsIn(cat, { module: mod.id })).length, "note"]], mod.title)}
         <h2 className="block-title">Select a subject</h2>
         <div className="doors side">{subjects.map((s) => { const n = of(idsIn(cat, { subject: s.id })).length, empty = s.title === "Minors" ? MINORS_HINT : "None published yet"; return <DoorCard key={s.id} href={at(`&subject=${s.id}`)} of={s.title} title={s.title} text={n ? plural(n, "note") : empty} />; })}</div></>);
@@ -76,6 +77,6 @@ export default async function Notes({ searchParams }: { searchParams: Promise<Sc
   const head = k === "revision" ? <Banner tone="light" icon="file" title={label} text={about} hero="revisionHero" /> : <Banner tone="light" icon="file" title={label} text={about} />;
   return (
     <><Crumbs items={trail} />{head}
-      <div className="section-row"><h2 className="block-title">Select a block</h2>{kinds}</div>
-      <div className="doors side">{cat.blocks.map((b) => <DoorCard key={b.id} href={at(`&block=${b.id}`)} of={b.title} title={b.title} text={<>{listWords(modulesOf(cat, b.id).map((m) => m.title))}<span className="tags"><Tag icon="file">{plural(of(idsIn(cat, { block: b.id })).length, "note")}</Tag></span></>} />)}</div></>);
+      <div className="section-row"><h2 className="block-title">Select a block</h2></div>
+      <div className="doors side">{cat.blocks.map((b) => <DoorCard key={b.id} href={at(`&block=${b.id}`)} of={b.title} title={b.title} text={<>{listWords(modulesOf(cat, b.id).map((m) => m.title))}<span className="tags"><Tag icon="file">{some(of(idsIn(cat, { block: b.id })).length)}</Tag></span></>} />)}</div></>);
 }

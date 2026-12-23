@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -19,7 +20,7 @@ export function LoginNotice() {
 }
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(login, {});
+  const [state, action] = useActionState<FormState, FormData>(login, {});
   return (
     <form action={action} className="form">
       <Field label="Email" icon="mail" name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={state.email} />
@@ -32,7 +33,7 @@ export function LoginForm() {
         </label>
       )}
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>
+      <SubmitButton className="btn-primary" busy="Logging in…">Log in</SubmitButton>
     </form>
   );
 }

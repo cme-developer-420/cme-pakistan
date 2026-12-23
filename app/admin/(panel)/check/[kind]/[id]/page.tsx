@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -83,9 +84,9 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
         ? <p className="notice">You wrote this, so someone else has to check and publish it.</p>
         : (
           <div className="card form">
-            <form action={publishItem} className="inline-form"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><button className="btn-primary" style={{ padding: "0 24px" }}>Publish</button></form>
+            <form action={publishItem} className="inline-form"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><SubmitButton className="btn-primary" busy="Publishing…">Publish</SubmitButton></form>
             <form action={sendBack} className="form"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} />
-              <label>Send back with a short note<textarea name="note" /></label><button className="btn-ghost">Send back</button></form>
+              <label>Send back with a short note<textarea name="note" required maxLength={500} /></label><SubmitButton className="btn-ghost" busy="Sending…">Send back</SubmitButton></form>
           </div>
         ))}
     </div>

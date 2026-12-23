@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { pktDay } from "@/lib/time";
 import Link from "next/link";
 import { Empty } from "@/components/ui";
@@ -49,7 +50,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
             <h2>{`Imported batch, ${list.length} questions`}</h2>
             <p className="muted">Open a few questions first (at least 10%, minimum 3), then approve the batch. Your own questions are skipped.</p>
             <ul className="list">{list.slice(0, 5).map((i) => <li key={i.id}><Link href={`/admin/check/mcq/${i.id}`}>{i.title}</Link></li>)}{list.length > 5 && <li className="muted">{`…and ${list.length - 5} more`}</li>}</ul>
-            <form action={approveBatch} style={{ marginTop: 8 }}><input type="hidden" name="batch" value={b} /><button className="btn-primary" style={{ padding: "0 20px" }}>Approve this batch</button></form>
+            <form action={approveBatch} style={{ marginTop: 8 }}><input type="hidden" name="batch" value={b} /><SubmitButton className="btn-primary" busy="Publishing…">Approve this batch</SubmitButton></form>
           </section>
         ))}
         {!items.length && <Empty icon="check" title="Nothing is waiting to be checked">New MCQs, notes, mock exams and flashcards appear here when an author sends them.</Empty>}

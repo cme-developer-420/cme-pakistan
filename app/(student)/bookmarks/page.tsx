@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
@@ -27,7 +28,7 @@ export default async function SavedWork({ searchParams }: { searchParams: Promis
   const line = (id: string | null) => { const p = placeOf(cat, id); return p ? `${p.topic.title}, ${p.subject.title}` : ""; };
   const question = (id: string, end?: ReactNode): Row[] => { const m = mcq.get(id); return m ? [{ id, icon: "checkfile", href: `/qbank/start?mcq=${id}&mode=tutor`, title: cut(m.stem), where: `${m.public_id}, ${line(m.topic_id)}`, end }] : []; };
   const file = (id: string) => cat.notes.find((x) => x.id === id), open = (n: { id: string }) => `/read/note/${n.id}`;
-  const drop = (type: string, id: string, t: string) => <form action={removeBookmark} className="over"><input type="hidden" name="type" value={type} /><input type="hidden" name="id" value={id} /><button className="link-btn" aria-label={`Remove bookmark: ${t}`}>Remove</button></form>;
+  const drop = (type: string, id: string, t: string) => <form action={removeBookmark} className="over"><input type="hidden" name="type" value={type} /><input type="hidden" name="id" value={id} /><SubmitButton className="link-btn" busy="Removing…" aria-label={`Remove bookmark: ${t}`}>Remove</SubmitButton></form>;
   const rows = {
     marks: (marks ?? []).flatMap((m): Row[] => { const id = m.target_id as string; if (m.target_type === "mcq") return question(id, drop("mcq", id, "question")); const n = file(id); return n ? [{ id, icon: "file", href: open(n), title: n.title, where: line(n.topic_id), end: drop(m.target_type, id, n.title) }] : []; }),
     mistakes: wrong.flatMap((id) => question(id)),

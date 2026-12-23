@@ -1,18 +1,19 @@
 "use client";
 
 import { useActionState } from "react";
+import { SubmitButton } from "@/components/Form";
 import { commitImport, previewImport, type PreviewState } from "./actions";
 
 export function ImportForm() {
-  const [pv, pvAction, pvPending] = useActionState<PreviewState, FormData>(previewImport, {});
-  const [done, doneAction, donePending] = useActionState<PreviewState, FormData>(commitImport, {});
+  const [pv, pvAction] = useActionState<PreviewState, FormData>(previewImport, {});
+  const [done, doneAction] = useActionState<PreviewState, FormData>(commitImport, {});
   const good = pv.rows?.filter((r) => r.problems.length === 0).length ?? 0;
   return (
     <div className="stack">
       <form action={pvAction} className="card form">
         <p>Columns needed: <code>topic, question, option_a, option_b, option_c, option_d, (option_e), correct, explanation_a … explanation_d, (explanation_e), (difficulty), (source)</code>. Use the topic’s full path or its exact name. <b>Nothing is published automatically</b> — good rows become drafts.</p>
         <label>Excel (.xlsx) or CSV file<input type="file" name="file" accept=".xlsx,.csv" required /></label>
-        <button className="btn-primary" disabled={pvPending}>{pvPending ? "Checking…" : "Check the file"}</button>
+        <SubmitButton className="btn-primary" busy="Checking…">Check the file</SubmitButton>
         {pv.error && <p className="error" role="alert">{pv.error}</p>}
       </form>
       {pv.rows && (
@@ -24,7 +25,7 @@ export function ImportForm() {
           {!done.imported && good > 0 && (
             <form action={doneAction} className="inline-form" style={{ marginTop: 12 }}>
               <input type="hidden" name="sheet" value={pv.sheetJson} /><input type="hidden" name="filename" value={pv.filename} />
-              <button className="btn-primary" style={{ padding: "0 20px" }} disabled={donePending}>{`Import the ${good} good rows as drafts (skip the rest)`}</button>
+              <SubmitButton className="btn-primary" busy="Importing…">{`Import the ${good} good rows as drafts (skip the rest)`}</SubmitButton>
             </form>
           )}
           {done.error && <p className="error" role="alert">{done.error}</p>}

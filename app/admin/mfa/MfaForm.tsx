@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { ActionForm, SubmitButton } from "@/components/Form";
 import { createBrowser } from "@/lib/supabase/browser";
+import { enterCode } from "./actions";
 
 type Setup = { factorId?: string; enroll?: { qr: string; secret: string }; error?: string };
 let setupOnce: Promise<Setup> | null = null; // one enrolment per page load (effects can run twice)
@@ -19,47 +20,24 @@ const setup = () => (setupOnce ??= (async (): Promise<Setup> => {
 })());
 
 export function MfaForm() {
-  const router = useRouter();
-  const [factorId, setFactorId] = useState<string>();
-  const [enroll, setEnroll] = useState<{ qr: string; secret: string }>();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    setup().then((r) => { if (!live) return; setFactorId(r.factorId); setEnroll(r.enroll); if (r.error) setError(r.error); });
-    return () => { live = false; };
-  }, []);
-
-  async function submit(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (!factorId) return;
-    setBusy(true); setError("");
-    const sb = createBrowser();
-    const { error: err } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
-    setBusy(false);
-    if (err) return setError("That code is not correct. Try the newest code.");
-    router.replace("/admin");
-    router.refresh();
-  }
-
+  const [now, setNow] = useState<Setup>({});
+  useEffect(() => { let live = true; setup().then((r) => { if (live) setNow(r); }); return () => { live = false; }; }, []);
   return (
-    <form onSubmit={submit} className="form">
-      {enroll && (
+    <ActionForm action={enterCode} className="form">
+      <input type="hidden" name="factor" value={now.factorId ?? ""} />
+      {now.enroll && (
         <>
           <p>1. Scan this picture with your authenticator app.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enroll.qr} alt="Authenticator QR code" width={180} height={180} />
-          <p className="muted">Cannot scan? Type this key into the app: <code>{enroll.secret}</code></p>
+          <img src={now.enroll.qr} alt="Authenticator QR code" width={180} height={180} />
+          <p className="muted">Cannot scan? Type this key into the app: <code>{now.enroll.secret}</code></p>
           <p>2. Enter the 6-digit code it shows.</p>
         </>
       )}
-      <label>6-digit code
-        <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} />
-      </label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn-primary" disabled={busy || !factorId}>{busy ? "Checking…" : "Continue"}</button>
-    </form>
+      <label>6-digit code<input name="code" className="code-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus /></label>
+      <label className="check"><input type="checkbox" name="remember" /><span>Remember this device for 30 days<small>Only on a device that is yours. Changing a role, the payment details or the contact number still asks for a code.</small></span></label>
+      {now.error && <p className="error" role="alert">{now.error}</p>}
+      <SubmitButton className="btn-primary" busy="Checking…" disabled={!now.factorId}>Continue</SubmitButton>
+    </ActionForm>
   );
 }

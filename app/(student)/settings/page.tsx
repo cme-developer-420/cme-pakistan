@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { logout } from "@/app/(auth)/actions";
 import { Icon } from "@/components/Icon";
@@ -35,7 +36,7 @@ export default async function SettingsPage() {
             <h2>Signed-in devices</h2>
             <p className="muted" style={{ margin: "4px 0 8px" }}>Your account works on 1 laptop and 1 mobile or iPad.</p>
             {devices?.map((d) => <div key={d.id} className="device"><Icon name={d.device_class === "laptop" ? "laptop" : "mobile"} size={22} /><span><b>{d.device_class === "laptop" ? "Laptop" : "Mobile or iPad"}</b><small>{`Last used ${pktDayTime(d.last_seen_at)}`}</small></span></div>)}
-            <form action={logout} style={{ marginTop: 16 }}><button className="btn-ghost"><Icon name="logout" size={17} />Log out of this device</button></form>
+            <form action={logout} style={{ marginTop: 16 }}><SubmitButton className="btn-ghost" busy="Logging out…"><Icon name="logout" size={17} />Log out of this device</SubmitButton></form>
           </section>
           <section className="card">
             <h2>Password</h2>

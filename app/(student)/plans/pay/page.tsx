@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
+import { ActionForm, GetForm, StillNeeded, SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { Crumbs } from "@/components/ui";
+import { WhatsAppButton } from "@/components/WhatsApp";
+import { whatsAppUrl } from "@/lib/auth/validate";
 import { allowRate, requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -15,7 +18,7 @@ export const dynamic = "force-dynamic";
 const copyValue = (line: string) => (/PK\d{2}[A-Z0-9 ]{16,}|\d[\d -]{6,}\d/i.exec(line)?.[0] ?? line.split(/:\s*/).slice(-1)[0]).trim();
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
 
-export default async function Pay({ searchParams }: { searchParams: Promise<{ plan?: string; error?: string; code?: string }> }) {
+export default async function Pay({ searchParams }: { searchParams: Promise<{ plan?: string; code?: string }> }) {
   const v = await requireViewer();
   const sp = await searchParams;
   const plan = sp.plan === "yearly" ? "yearly" : "monthly";
@@ -26,7 +29,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
     sb.from("payments").select("id, plan, created_at").eq("status", "pending").limit(1).maybeSingle(),
   ]);
   const d = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value.trim()]));
-  const contact = d.contact_number || (process.env.NEXT_PUBLIC_CME_CONTACT_NUMBER ?? "").trim();
+  const number = d.contact_number || (process.env.NEXT_PUBLIC_CME_CONTACT_NUMBER ?? "").trim(), contact = whatsAppUrl(number);
   const methods = ([["easypaisa", "Easypaisa"], ["bank", "Bank transfer"]] as const).filter(([k]) => d[`${k}_details`]);
 
   // Promo code: checked on the server only (price comes from PLAN_CONFIG, never the browser).
@@ -53,18 +56,17 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
     <>
       <Crumbs items={[["Plans", "/plans"], [c.label]]} />
       <h1 className="page-title">{free ? `Activate ${c.label}` : `Get ${c.label}`}</h1>
-      {sp.error && <p className="error" role="alert">{sp.error}</p>}
       <div className="pay-layout">
         <div>
           {free ? (
             <section className="pay-step">
               <h2>There is nothing to pay</h2>
-              <form className="form" action={redeemFreePromo} aria-label="Activate with promo code">
+              <ActionForm className="form" action={redeemFreePromo} aria-label="Activate with promo code">
                 <input type="hidden" name="plan" value={plan} />
                 <input type="hidden" name="code" value={code} />
                 <p>Promo code <b>{code}</b>{` covers the full price. ${c.label} starts as soon as you press the button. Each code works once per student.`}</p>
-                <button className="btn-primary">{`Activate ${c.label}`}</button>
-              </form>
+                <SubmitButton className="btn-primary" busy="Activating…">{`Activate ${c.label}`}</SubmitButton>
+              </ActionForm>
             </section>
           ) : waiting ? (
             <section className="pay-step">
@@ -74,7 +76,8 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
           ) : methods.length === 0 ? (
             <section className="pay-step">
               <h2>How to pay</h2>
-              <p style={{ margin: 0 }}>{contact ? <>Call or message <b>{contact}</b> and the team gives you the account to pay into.</> : "Payments open when the team publishes its Easypaisa and bank accounts on this page. Until then, please do not send money to anyone who gives you an account number for CME."}</p>
+              <p style={{ margin: 0 }}>{contact ? "Text the CME team and they give you the account to pay into." : "Payments open when the team publishes its Easypaisa and bank accounts on this page. Until then, please do not send money to anyone who gives you an account number for CME."}</p>
+              {contact && <div className="actions" style={{ marginTop: 16 }}><WhatsAppButton number={number} /></div>}
             </section>
           ) : (<>
             <section className="pay-step" aria-label="Where to send the payment">
@@ -87,17 +90,18 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
             </section>
             <section className="pay-step">
               {step(2, "Send the proof")}
-              <form className="form" action={submitPayment} aria-label="Send payment proof">
+              <ActionForm className="form" action={submitPayment} aria-label="Send payment proof">
                 <input type="hidden" name="plan" value={plan} />
                 {promo && <input type="hidden" name="code" value={code} />}
-                <fieldset className="radio-row"><legend>How did you pay?</legend>
+                <fieldset className="radio-row" data-name="How you paid"><legend>How did you pay?</legend>
                   {methods.map(([k, l], i) => <label key={k} className="chip-radio"><input type="radio" name="method" value={k} defaultChecked={i === 0} required />{` ${l}`}</label>)}
                 </fieldset>
                 <label>Transaction ID<input name="transaction_id" required minLength={4} maxLength={64} autoComplete="off" placeholder="As shown on the receipt" /></label>
                 <label>Screenshot of the payment<input name="screenshot" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
-                <button className="btn-primary">Send for verification</button>
+                <StillNeeded done="Ready to send." />
+                <SubmitButton className="btn-primary" busy="Sending your proof…" complete>Send for verification</SubmitButton>
                 <p className="muted small">Each transaction ID can be used once. Screenshots are private and removed once they are no longer needed.</p>
-              </form>
+              </ActionForm>
             </section>
           </>)}
           {!free && (
@@ -128,17 +132,18 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
                 <Link href={`/plans/pay?plan=${plan}`} className="link-btn small">Remove</Link>
               </div>
             ) : (
-              <form className="promo-form" action="/plans/pay">
+              <GetForm className="promo-form" action="/plans/pay" scroll={false}>
                 <input type="hidden" name="plan" value={plan} />
                 <label htmlFor="promo-code">Promo code</label>
                 <div className="chat-row">
                   <input id="promo-code" name="code" defaultValue={typed} maxLength={32} autoComplete="off" autoCapitalize="characters" placeholder="If you have one" required />
-                  <button className="btn-ghost">Apply</button>
+                  <SubmitButton className="btn-ghost" busy="Checking…">Apply</SubmitButton>
                 </div>
                 {promoError && <p className="error" role="alert" style={{ margin: 0 }}>{promoError}</p>}
-              </form>)}
+              </GetForm>)}
           </section>
-          <p className="muted small" style={{ margin: "20px 0 0" }}>{yearly ? <Link className="link" href="/plans/pay?plan=monthly">Pay monthly instead</Link> : <Link className="link" href="/plans/pay?plan=yearly">{`See Yearly, at Rs ${Math.round(PLAN_CONFIG.yearly.pricePkr / 12)} a month`}</Link>}{methods.length > 0 && contact ? <><br />Questions about paying? Call or message <b>{contact}</b>.</> : <><br /><Link className="link" href="/contact">Talk to a real person</Link></>}</p>
+          <p className="muted small" style={{ margin: "20px 0 0" }}>{yearly ? <Link className="link" href="/plans/pay?plan=monthly">Pay monthly instead</Link> : <Link className="link" href="/plans/pay?plan=yearly">{`See Yearly, at Rs ${Math.round(PLAN_CONFIG.yearly.pricePkr / 12)} a month`}</Link>}{!contact && <><br /><Link className="link" href="/contact">Talk to a real person</Link></>}</p>
+          {methods.length > 0 && contact && <div className="ask"><span>Questions about paying?</span><WhatsAppButton number={number} className="btn-ghost wa" /></div>}
         </aside>
       </div>
     </>

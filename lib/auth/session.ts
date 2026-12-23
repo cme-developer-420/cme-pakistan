@@ -13,6 +13,7 @@ export type Viewer = {
   role: "student" | "author" | "reviewer" | "operations" | "superadmin";
   plan: Plan;
   year: string;
+  hasCode: boolean; // an authenticator app is set up on this account
 };
 
 /**
@@ -24,13 +25,17 @@ export type Viewer = {
  */
 export const requireViewer = cache(async function requireViewer(): Promise<Viewer> {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect("/login");
-  const [{ data: profile, error: lookupFailed }, deviceOk, { data: plan }] = await Promise.all([
-    supabase.from("profiles").select("display_name, role, account_status, year").eq("id", data.user.id).maybeSingle(),
-    deviceIsActive(data.user.id),
+  // The signed token says who is asking (its signature is checked here), so the four checks can run side by side.
+  // The auth server is still asked on every request: a session that was ended there is refused below.
+  const { data: token } = await supabase.auth.getClaims(), id = token?.claims.sub;
+  if (!id) redirect("/login");
+  const [{ data }, { data: profile, error: lookupFailed }, deviceOk, { data: plan }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("profiles").select("display_name, role, account_status, year").eq("id", id).maybeSingle(),
+    deviceIsActive(id),
     supabase.rpc("my_plan"),
   ]);
+  if (!data.user || data.user.id !== id) redirect("/login");
   // A failed lookup is not a suspended account: refuse this request (app/error.tsx), but keep the student signed in.
   if (lookupFailed) throw new Error("Profile lookup failed");
   if (!profile || profile.account_status !== "active") {
@@ -44,6 +49,7 @@ export const requireViewer = cache(async function requireViewer(): Promise<Viewe
   return {
     id: data.user.id, email: data.user.email ?? "", name: profile.display_name,
     role: profile.role, year: profile.year,
+    hasCode: !!data.user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified"),
     plan: (plan === "monthly" || plan === "yearly" ? plan : "free") as Plan,
   };
 });
@@ -63,6 +69,7 @@ export const RATE_LIMITS = {
   ai: { max: 8, windowSeconds: 60 },        // per student (burst guard; plan limits apply separately)
   session: { max: 60, windowSeconds: 3600 },// per student, new practice sessions
   payment: { max: 5, windowSeconds: 3600 }, // per student, payment submissions
+  code: { max: 10, windowSeconds: 600 },    // per team member, authenticator codes
   promo: { max: 30, windowSeconds: 3600 },  // per student, promo code checks (stops code guessing)
 } as const;
 

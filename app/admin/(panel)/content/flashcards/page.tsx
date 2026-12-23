@@ -1,3 +1,4 @@
+import { GetForm, SubmitButton } from "@/components/Form";
 import Link from "next/link";
 import { CARD_KINDS, type CardKind } from "@/lib/admin/cards";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -26,10 +27,10 @@ export default async function CardList({ searchParams }: { searchParams: Promise
       {sp.drafted && <p className="status-ok">{`${sp.drafted} drafts saved from ${sp.read?.slice(0, 120) ?? ""}. Read each one, then send the good ones for checking.`}</p>}{sp.sent && <p className="status-ok">{`${sp.sent} sent for checking.`}</p>}{sp.removed && <p className="status-ok">{`${sp.removed} removed.`}</p>}
       {!limit?.value && <p className="notice">Nobody can publish cards yet: the number of new cards a day is not set. An operations member can fill it in under Settings.</p>}
       {!!flagged && !check && <p className="notice">{`The source of ${flagged} ${flagged === 1 ? "card has" : "cards have"} changed. `}<Link href="/admin/content/flashcards?status=check">Check them again</Link></p>}
-      <form className="inline-form" role="search"><input name="q" defaultValue={q} placeholder="Find a word" aria-label="Search cards" style={{ minHeight: 44, minWidth: 220, padding: "0 12px", border: "1px solid var(--border)", borderRadius: 10 }} />
+      <GetForm action="/admin/content/flashcards" className="inline-form admin-find" role="search"><input name="q" defaultValue={q} placeholder="Find a word" aria-label="Search cards" style={{ minHeight: 44, minWidth: 220, padding: "0 12px", border: "1px solid var(--border)", borderRadius: 10 }} />
         <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" style={{ minHeight: 44, padding: "0 12px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "var(--surface)", font: "inherit" }}><option value="">Any status</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}<option value="check">source changed</option></select>
-        <button className="btn-ghost">Search</button>{canEdit && <Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 18px" }} href="/admin/content/flashcards/new">Add flashcards</Link>}</form>
-      {drafts ? <form action={manyCards} className="stack">{table}{!!rows?.length && <div className="inline-form"><button className="btn-primary" style={{ padding: "0 20px" }} name="op" value="send">Send the ticked cards for checking</button><button className="btn-ghost" name="op" value="remove">Remove the ticked cards</button></div>}</form> : table}
+        <SubmitButton className="btn-ghost" busy="Searching…">Search</SubmitButton>{canEdit && <Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 18px" }} href="/admin/content/flashcards/new">Add flashcards</Link>}</GetForm>
+      {drafts ? <form action={manyCards} className="stack">{table}{!!rows?.length && <div className="inline-form"><SubmitButton className="btn-primary" busy="Sending…" name="op" value="send">Send the ticked cards for checking</SubmitButton><SubmitButton className="btn-ghost" busy="Removing…" name="op" value="remove">Remove the ticked cards</SubmitButton></div>}</form> : table}
       <div className="inline-form">{page > 1 && <Link className="btn-ghost" href={href(page - 1)}>Previous</Link>}<span>{`Page ${page} of ${pages}`}</span>{page < pages && <Link className="btn-ghost" href={href(page + 1)}>Next</Link>}</div>
     </div>);
 }

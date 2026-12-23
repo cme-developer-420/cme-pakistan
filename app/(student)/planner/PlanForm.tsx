@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useState, useTransition } from "react";
 import { Gate } from "@/components/Gate";
 import { Icon } from "@/components/Icon";
@@ -63,7 +64,7 @@ export function PlanForm({ tree, today, initial }: { tree: PlanTree; today: stri
         <section className="card" aria-label="Calendar overview"><header className="card-head"><Icon name="calendar" size={24} /><h2>Calendar overview</h2></header><Month today={today} days={[...new Set(plan?.map((i) => i.day) ?? [])]} off={offIn} /></section>
         {msg && <p className="error" role="alert">{msg}</p>}
         {step === 1 ? <button type="button" className="btn block" disabled={!!why} onClick={() => { setStep(2); window.scrollTo(0, 0); }}>Review plan<Icon name="arrow" size={17} /></button>
-          : <><button type="button" className="btn block" disabled={!!why} onClick={() => start(async () => { const r = await createPlan({ label, topics: picked.map((t) => t.id), days: n, type, off: offIn }); if (r?.gate) setGate(true); else if (r?.error) setMsg(r.error); })}><Icon name="calendar" size={18} />Create study plan</button><button type="button" className="btn-ghost block" onClick={() => setStep(1)}>Change the details</button></>}
+          : <><SubmitButton type="button" className="btn block" busy="Creating your plan…" disabled={!!why} waiting={pending} onClick={() => start(async () => { setMsg(""); const r = await createPlan({ label, topics: picked.map((t) => t.id), days: n, type, off: offIn }); if (r?.gate) setGate(true); else if (r?.error) setMsg(r.error); })}><Icon name="calendar" size={18} />Create study plan</SubmitButton><button type="button" className="btn-ghost block" onClick={() => setStep(1)}>Change the details</button></>}
       </aside></div>
       <Gate open={gate} onClose={() => setGate(false)} title="The study planner is part of the Yearly plan" go="See the Yearly plan">Your plan is ready but not saved. With Yearly you can save it and follow it day by day.</Gate>
     </fieldset>);

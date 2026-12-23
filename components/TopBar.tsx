@@ -7,6 +7,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { logout } from "@/app/(auth)/actions";
 import type { Reminder } from "@/lib/student/reminders";
+import { SubmitButton } from "./Form";
 import { Icon } from "./Icon";
 import type { IconName } from "./ui";
 
@@ -56,7 +57,7 @@ export function TopBar({ name, plan, reminders }: { name: string; plan: string; 
         <Link href="/plans"><Icon name="crown" size={18} />Plan and payment</Link>
         <Link href="/settings"><Icon name="gear" size={18} />Settings</Link>
         <Link href="/contact"><Icon name="phone" size={18} />Talk to a real person</Link>
-        <form action={logout}><button><Icon name="logout" size={18} />Log out</button></form>
+        <form action={logout}><SubmitButton busy="Logging out…"><Icon name="logout" size={18} />Log out</SubmitButton></form>
       </Menu>
     </header>);
 }

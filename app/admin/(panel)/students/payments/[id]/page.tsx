@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { pktDayTime } from "@/lib/time";
 import Link from "next/link";
@@ -49,12 +50,12 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
             <form action={verifyPayment} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label className="check"><input type="checkbox" name="checked" value="1" required /> I found Rs {p.amount_pkr.toLocaleString("en-US")} with this transaction ID in the receiving account (the screenshot alone is not proof).</label>
-              <button className="btn-primary">Verified, activate plan</button>
+              <SubmitButton className="btn-primary" busy="Activating…">Verified, activate plan</SubmitButton>
             </form>
             <form action={rejectPayment} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label>Reason the student will see<input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Amount not received in the account" /></label>
-              <button className="btn-ghost">Reject</button>
+              <SubmitButton className="btn-ghost" busy="Saving…">Reject</SubmitButton>
             </form>
           </>)}
         </section>

@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/Form";
 import { pktDay } from "@/lib/time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,14 +59,14 @@ export default async function StudentDetail({ params, searchParams }: { params: 
             <label>Days to add<input name="days" type="number" min={1} max={800} defaultValue={30} style={field} /></label>
           </div>
           <label>Reason (required, logged)<input name="reason" required maxLength={300} /></label>
-          <button className="btn-primary">Grant / extend plan</button>
+          <SubmitButton className="btn-primary" busy="Saving…">Grant / extend plan</SubmitButton>
         </form>
       </section>
       <section className="card"><h3>Payment history</h3>
         <ul className="list">{history.map((x, i) => <li key={i}>{`${pktDay(x.at)}: ${x.text}${x.promo ? `, promo ${x.promo.code} (${x.promo.discount_percent}% off)` : ""}`}</li>)}{!history.length && <li className="muted">None</li>}</ul></section>
       <section className="card"><h3>Support notes</h3>
         <ul className="list">{notes?.map((n, i) => <li key={i}>{`${pktDay(n.created_at)}: ${n.note ?? ""}`}</li>)}</ul>
-        <form action={addSupportNote} className="form"><input type="hidden" name="id" value={id} /><label>Add a note<textarea name="note" /></label><button className="btn-ghost">Save note</button></form></section>
+        <form action={addSupportNote} className="form"><input type="hidden" name="id" value={id} /><label>Add a note<textarea name="note" required maxLength={1000} /></label><SubmitButton className="btn-ghost" busy="Saving…">Save note</SubmitButton></form></section>
     </div>
   );
 }

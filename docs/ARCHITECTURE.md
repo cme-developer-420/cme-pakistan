@@ -146,6 +146,10 @@ every table, default deny. Indicative tables — keep names clear, add
 - Secret keys (Supabase service role, R2 secret, AI key) server-only env
   vars; never `NEXT_PUBLIC_*`, never in client bundles or commits.
 - Admin routes behind role check + MFA; author cannot publish own content.
+  Roles, the 30-day remembered device and the fresh code for sensitive
+  changes are checked in the server and in the database (migration 0022).
+- Answers are counted by a database trigger into `answer_days`; every
+  dashboard and analytics number reads the same attempts and answer days.
 - Rate limits on auth, AI, payment upload, search. Input validation on all
   uploads (type/size); screenshots and PDFs scanned/validated as feasible.
 - Backup location, restore test and error service (Sentry) are deferred

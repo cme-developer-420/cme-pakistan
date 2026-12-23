@@ -61,8 +61,8 @@ function UsageNote({ u }: { u: UsageView }) {
 }
 
 /** The one AI Tutor. The floating doctor, Highlight Ask AI and Explain my mistake open this panel; there is no other entry.
- *  On Free it opens locked: a recorded example and the way to the plans. No server action runs, so AI use stays zero. */
-export function TutorPanel({ locked = false, example }: { locked?: boolean; example?: React.ReactNode }) {
+ *  On Free it opens locked: what it does and the way to the plans. No server action runs, so AI use stays zero. */
+export function TutorPanel({ locked = false }: { locked?: boolean }) {
   const path = usePathname();
   const topicId = /^\/topic\/([0-9a-f-]{36})/.exec(path)?.[1] ?? null;
   const [open, setOpen] = useState(false);
@@ -157,7 +157,6 @@ export function TutorPanel({ locked = false, example }: { locked?: boolean; exam
               <div className="chat-log locked-tutor">
                 <h3>Ask about anything in your notes</h3>
                 <p className="muted">Short answers from CME material only, with the source. In English, Roman Urdu or Urdu.</p>
-                {example}
                 <Link className="btn-link block" href="/plans" onClick={() => setOpen(false)}><Icon name="lock" size={16} />Part of the paid plans. See plans</Link>
               </div>
               <div className="chat-input"><div className="chat-row"><input disabled placeholder="Ask about a CME topic" aria-label="Your question, on paid plans" /><button type="button" className="send" aria-label="Send" disabled><Icon name="lock" size={17} /></button></div></div>

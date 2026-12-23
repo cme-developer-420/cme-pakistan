@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useActionState } from "react";
 import { Icon } from "@/components/Icon";
 import { PASSWORD_RULE, YEARS } from "@/lib/auth/validate";
@@ -7,7 +8,7 @@ import { signup, type FormState } from "../actions";
 import { Field, PasswordField } from "../Field";
 
 export function SignupForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(signup, {});
+  const [state, action] = useActionState<FormState, FormData>(signup, {});
   return (
     <form action={action} className="form">
       <Field label="Full name" icon="user" name="name" autoComplete="name" required maxLength={120} placeholder="Your full name" />
@@ -28,7 +29,7 @@ export function SignupForm() {
       </div>
       <PasswordField autoComplete="new-password" minLength={8} maxLength={72} placeholder="Choose a password" hint={PASSWORD_RULE} />
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Creating…" : "Create account"}</button>
+      <SubmitButton className="btn-primary" busy="Creating your account…">Create account</SubmitButton>
       <p className="auth-safe"><Icon name="shield" size={18} /><span>Your details are used only to run your CME account. Only the CME team can see your number, and it is never shown to other students.</span></p>
     </form>
   );

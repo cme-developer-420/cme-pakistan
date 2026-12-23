@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/Form";
 import { useActionState } from "react";
 import { saveProfile, type ProfileState } from "@/lib/student/actions";
 import { YEARS } from "@/lib/auth/validate";
@@ -20,7 +21,7 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
       </div>
       <label>Year<select key={v.year} name="year" required defaultValue={v.year}>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
       <div className="form-end">
-        <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+        <SubmitButton className="btn-primary" busy="Saving…">Save changes</SubmitButton>
         <span role="status" className={s.error ? "error" : "status-ok"}>{pending ? "" : s.error ?? (s.saved ? "Your changes are saved." : "")}</span>
       </div>
     </form>

@@ -33,3 +33,10 @@ export function validateSignup(s: SignupInput): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email) || s.email.length > 254) return "Please enter a valid email address.";
   return validateProfile(s) ?? validatePassword(s.password);
 }
+
+/** Address of a WhatsApp chat with this number, or null when it cannot be one. Pakistani numbers may be typed the local way (03xx). */
+export function whatsAppUrl(number: string | null | undefined) {
+  let d = (number ?? "").replace(/\D/g, "").replace(/^00/, "");
+  if (/^03\d{9}$/.test(d)) d = `92${d.slice(1)}`; else if (/^3\d{9}$/.test(d)) d = `92${d}`; else if (/^9203\d{9}$/.test(d)) d = `92${d.slice(3)}`;
+  return /^[1-9]\d{9,14}$/.test(d) ? `https://wa.me/${d}` : null;
+}

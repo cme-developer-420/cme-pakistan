@@ -1,11 +1,11 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { Plan } from "@/lib/plans";
 import type { Reminder } from "@/lib/student/reminders";
-import { ExampleAnswers } from "./Examples";
 import { Icon } from "./Icon";
 import { MotionRoot } from "./MotionRoot";
 import { BottomNav, NavLinks, ScrollReset } from "./NavLinks";
+import { NavPulse } from "./NavPulse";
 import { TopBar } from "./TopBar";
 import { TutorPanel } from "./TutorPanel";
 import { Wordmark } from "./Wordmark";
@@ -18,7 +18,7 @@ export function StudentShell({ children, name, planLabel, plan, reminders, ai = 
   const free = plan === "free", ending = reminders.find((r) => r.icon === "crown");
   return (
     <MotionRoot><div className="shell">
-      <ScrollReset />
+      <ScrollReset /><Suspense><NavPulse /></Suspense>
       <aside className="sidebar" aria-label="Sidebar">
         <Link href="/" aria-label="CME Pakistan, dashboard"><Wordmark priority width={176} /></Link>
         <nav aria-label="Main"><NavLinks list="main" /><hr /><NavLinks list="work" /></nav>
@@ -37,7 +37,7 @@ export function StudentShell({ children, name, planLabel, plan, reminders, ai = 
           <footer className="foot"><span>{`© ${new Date().getFullYear()} Clinicals Made Easy`}</span><nav aria-label="Footer"><Link href="/plans">Plans</Link><Link href="/contact">Help and support</Link><Link href="/settings">Settings</Link></nav></footer>
         </div>
       </div>
-      {ai && <TutorPanel locked={free} example={free ? <ExampleAnswers /> : undefined} />}
+      {ai && <TutorPanel locked={free} />}
       <BottomNav />
     </div></MotionRoot>
   );

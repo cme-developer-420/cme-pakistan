@@ -1,6 +1,6 @@
 // Step 9 live proof: payment submit → pending → admin verify/reject → activation + audit → screenshot purge.
 // Real dev server (BASE), real Supabase + R2, real server actions (posted like a browser form).
-// TEST accounts and TEST site_settings values only; originals restored at the end. Needs migration 0016.
+// TEST accounts only; the real payment details are read, never changed. Needs migration 0016.
 // Usage: node scripts/live-step9.mjs
 import sharp from "sharp";
 import { S3Client, HeadObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
@@ -19,21 +19,16 @@ const rnd = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 const { data: orig } = await svc.from("site_settings").select("key, value").in("key", ["bank_details", "easypaisa_details"]);
 const users = [];
 try {
-  // Empty details → no form, neutral state.
-  await svc.from("site_settings").update({ value: "" }).in("key", ["bank_details", "easypaisa_details"]);
   const stu = await mkUser("pay"); users.push(stu);
   const S = await new Session(stu).signIn();
   let r = await S.get("/plans/pay?plan=yearly");
-  ok("no account details in settings → plain statement, no form, never invented numbers", r.status === 200 && r.text.includes("Payments open when the team publishes its Easypaisa and bank accounts") && !r.text.includes("Send for verification"));
-
-  await svc.from("site_settings").update({ value: "TEST Easypaisa placeholder — not a real account" }).eq("key", "easypaisa_details");
-  await svc.from("site_settings").update({ value: "TEST Bank placeholder — not a real account" }).eq("key", "bank_details");
-  r = await S.get("/plans/pay?plan=yearly");
-  ok("pay page shows amount + both account details from settings", T(r).includes("Rs 1,500") && T(r).includes("TEST Easypaisa placeholder") && T(r).includes("TEST Bank placeholder"));
+  // The details are the real ones students pay to: the suite reads them and never changes them.
+  const lines = (orig ?? []).flatMap((o) => o.value.split("\n").map((x) => x.trim()).filter(Boolean)).map((x) => x.replaceAll("&", "&amp;").replaceAll("'", "&#x27;").replaceAll('"', "&quot;"));
+  ok("pay page shows the amount and every saved account line", T(r).includes("Rs 1,500") && lines.length > 1 && lines.every((x) => T(r).includes(x)));
 
   const txn = `TEST-${rnd()}`;
   r = await S.submit("/plans/pay?plan=yearly", "Send for verification", { method: "easypaisa", transaction_id: "x!", screenshot: await png() });
-  ok("invalid transaction ID refused with a plain message", r.status === 303 && decodeURIComponent(r.loc ?? "").includes("Enter the transaction ID"));
+  ok("invalid transaction ID refused with a plain message", r.status === 200 && r.text.includes("Enter the transaction ID"));
   r = await S.submit("/plans/pay?plan=yearly", "Send for verification", { method: "easypaisa", transaction_id: txn, screenshot: await png() });
   ok("submit → redirected to Plans with confirmation", r.status === 303 && r.loc?.includes("/plans?submitted=1"), r.loc);
   const { data: pay } = await svc.from("payments").select("*").eq("transaction_id", txn).single();
@@ -48,7 +43,7 @@ try {
   const stu2 = await mkUser("pay2"); users.push(stu2);
   const S2 = await new Session(stu2).signIn();
   r = await S2.submit("/plans/pay?plan=monthly", "Send for verification", { method: "bank", transaction_id: ` ${txn.toLowerCase()} `, screenshot: await png() });
-  ok("same transaction ID (any case/spaces) refused for another student", decodeURIComponent(r.loc ?? "").includes("already been submitted"), r.loc);
+  ok("same transaction ID (any case/spaces) refused for another student", r.text.includes("already been submitted"), r.status);
   ok("refused upload leaves no orphaned R2 object", (await listCount(`payments/${stu2.id}/`)) === 0);
 
   // Students can't read keys or reach the admin page; unsigned R2 URL refused.
@@ -106,7 +101,6 @@ try {
   r = await A.get(`/admin/students/payments/${pay.id}`);
   ok("admin page says screenshot deleted after retention (record kept)", r.text.includes("Screenshot deleted after the retention period"));
 } finally {
-  for (const o of orig ?? []) await svc.from("site_settings").update({ value: o.value }).eq("key", o.key);
   for (const u of users) {
     const { data: ps } = await svc.from("payments").select("id, screenshot_r2_key").eq("student_id", u.id);
     await svc.from("subscriptions").delete().eq("student_id", u.id);
