@@ -17,7 +17,8 @@ try {
   const strip = async () => flat(await js("document.querySelector('.study-strip').innerText")), ready = () => until("document.querySelector('.study-card[aria-busy=false] .flip')");
   // ---- normal study: the header counts at once ----
   await b.open(`/flashcards/study?topic=${topic}`); await ready(); ok("study: the header starts at 0 studied", new RegExp(`0 of ${cards.length} studied`).test(await strip()), await strip()); await b.click(".flip"); await until("!document.querySelector('.rate').disabled && getComputedStyle(document.querySelector('.rates')).visibility === 'visible'"); await sleep(400); await b.press("Good"); ok("study: the studied count goes up right after grading, without a reload", await until(`/1 of ${cards.length} studied/.test(document.querySelector('.study-strip').innerText)`), await strip()); await b.shot(join(OUT, "study-header.webp"));
-  await svc.from("flashcard_reviews").update({ due_at: new Date(Date.now() - 1000).toISOString() }).eq("student_id", me); const before = await mine(); ok("one card is now due, two are new", JSON.parse(before).length === 1);
+  await b.click('.study-card header [aria-pressed]'); await sleep(1500); await space(); await sleep(900); ok("study: Space turns the card also right after a button was clicked, and does not press it again", (await cos()) === -1 && (await js("document.querySelector('.study-card header [aria-pressed]').getAttribute('aria-pressed')")) === "true");
+  await svc.from("flashcard_reviews").delete().eq("student_id", me).is("last_at", null); await svc.from("flashcard_reviews").update({ due_at: new Date(Date.now() - 1000).toISOString() }).eq("student_id", me); const before = await mine(); ok("one card is now due, two are new", JSON.parse(before).length === 1);
 
   for (const phone of [false, true]) {
     const who = phone ? "phone 390" : "computer 1440"; await b.size(phone ? 390 : 1440, phone ? 844 : 900, phone);
@@ -27,7 +28,7 @@ try {
       const c = cards[i], t = await text(); if (!t.includes(flat(c.front)) || t.includes(flat(c.back)) || (await cos()) !== 1) break; if (!new RegExp(`Card ${i + 1} of ${cards.length}`).test(await strip())) break;
       i % 2 ? await space() : await b.click(".flip"); await sleep(1000); if (!(await text()).includes(flat(c.back)) || Math.round(await cos()) !== -1) break; met.push(c.id);
       if (i === 0) { await space(); await sleep(900); ok(`${who}: the card flips back too`, (await cos()) === 1); }
-      phone ? await b.click('[aria-label="Next card"]') : await right(); await until(`!document.querySelector('.flip') || document.querySelector('.study-strip').innerText.includes('Card ${i + 2} of')`); await sleep(500);
+      phone || i === 0 ? await b.click('[aria-label="Next card"]') : await right(); await until(`!document.querySelector('.flip') || document.querySelector('.study-strip').innerText.includes('Card ${i + 2} of')`); await sleep(500);
     }
     ok(`${who}: every card once, in order, each starting on its question`, met.length === cards.length, `${met.length} of ${cards.length}`); ok(`${who}: the end says nothing was changed`, await until("/revision only/.test(document.querySelector('.study-end')?.innerText ?? '')")); await b.shot(join(OUT, `review-all-end-${phone ? "phone" : "desk"}.webp`));
     await b.press("Start again"); await ready(); await sleep(400); await b.click('[aria-label="Next card"]'); await until("/Card 2 of/.test(document.querySelector('.study-strip').innerText)"); await sleep(400); await b.click('[aria-label="Previous card"]'); ok(`${who}: Start again and Previous work`, await until("/Card 1 of/.test(document.querySelector('.study-strip').innerText)") && (await text()).includes(flat(cards[0].front)));

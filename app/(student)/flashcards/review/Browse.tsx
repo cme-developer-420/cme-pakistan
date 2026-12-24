@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { reviewCard, type CardFace } from "@/lib/student/card-actions";
-import { FlipCard, isTyping, SetStrip } from "../FlipCard";
+import { FlipCard, isTyping, letGo, SetStrip } from "../FlipCard";
 
 /** Review all: every card of a topic in order, as often as wanted. There is nothing to grade, and nothing is saved. */
 export function Browse({ topic, first, total, back, head }: { topic: string; first: CardFace; total: number; back: string; head: ReactNode }) {
@@ -46,7 +46,7 @@ export function Browse({ topic, first, total, back, head }: { topic: string; fir
           <p>This was revision only. Your review dates and your new cards for today are as they were.</p>
           <div className="actions"><button type="button" className="btn-ghost" onClick={() => go(0)}><Icon name="refresh" size={17} />Start again</button><Link className="btn" href={back}>Back to the card sets</Link></div></section>
       ) : (
-        <div className="study browse">
+        <div className="study browse" onClick={letGo}>
           <button type="button" className="icon-btn boxed" aria-label="Previous card" disabled={at === 0 || busy} onClick={() => go(at - 1)}><Icon name="back" size={20} /></button>
           <article className="study-card" aria-busy={busy}><FlipCard key={`${card.id}-${at}`} card={card} turned={turned} seen={seen} onFlip={flip} /></article>
           <button type="button" className="icon-btn boxed" aria-label="Next card" disabled={busy} onClick={() => go(at + 1)}><Icon name="chev" size={20} /></button>

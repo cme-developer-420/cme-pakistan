@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { Ring } from "@/components/ui";
 import { markCard, nextCard, rateCard, type StudyCard, type StudyScope } from "@/lib/student/card-actions";
 import type { CardTally } from "@/lib/student/cards";
-import { FlipCard, isTyping, SetStrip } from "../FlipCard";
+import { FlipCard, isTyping, letGo, SetStrip } from "../FlipCard";
 
 const RATINGS = [[1, "Again"], [2, "Hard"], [3, "Good"], [4, "Easy"]] as const;
 
@@ -44,7 +44,7 @@ export function Study({ scope, first, total, back, newLeft, head, tally }: { sco
       <div className="actions">{skipped.length > 0 && <button className="btn-ghost" disabled={pending} onClick={() => { setSkipped([]); load([]); }}>Go through the skipped cards</button>}{all}<Link className="btn" href={back}>Back to the card sets</Link></div></section></>);
 
   return (
-    <>{strip}<div className="study">
+    <>{strip}<div className="study" onClick={letGo}>
       <button type="button" className="icon-btn boxed" aria-label="Look at the previous card" disabled={!prev || looking} onClick={() => { setLooking(true); setTurned(true); }}><Icon name="back" size={20} /></button>
       <article className="study-card" aria-busy={pending}>
         <header>{looking && <span className="tag">Previous card</span>}{shown.isNew && !looking && <span className="tag">New</span>}<span className="grow" />

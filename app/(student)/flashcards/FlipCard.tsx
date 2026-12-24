@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import Link from "@/components/Link";
 import type { CardFace } from "@/lib/student/card-actions";
@@ -22,6 +22,9 @@ export function FlipCard({ card, turned, seen, onFlip }: { card: CardFace; turne
 
 /** The strip above the cards: which set this is, and its figures. */
 export const SetStrip = ({ head, children }: { head: ReactNode; children: ReactNode }) => <section className="card study-strip" aria-label="This set">{head}{children}</section>;
+
+/** After a click with the mouse a button lets go of the keyboard, so the next Space turns the card and does not press the button again. Someone on Tab and Enter keeps their place. */
+export const letGo = (e: MouseEvent) => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); };
 
 /** Space turns the card, unless the student is typing or on a control of their own. */
 export const isTyping = (e: KeyboardEvent) => !!(e.target as HTMLElement).closest("input, textarea, select, a, .tutor-panel");
