@@ -368,3 +368,4 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Migration 0024 (Faizan runs it): a superadmin may check and publish own MCQs, notes, mock exams, flashcards and changes. Authors and reviewers still cannot, in the server and in the database. A batch still needs 10% opened, at least 3, from everybody.
 - New suite: `scripts/live-own-work.mjs`. `db-proof` now has 237 checks.
 - The notes page said "Checked by a second person"; that is no longer always so, it now says "Checked by our team".
+- Migration 0024 run by Faizan 24 Dec. Live (commit 7b4fa6d), none failed: own-work 27, 4a 35, 4b 31, roles 28, outsider 37, content form 13 and import 35, phase 2 cards 41. All TEST content removed.
