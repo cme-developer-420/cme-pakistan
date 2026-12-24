@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { markCard, nextCard, rateCard, type StudyCard, type StudyScope } from "@/lib/student/card-actions";
 

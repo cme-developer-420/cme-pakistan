@@ -1,7 +1,7 @@
 import { SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { pktDayTime } from "@/lib/time";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { REJECT_REASONS } from "@/lib/plans";

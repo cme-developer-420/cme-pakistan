@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/Form";
 import { pktDay } from "@/lib/time";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Empty } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -458,7 +458,7 @@ button.nav-link { width: 100%; background: none; border: 0; font: inherit; text-
 .nav-link, .bottom-nav a { position: relative; }
 .link-pending { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
   border: 2px solid currentColor; border-right-color: transparent; opacity: 0; pointer-events: none; }
-.link-pending[data-pending] { opacity: .8; animation: spin .7s linear infinite; }
+.link-pending[data-pending] { opacity: .8; transition: opacity .1s .2s; animation: spin .7s linear infinite; }
 .bottom-nav .link-pending { right: auto; left: 50%; top: 6px; margin: 0 0 0 10px; width: 10px; height: 10px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sk { border-radius: 12px; background: linear-gradient(90deg, #cbdcf3 0%, #e6f0fd 40%, #cbdcf3 80%); background-size: 200% 100%; animation: sk-shine 1.2s ease-in-out infinite; }

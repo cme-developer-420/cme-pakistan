@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./Link";
 import { Suspense, type ReactNode } from "react";
 import type { Plan } from "@/lib/plans";
 import type { Reminder } from "@/lib/student/reminders";

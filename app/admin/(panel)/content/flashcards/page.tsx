@@ -1,5 +1,5 @@
 import { GetForm, SubmitButton } from "@/components/Form";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CARD_KINDS, type CardKind } from "@/lib/admin/cards";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";

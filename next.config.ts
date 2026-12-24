@@ -13,8 +13,8 @@ const config: NextConfig = {
   outputFileTracingIncludes: { "/admin/content/mcqs/import/template": ["./lib/admin/mcq-template.docx"] },
   images: { qualities: [75, 85, 92], imageSizes: [32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 480] },
   // Admin PDF uploads go through server actions (limit enforced again in lib/pdf.ts).
-  // A page fetched while the pointer rests on its link is still good when the click comes.
-  experimental: { serverActions: { bodySizeLimit: "45mb" }, staleTimes: { static: 30 } },
+  // A menu page fetched early (components/NavPulse.tsx) stays good for two minutes.
+  experimental: { serverActions: { bodySizeLimit: "45mb" }, staleTimes: { static: 120 } },
 };
 
 export default config;

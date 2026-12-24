@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { Empty, LockedLink, PageHead } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";

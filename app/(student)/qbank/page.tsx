@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Fragment } from "react";
 import { Icon } from "@/components/Icon";
 import { Banner, Bar, Count, Crumbs, listWords, MINORS_HINT, MinorsNote, PageHead, PicCard, Ring, RingKey, subjectStyle, Tag, Thumb } from "@/components/ui";

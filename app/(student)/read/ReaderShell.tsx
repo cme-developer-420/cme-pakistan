@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { Icon } from "@/components/Icon";
 import { Reader } from "@/components/Reader";

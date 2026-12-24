@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { Tabs } from "@/components/Tabs";
 import { listWords, PageHead, Ring, RingKey, subjectStyle } from "@/components/ui";

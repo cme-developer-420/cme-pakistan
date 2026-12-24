@@ -1,5 +1,5 @@
 import { Icon } from "@/components/Icon";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { topicOptions } from "@/lib/admin/hierarchy";
 import { ImportForm } from "./ImportForm";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CopyButton } from "@/components/CopyButton";
 import { ActionForm, GetForm, StillNeeded, SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";

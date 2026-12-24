@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./Link";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { addHighlight, addOwnNote, editOwnNote, removeOwn, type OwnHighlight, type OwnNote } from "@/lib/student/own-notes";
 import { Icon } from "./Icon";

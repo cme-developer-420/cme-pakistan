@@ -1,9 +1,10 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
+import Link from "./Link";
 import { keepsPlace, useTarget } from "./NavPulse";
 
 type Item = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"] };

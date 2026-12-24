@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./Link";
 import { PLAN_CONFIG, PLAN_POINTS, type Plan } from "@/lib/plans";
 import { Icon } from "./Icon";
 

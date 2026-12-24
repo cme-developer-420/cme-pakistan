@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { TermPic } from "@/components/Pic";
 import { Trend, type Point } from "@/components/Trend";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "./Link";
 import { usePathname } from "next/navigation";
 import { askAction, conversationAction, explainAction, historyAction, usageAction, type PastChat } from "@/lib/ai/actions";
 import type { AskReply, Source, UsageView } from "@/lib/ai/tutor";

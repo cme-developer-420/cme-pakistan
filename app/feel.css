@@ -42,7 +42,7 @@ button[data-going]:not(.submit-btn) { pointer-events: none; opacity: .75; cursor
 
 /* ---------- going to another page: the pressed link is marked, a light runs along the top, and the open page stays as it is ---------- */
 .nav-pulse { position: fixed; z-index: 90; inset: 0 0 auto; height: 3px; pointer-events: none; opacity: 0; overflow: hidden; } .nav-pulse::before { content: ""; position: absolute; inset: 0; width: 45%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--sky) 40%, #fff 85%, transparent); }
-html[data-going] .nav-pulse { opacity: 1; transition: opacity 80ms; } html[data-going] .nav-pulse::before { animation: beat .95s cubic-bezier(.45, .1, .4, 1) infinite; }
+html[data-going] .nav-pulse { opacity: 1; transition: opacity 80ms .2s; } html[data-going] .nav-pulse::before { animation: beat .95s cubic-bezier(.45, .1, .4, 1) infinite; }
 @keyframes beat { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
 a[data-going] { position: relative; } :is(.btn, .btn-primary, .btn-link, .btn-ghost)[data-going] { transform: translateY(2px); box-shadow: none; }
 :is(.door, .card, .pic-card, .shelf-card, .topic-row, .choice-card, .inside a, .block-cover)[data-going] { border-color: #5b97ff; box-shadow: 0 0 0 2px #5b97ff; }

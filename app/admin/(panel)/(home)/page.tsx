@@ -1,5 +1,5 @@
 import { pktDayTime } from "@/lib/time";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SubmitButton } from "@/components/Form";
 import { Icon } from "@/components/Icon";
 import { requireAdmin } from "@/lib/auth/admin";

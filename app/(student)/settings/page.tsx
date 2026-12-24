@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/Form";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { logout } from "@/app/(auth)/actions";
 import { Icon } from "@/components/Icon";
 import { PageHead } from "@/components/ui";

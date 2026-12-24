@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CARD_KINDS, type CardKind } from "@/lib/admin/cards";
 import { r2Configured, r2SignedUrl } from "@/lib/r2";
 
