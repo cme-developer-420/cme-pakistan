@@ -36,7 +36,7 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
   return (
     <>
       <Crumbs items={[["Curriculum", "/browse"], [block.title, `/browse?block=${block.id}`], [mod.title, `/browse/${block.id}?module=${mod.id}`], [subject.title, `/browse/${block.id}?module=${mod.id}&subject=${subject.id}`]]} />
-      <Banner title={topic.title} of={subject.title} text={countLine(c) || "Nothing is published here yet."} />
+      <Banner title={topic.title} of={subject.title} text={countLine(c) || "Nothing is published here yet."}><StatePill state={topicState(cat, rows, id)} /></Banner>
 
       <div className="split wide-left">
         <div className="stack">
@@ -63,7 +63,7 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
         </div>
 
         <aside className="card" aria-label="MCQs and completion">
-          <div className="card-head"><h2 className="grow">MCQs</h2><StatePill state={topicState(cat, rows, id)} /></div>
+          <div className="card-head"><h2>MCQs</h2></div>
           {tried > 0 && c.mcqs > 0 && <Bar pct={Math.min(100, Math.round((tried / c.mcqs) * 100))} />}
           <p className="muted" style={{ margin: "4px 0 16px" }}>{c.mcqs === 0 ? "No MCQs are published for this topic." : tried > 0 ? `You have tried ${tried}.` : "Every option is explained."}</p>
           {c.mcqs > 0 && (canOpen ? (

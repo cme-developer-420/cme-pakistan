@@ -43,7 +43,7 @@ export function TopBar({ name, plan, reminders }: { name: string; plan: string; 
         <Icon name="search" size={18} />
         <label className="sr-only" htmlFor="top-q">Search topics, notes and subjects</label>
         <input ref={search} id="top-q" name="q" type="search" placeholder="Search topics, notes, subjects" autoComplete="off" />
-        <kbd>Ctrl K</kbd>
+        <kbd>Ctrl K</kbd><button className="search-go">Search</button>
       </form>
       <Menu label="Quick actions" className="quick-btn" face={<><Icon name="plus" size={17} />Quick actions<Icon name="down" size={15} /></>}>
         {QUICK.map(([href, i, t]) => <Link key={href} href={href}><Icon name={i} size={18} />{t}</Link>)}

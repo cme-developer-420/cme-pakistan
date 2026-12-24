@@ -7,15 +7,17 @@ import { MINORS_HINT } from "@/components/ui";
 type Topic = { id: string; title: string; mcqs: number };
 export type Branch = { id: string; title: string; topics?: Topic[]; inside?: Branch[] };
 
-/** What ticking a branch ticks: its topics, or the subject itself when it has none. */
+/** What ticking a branch ticks while no MCQ at all is published: the subjects themselves, so the form can still be tried. */
 const inside = (b: Branch): string[] => (b.inside ? b.inside.flatMap(inside) : b.topics?.length ? b.topics.map((t) => t.id) : [b.id]);
 export const leaves = (b: Branch): Topic[] => b.topics ?? (b.inside ?? []).flatMap(leaves);
 
-/** The tree: block, module, subject, topic. Ticking a branch takes every topic with questions inside it. */
+/** The tree: block, module, subject, topic. Ticking a branch takes every topic with questions inside it; one without questions says so and cannot be ticked. */
 export function TopicPicker({ tree, on, setOn }: { tree: Branch[]; on: Set<string>; setOn: Dispatch<SetStateAction<Set<string>>> }) {
+  const some = tree.some((b) => leaves(b).length > 0);
   const set = (ids: string[], v: boolean) => setOn((p) => { const n = new Set(p); ids.forEach((i) => (v ? n.add(i) : n.delete(i))); return n; });
   const branch = (b: Branch, depth: number, first: boolean) => {
-    const ts = leaves(b), ids = inside(b), n = ids.filter((i) => on.has(i)).length;
+    const ts = leaves(b), ids = some ? ts.map((t) => t.id) : inside(b), n = ids.filter((i) => on.has(i)).length;
+    if (some && !ts.length) return <div key={b.id} className={`twig d${depth}`}><label className="twig-off"><input type="checkbox" disabled aria-label={`All of ${b.title}`} /><span className="grow">{b.title}</span><small>No MCQs yet</small></label></div>;
     return (
       <details key={b.id} className={`twig d${depth}`} open={n > 0 || (first && depth < 3)}>
         <summary><Icon name="chev" size={16} />

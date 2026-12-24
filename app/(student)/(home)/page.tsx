@@ -49,7 +49,7 @@ export default async function Dashboard() {
   }).slice(0, 3);
   const mine = plan?.items.filter((i) => i.day === today).flatMap((i) => { const p = placeOf(cat, i.topic_id); return p ? [p] : []; }) ?? [];
   const deadlines = [...(plan && plan.ends_on >= today ? [{ d: plan.ends_on, t: `Finish ${plan.label}`, href: "/planner" }] : []), ...(rem.planEnds ? [{ d: pktDate(new Date(rem.planEnds)), t: "Your CME plan ends", href: "/plans" }] : [])].sort((a, b) => a.d.localeCompare(b.d));
-  const accuracy = `${stats.accuracy}%`;
+  const accuracy = stats.attempts ? `${stats.accuracy}%` : "Not yet"; // no answers, no percentage
   const stat = (icon: IconName, label: string, value: React.ReactNode, sub: React.ReactNode, extra?: React.ReactNode) => <section className="stat" aria-label={label}><span className="mini round"><Icon name={icon} size={20} /></span><header>{label}</header><b>{value}</b>{extra}<small>{sub}</small></section>;
   const seePlans = <Link className="btn-ghost" href="/plans"><Icon name="lock" size={16} />See plans</Link>;
 
@@ -59,10 +59,10 @@ export default async function Dashboard() {
 
       <div className="stats" role="group" aria-label="Your figures">
         {stat("checkfile", "Today's questions", <Num to={todays.answered} />, todays.answered ? `${todays.correct} right today` : "None answered yet today")}
-        {stat("target", "Accuracy", <Num to={stats.accuracy} end="%" />, stats.attempts ? `${stats.correct} right of ${stats.attempts}` : "No questions answered yet")}
+        {stat("target", "Accuracy", stats.attempts ? <Num to={stats.accuracy} end="%" /> : accuracy, stats.attempts ? `${stats.correct} right of ${stats.attempts}` : "No questions answered yet")}
         {stat("flame", "Study streak", plural(streak.current, "day"), streak.activeToday ? "Today is counted" : "One MCQ or note counts today")}
         {stat("cards", "Due reviews", <Num to={paid ? rem.due : 0} />, paid ? "flashcards to review" : <LockedLink label="Paid plans" />)}
-        {stat("layers", "Coverage progress", <Num to={total.pct} end="%" />, `${total.done} of ${total.topics} topics`, <Bar pct={total.pct} />)}
+        {stat("layers", "Coverage progress", <Num to={total.pct} end="%" />, `${total.done} of ${plural(total.topics, "topic")}`, <Bar pct={total.pct} />)}
         {stat("calendar", "Upcoming exam", "Not set", "No exam date is set")}
       </div>
 

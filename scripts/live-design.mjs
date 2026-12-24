@@ -68,7 +68,9 @@ try {
   ok("a child page has no tabs of its own level", !kids.length, kids.join(" ")); ok("a block without a module opens Curriculum with that block chosen", to(await S.get(`/browse/${block}`), "/browse"));
   ok("help is called Help & Support everywhere", !bad((x) => /Talk to us|Contact us|>Contact</.test(body(x))) && [...body(pages["/"]).matchAll(/Help &amp; Support/g)].length >= 2);
   ok("free: Quiz Builder works (nothing disabled), Mock exams stay a preview", /Number of MCQs/.test(body(pages["/quiz-builder"])) && !/<fieldset disabled=""/.test(pages["/quiz-builder"].text) && /Real exam conditions/.test(body(pages["/mocks"])) && /part of the paid plans/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
-  { const plan = await S.get("/planner"), dead = (x) => /<input(?=[^>]*type="checkbox")[^>]*disabled=""/.test(x.text); ok("free, with nothing published yet: every box in Quiz Builder and Planner can still be ticked", plan.status === 200 && !dead(plan) && !dead(pages["/quiz-builder"])); }
+  { const plan = await S.get("/planner"), dead = (x) => (x.text.match(/<input(?=[^>]*type="checkbox")[^>]*disabled=""/g) ?? []).length, quiz = body(pages["/quiz-builder"]), empty = (quiz.match(/No MCQs yet/g) ?? []).length, topics = (quiz.match(/name="topic"/g) ?? []).length;
+    ok("free: every box in the Planner can be ticked; in Quiz Builder exactly the parts without MCQs are off and say so (none are off while the whole bank is empty)", plan.status === 200 && !dead(plan) && dead(pages["/quiz-builder"]) === empty && (topics > 0 || empty === 0), `${topics} topics, ${empty} without MCQs`); }
+  ok("no answers yet: accuracy says Not yet, never 0%", />Not yet</.test(body(pages["/"])) && !/Accuracy<\/[a-z]+>\s*<[^>]+>(<[^>]+>)*0%/.test(body(pages["/"])));
   for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
   r = await S.get(`/qbank/start?mcq=${mcq}&mode=tutor`); ok("TEST question cannot be started by link", !/\/session\//.test(r.loc ?? ""), r.loc);
   ok("no session was created for it", ((await svc.from("quiz_sessions").select("id").eq("student_id", real.id)).data ?? []).length === 0);
@@ -99,13 +101,16 @@ try {
   r = await S.get("/settings"); ok("device time is Pakistan time", body(r).toLowerCase().includes(want), want);
 
   // ---- counts: the same everywhere (TEST account sees the TEST content) ----
+  // A paid tester: which topics are the Free preview, and which one the dashboard offers first, is the team's choice and changes.
+  { const p = await svc.from("subscriptions").insert({ student_id: tester.id, plan: "monthly", ends_at: new Date(Date.now() + 864e5).toISOString(), reason: "live-design" }); if (p.error) throw p.error; }
   const X = await new Session(tester).signIn();
   const sub = (await svc.from("topics").select("subject_id").eq("id", topic).single()).data.subject_id;
   const home = body(await X.get("/")), hub = body(await X.get(`/topic/${topic}`)), bank = body(await X.get(`/qbank?subject=${sub}`));
   const list = async (k) => (body(await X.get(`/notes?kind=${k}&subject=${sub}`)).match(/<b[^>]*>TEST Topic One<\/b>/g) ?? []).length;
   const notes = (await list("master")) + (await list("revision"));
-  const line = [null, /1 of (\d+) MCQs tried|>(\d+) MCQs</.exec(home.slice(home.indexOf('class="card resume"')))?.slice(1).find(Boolean), /(\d+) notes?</.exec(hub)?.[1]];
-  ok("topic: dashboard, topic page and notes list agree", !!line && hub.includes(`${line[1]} MCQs, `) && Number(line[2]) === notes, `${line?.slice(1)} / notes list ${notes}`);
+  const card = home.slice(home.indexOf('class="card resume"')), offered = /href="\/topic\/([0-9a-f-]{36})"/.exec(card)?.[1], first = Number(/of (\d+) MCQs? tried|>(\d+) MCQs?</.exec(card)?.slice(1).find(Boolean));
+  const inBank = async (t) => (await svc.from("mcqs").select("id", { count: "exact", head: true }).eq("topic_id", t).eq("status", "published")).count, n = await inBank(topic), said = Number(/(\d+) notes?</.exec(hub)?.[1]);
+  ok("topic: dashboard, topic page, notes list and the bank agree", n > 0 && hub.includes(`${n} MCQs, `) && said === notes && first === await inBank(offered) && body(await X.get(`/topic/${offered}`)).includes(`${first} MCQs`), `topic ${n}, notes ${said} / list ${notes}, dashboard ${first}`);
   const inSub = (await svc.from("topics").select("id").eq("subject_id", sub)).data.map((t) => t.id), { count: phys } = await svc.from("mcqs").select("id", { count: "exact", head: true }).in("topic_id", inSub).eq("status", "published");
   ok("subject: MCQ Bank total is the published count", phys > 0 && bank.includes(`Total MCQs<b>${phys}</b>`), phys);
 

@@ -18,7 +18,7 @@ async function student(plan) {
 
 try {
   const t = (await svc.from("topics").select("id,title,subjects(id,title,modules(id,title,blocks(id,title)))").eq("title", TITLE).single()).data, sub = t.subjects, mod = sub.modules, block = mod.blocks;
-  const [mcqs, notes, cards] = await Promise.all([svc.from("mcqs").select("id,public_id,stem,key_point,explanation_image_r2_key,image_r2_key,mcq_options(label,text,is_correct,explanation)").eq("topic_id", t.id).eq("status", "published"), svc.from("notes").select("id,title,kind,page_count").eq("topic_id", t.id).eq("status", "published"), svc.from("flashcards").select("id,front,back").eq("topic_id", t.id).eq("status", "published")].map(async (x) => (await x).data));
+  const [mcqs, notes, cards] = await Promise.all([svc.from("mcqs").select("id,public_id,stem,key_point,explanation_image_r2_key,image_r2_key,mcq_options(label,text,is_correct,explanation)").eq("topic_id", t.id).eq("status", "published"), svc.from("notes").select("id,title,kind,page_count,plan_tag").eq("topic_id", t.id).eq("status", "published"), svc.from("flashcards").select("id,front,back").eq("topic_id", t.id).eq("status", "published")].map(async (x) => (await x).data));
   const seedNames = (await svc.from("topics").select("title").in("id", SEED_TOPICS)).data.map((x) => x.title); console.log(`${block.title} > ${mod.title} > ${sub.title} > ${t.title}: published ${mcqs.length} MCQs, ${notes.length} notes, ${cards.length} flashcards\n`);
   const [S, F] = [await student("monthly"), await student()]; b = await openBrowser(); await b.as(S);
   const see = async (path, name, want, shot) => { await b.open(path); await b.sleep(1200); const x = flat(await b.text()), miss = want.filter((w) => !(w instanceof RegExp ? w.test(x) : x.toLowerCase().includes(flat(w).toLowerCase()))); ok(name, !miss.length && !seedNames.some((s) => x.includes(s)), miss.length ? `missing ${miss.join(" | ")} in: ${x.slice(0, 260)}` : path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "…")); if (shot) await b.shot(join(OUT, `${shot}.webp`), true); return x; };
@@ -60,7 +60,7 @@ try {
   ok(`Flashcards: all ${cards.length} turn and show their answer`, turned.size === cards.length, turned.size);
 
   // ---- what stays closed ----
-  const r = await F.get(`/topic/${t.id}`), free = await Promise.all(notes.map((x) => F.get(`/read/note/${x.id}`))); ok("a Free student sees the topic, but its notes stay locked", r.status === 200 && T(r).includes(t.title) && free.every((x) => !/\.pdf\?/.test(x.text) && /paid plans/i.test(T(x))), r.status);
+  const r = await F.get(`/topic/${t.id}`), free = await Promise.all(notes.map((x) => F.get(`/read/note/${x.id}`))); ok("a Free student sees the topic; notes of the Free preview open, all others stay locked", r.status === 200 && T(r).includes(t.title) && free.every((x, i) => notes[i].plan_tag === "free_preview" ? /\.pdf\?/.test(x.text) : !/\.pdf\?/.test(x.text) && /paid plans/i.test(T(x))), notes.map((x) => x.plan_tag).join(" "));
   const own = await Promise.all(SEED_TOPICS.map((id) => S.get(`/topic/${id}`))); ok("rows of the automated checks stay hidden from this student", own.every((x) => !seedNames.some((s) => T(x).includes(s))), own.map((x) => x.status).join(" "));
   ok("no script error in the browser", !b.errors.length, b.errors[0]);
 } catch (e) { ok("the run reached its end", false, e.stack?.slice(0, 600)); } finally { await b?.close(); for (const u of users) await rmUser(u); }

@@ -141,7 +141,7 @@ Own notes specified: attached to a topic, private, kept after expiry, paid. Stat
 **p14b Notes, topics of a subject**: `/notes?kind=…&subject=…`. Light banner; breadcrumb; band with counts; Select a topic: search, order, grid / list; picture cards. "All systems" filter: no such field.
 
 ## Page 15: "QUIZ BUILDER", "MOCK TESTS"
-**p15a Quiz Builder**: `/quiz-builder`. Title with Saved templates and My quizzes at the right. Left: Select content tree (block, module, subject, topic) with counts and Clear all. Right: number (10, 20, 30, 50, 100, custom), difficulty, mode, options, Create quiz.
+**p15a Quiz Builder**: `/quiz-builder`. Title with Saved templates and My quizzes at the right. Left: Select content tree (block, module, subject, topic) with counts and Clear all. Right: number (10, 20, 30, 50, 100, custom; never more than the choice holds), difficulty, mode, options, Create quiz.
 Gap: difficulty is an optional field on MCQs, so only levels that exist are offered. "Clinical scenario" is not recorded on MCQs: left out. The existing choice "which questions" (new, wrong, bookmarked) is kept: it works today.
 
 ## Page 16
@@ -211,4 +211,4 @@ Pictures: `docs/wireframe-correction/after`. Before: `docs/wireframe-rebuild/aft
 | Tutor Mode | No menu entry and no start page (23 Dec 2026): chosen in Quiz Builder, on a topic or in the MCQ Bank |
 | Landing | No picture: the drawing in p2a is only 210 px wide and no landing file was supplied. The text is centred until one is |
 | Log in, sign up | Not drawn. White and light blue, feature list at the left, form at the right |
-| Footer | Not drawn; asked for in the brief |
+| Footer | Not drawn; asked for in the brief. Plans only: the menu already holds the rest (24 Dec 2026) |

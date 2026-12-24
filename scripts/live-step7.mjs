@@ -12,10 +12,11 @@ const pages = async (url) => { const r = await fetch(url); if (r.status !== 200)
 const F = await new Session(await find("cme.seed.free@gmail.com")).signIn();
 const M = await new Session(await find("cme.seed.monthly@gmail.com")).signIn();
 
-let r = await F.get(`/read/note/${notes["TEST Master Notes — Topic One"]}`);
+const open = (await svc.from("notes").select("id,page_count").eq("plan_tag", "free_preview").eq("status", "published").limit(1).single()).data; // the Free preview is the team's choice and moves
+let r = await F.get(`/read/note/${open.id}`);
 let s = signed(r.text);
-ok("free opens a free-preview Master Note (signed URL issued)", r.status === 200 && s.length >= 1 && s[0].key.startsWith("notes/"), s[0]?.key);
-ok("the signed URL serves that one PDF (3 pages)", (await pages(s[0].url)) === 3);
+ok("free opens a note of the Free preview (signed URL issued)", r.status === 200 && s.length >= 1 && s[0].key.startsWith("notes/"), s[0]?.key);
+ok("the signed URL serves that one PDF, all its pages", (await pages(s[0].url)) === open.page_count, open.page_count);
 r = await F.get(`/read/note/${notes["TEST Master Notes — Topic Three"]}`);
 ok("free on a paid Master Note: lock card, NO signed URL in the page", r.status === 200 && signed(r.text).length === 0 && /paid plans/.test(r.text));
 r = await F.get(`/read/note/${notes["TEST Revision Notes — Topic One"]}`);

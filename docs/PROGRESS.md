@@ -378,3 +378,10 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - New: `scripts/live-visible.mjs ["topic title"]`, an ordinary 1st Year Monthly student (and a Free one) through every screen. On the old version 15 of its 16 checks failed.
 - Live (commit fc4697d), none failed: visible 19 (topic, 10 MCQs, both notes, 3 flashcards, search, Tutor reveal on all 10), one real AI question answered from both notes of the topic; 56 35; 7 12; 4b 31; design (student) 22; phase 2 cards 41; content mock 6; outsider 37. Built site locally: 4a 35, roles 28, own-work 27, content form 13, AI suite 36. Pictures: `docs/visible-2026-12-24`.
 - Open: the Free preview still holds the seed items (10 MCQs, 2 notes), which real students do not see. The team picks real ones in Content, Free preview.
+
+## 24 Dec 2026, evening: eight claimed flaws checked on the live site, the real ones fixed
+- **Quiz Builder:** highlighted 20 with only 10 MCQs, empty subjects could be ticked. Now the largest possible number is chosen, larger ones are off, "All 14" appears when no fixed size fits; empty parts are one grey row, "No MCQs yet". The server keeps the last word (`TopicPicker`, `Choices`, `QuizForm`).
+- **Analytics, Curriculum:** finished counts leave out empty blocks, modules and subjects; empty blocks say "No topics yet".
+- **Accuracy** is "Not yet" before the first answer (Dashboard twice, Analytics). **Topic page:** the state stands under the title. **Footer:** Plans only. **Doctor button** clears the footer from 901 px up. **Top bar:** a Search button (Enter still works). Flashcards: "Checked by our team".
+- **Not a flaw:** Free Flashcards "No modules yet" is nowhere on the site.
+- **Tests:** `live-step56`, `live-step7` and `live-visible` read the Free preview from the database: the team moved it to their own topic and the old fixed topic made them fail. `live-design` checks the new Quiz Builder rule and "Not yet". No migration.

@@ -6,8 +6,11 @@ const find = async (email) => { for (let p = 1; ; p++) { const { data } = await 
 const T = Object.fromEntries(((await svc.from("topics").select("id,title").in("id", SEED_TOPICS)).data).map((t) => [t.title.split(" ").pop(), t.id]));
 const notes = (await svc.from("notes").select("id,title,plan_tag").in("topic_id", SEED_TOPICS)).data;
 const mcqs = (await svc.from("mcqs").select("id,plan_tag,topic_id,public_id").like("stem", "TEST seed%")).data;
-const paidMcq = mcqs.find((m) => m.plan_tag === "paid"), freeMcq = mcqs.find((m) => m.plan_tag === "free_preview");
-const lockedNote = notes.find((n) => n.plan_tag === "paid");
+const paidMcq = mcqs.find((m) => m.plan_tag === "paid");
+// The Free preview is the team's choice and moves: read it, never assume a topic.
+const preview = async (table) => (await svc.from(table).select("*").eq("plan_tag", "free_preview").eq("status", "published")).data, freeMcqs = await preview("mcqs"), freeNotes = await preview("notes"), freeMcq = freeMcqs[0], open = freeNotes[0];
+const words = (n) => n.extracted_text.replace(/\s+/g, " ").slice(n.title.length + 20).match(/[a-z]{4,}( [a-z]{3,}){2}/i)[0]; // three plain words from inside a note
+const lockedNote = notes.find((n) => n.plan_tag === "paid"), lockedOne = notes.some((n) => n.title.includes("Topic One") && n.plan_tag === "paid");
 const strip = (h) => h.replace(/<!-- -->/g, "");
 const noKeys = (h) => !/keyed answer|is_correct|"isCorrect"|"correct":/.test(h);
 
@@ -19,12 +22,14 @@ let r = await F.get("/");
 ok("free dashboard renders with name + Free plan", r.status === 200 && /TEST Free Student|Assalam/.test(r.text) && /Free/.test(r.text), r.status);
 r = await F.get("/browse"); ok("browse lists the blocks", r.status === 200 && /Block A/.test(r.text) && /Block B/.test(r.text) && /Block C/.test(r.text));
 r = await F.get(`/topic/${T.One}`);
-ok("topic hub (free): preview Master Notes open, Revision Notes locked", r.status === 200 && /TEST Master Notes — Topic One/.test(r.text) && /TEST Revision Notes/.test(r.text) && /lock/i.test(r.text), r.status);
+ok("topic hub (free): every note is named, the paid ones are locked", r.status === 200 && /TEST Master Notes — Topic One/.test(r.text) && /TEST Revision Notes/.test(r.text) && (!lockedOne || /lock/i.test(r.text)), r.status);
+r = await F.get(`/topic/${open.topic_id}`); ok("topic hub (free): the preview notes open", r.status === 200 && freeNotes.filter((n) => n.topic_id === open.topic_id).every((n) => r.text.includes(`/read/note/${n.id}`)), r.status);
 ok("topic hub never ships note text or R2 keys", !/TEST placeholder text|notes\/[0-9a-f-]{36}\.pdf|r2_key/.test(r.text));
 r = await F.get(`/topic/${T.Three}`); ok("topic hub (free): non-preview topic shows locks", r.status === 200 && /lock/i.test(r.text));
 r = await M.get(`/topic/${T.Three}`); ok("topic hub (monthly): renders", r.status === 200 && /TEST Master Notes — Topic Three/.test(r.text));
 r = await F.get("/notes"); ok("Notes shows the two kinds and nothing else", r.status === 200 && /Master Notes/.test(r.text) && /Revision Notes/.test(r.text) && !/lecture notes|textbook/i.test(r.text));
-r = await F.get("/search?q=TEST"); ok("search (free): titles shown, text snippets only from readable (preview) notes", r.status === 200 && /TEST Topic/.test(r.text) && /Topic One TEST placeholder text/.test(r.text) && !/Revision notes — Topic One TEST placeholder|Topic Three TEST placeholder/.test(r.text), r.status);
+r = await F.get("/search?q=TEST"); ok("search (free): titles shown, no text from a locked note", r.status === 200 && /TEST Topic/.test(r.text) && !/Topic Three TEST placeholder/.test(r.text), r.status);
+r = await F.get(`/search?q=${encodeURIComponent(words(open))}`); ok("search (free): the text of a preview note is found", r.status === 200 && r.text.includes(open.title), words(open));
 r = await F.get("/search?q=placeholder"); ok("search (free) cannot find locked text", r.status === 200 && !/TEST Master Notes — Topic Three/.test(r.text));
 r = await F.get("/plans"); ok("plans page shows Rs 500 + Rs 1,500", /500/.test(r.text) && /1,500/.test(r.text));
 r = await F.get("/contact"); ok("contact page renders (number placeholder)", r.status === 200);
@@ -32,10 +37,10 @@ r = await F.get("/bookmarks"); ok("bookmarks page renders", r.status === 200);
 r = await M.get("/"); ok("monthly dashboard shows Monthly plan", /Monthly/.test(r.text));
 
 // ---- Step 6: MCQ modes ----
-r = await F.get(`/qbank/start?topic=${T.Two}&mode=tutor`);
+r = await F.get(`/qbank/start?topic=${freeMcq.topic_id}&mode=tutor`);
 const fsid = r.loc?.match(/session\/([0-9a-f-]{36})/)?.[1];
 const fs = fsid && (await svc.from("quiz_sessions").select("question_ids").eq("id", fsid).single()).data;
-ok("free QBank session holds only free-preview MCQs", fs && fs.question_ids.length > 0 && fs.question_ids.every((id) => mcqs.find((m) => m.id === id)?.plan_tag === "free_preview"), fs?.question_ids.length);
+ok("free QBank session holds only free-preview MCQs", fs && fs.question_ids.length > 0 && fs.question_ids.every((id) => freeMcqs.some((m) => m.id === id)), fs?.question_ids.length);
 r = await F.get(`/session/${fsid}`);
 ok("session page renders with MCQ ID visible", r.status === 200 && /CME-\d{4}/.test(r.text), r.status);
 ok("session page payload carries NO answer keys / explanations before answering", noKeys(r.text));

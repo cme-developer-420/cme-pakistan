@@ -34,7 +34,7 @@ export default async function Browse({ searchParams }: { searchParams: Promise<{
       <Fragment key={bySubject ? "subjects" : "blocks"}>
         <nav className="choices" data-stay="" aria-label={bySubject ? "Choose a subject" : "Choose a block"}>{list.map((x) => { const y = summary(cat, rows, x.ids); return (
           <Link key={x.key} href={to(x.key)} scroll={false} className="choice-card" aria-current={x === cur ? "true" : undefined}>
-            <Thumb of={x.title} /><span className="grow"><b>{x.title}</b><span className="bar-row"><Bar pct={y.pct} /><small><Num to={y.pct} end="%" /></small></span></span></Link>); })}</nav>
+            <Thumb of={x.title} /><span className="grow"><b>{x.title}</b>{y.topics ? <span className="bar-row"><Bar pct={y.pct} /><small><Num to={y.pct} end="%" /></small></span> : <small>No topics yet</small>}</span></Link>); })}</nav>
         <section aria-label={cur.title}>
           <div className="row-between"><Tabs label={`Inside ${cur.title}`} at={tab} items={TABS.map(([key, label, icon]) => ({ key, label, icon, href: key === "modules" ? at : `${at}&tab=${key}` }))} />
             <p className="facts">{[plural(inside.length, "module"), plural(s.topics, "topic"), plural(s.mcqs, "MCQ"), plural(s.notes, "note")].join(", ")}</p></div>
