@@ -41,7 +41,7 @@ try {
   // ---- topics: add, rename, order, hide, delete, all from the panel ----
   const topicRow = async (id) => (await svc.from("topics").select("title,position,status").eq("id", id).maybeSingle()).data, chunks = async () => (await svc.from("content_chunks").select("topic_id,content_version,chunk_text").eq("source_id", note.id)).data;
   const tForm = (title) => `aria-label="Name of ${title}"`;
-  await A.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subj.id, title: "TEST topic Second" });
+  await A.submit("/admin/content", 'placeholder="Name of the new topic"', { subject_id: subj.id, title: "TEST topic Second" });
   const two = (await svc.from("topics").select("id,position").eq("title", "TEST topic Second").single()).data; two.id = await markTest(two.id);
   ok("a new topic goes to the end of its subject", two.position > 99, two.position);
   await A.submit("/admin/content", tForm("TEST topic Second"), { title: "TEST topic Renamed", status: "active" }); ok("topic renamed", (await topicRow(two.id)).title === "TEST topic Renamed");
@@ -50,7 +50,7 @@ try {
   await A.submit("/admin/content", tForm("TEST topic Renamed"), { title: "TEST topic Renamed", status: "hidden" }); ok("topic hidden", (await topicRow(two.id)).status === "hidden");
   const board = (await A.get("/admin/content")).text; const line = (id) => board.slice(board.indexOf(`id="topic-${id}"`)).split("</summary>")[0];
   ok("each topic says what it has: notes on their way, or none", /Master Notes: (waiting for checking|draft)/.test(line(topicId)) && /No Revision Notes/.test(line(topicId)) && /No Master Notes/.test(line(two.id)));
-  const del = async (id) => A.submit("/admin/content", new RegExp(`name="level" value="topic"[^>]*><input type="hidden" name="id" value="${id}"[^>]*>(?:<!--[^>]*-->)*<button[^>]*btn-danger`), {});
+  const del = async (id) => A.submit("/admin/content", new RegExp(`<input type="hidden" name="id" value="${id}"[^>]*>(?:<!--[^>]*-->)*<button[^>]*btn-danger`), {});
   r = await del(topicId); ok("a topic with notes in it is not deleted, and the message says what is inside", !!(await topicRow(topicId)) && /This topic still has notes/.test(r.text), r.status);
 
   // ---- a note: check, publish, change, move, hide, show ----

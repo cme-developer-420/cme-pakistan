@@ -42,7 +42,7 @@ try {
   const grab = async (path, match) => { const form = [...(await B.get(path)).text.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => (match instanceof RegExp ? match.test(f) : f.includes(match))); if (!form) throw new Error(`admin form not found: ${path} ${match}`); return [...form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)].map((m) => [m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&")]); };
   const FORMS = [
     ["rename a topic", "/admin/content", 'aria-label="Name of TEST topic outsider"', { title: "TEST topic HACKED", status: "hidden" }],
-    ["add a topic", "/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subject, title: "TEST topic HACKED" }],
+    ["add a topic", "/admin/content", 'placeholder="Name of the new topic"', { subject_id: subject, title: "TEST topic HACKED" }],
     ["delete a topic", "/admin/content", new RegExp(`value="${topic}"[^>]*>(?:<!--[^>]*-->)*<button[^>]*btn-danger`), {}],
     ["give a plan", `/admin/students/${free.id}`, 'name="days"', { plan: "yearly", days: "365", reason: "TEST hacked" }],
     ["change settings", "/admin/settings", 'name="contact_number"', { contact_number: "HACKED", bank_details: "HACKED", easypaisa_details: "HACKED" }],

@@ -119,7 +119,7 @@ Status: Real for the specified part.
 ## Page 10
 **p10a Flashcards home**: `/flashcards`. Title; Your progress card at the right; tabs By block, Spaced repetition, Marked cards, Recently studied; three block picture cards; strip of 4 features. L7: no My Decks.
 **p10b** second version of the home. From it: Continue studying card. Superseded otherwise (L19, L7).
-**p11b Study a card**: `/flashcards/study`. Topic strip (total, due today, studied); large card "Front (question)", "Card 1 of 20", Show answer; Exit; Again / Hard / Good / Easy with the next time under each; Study settings.
+**p11b Study a card**: `/flashcards/study`. Topic strip (total, due today, studied); large card, "Card 1 of 20", Show answer; a click, a tap or Space turns the card over in 3D (24 Dec 2026), question on the front, answer and source on the back; Exit; Again / Hard / Good / Easy with the next time under each, once the card has turned; Study settings.
 Specified: team-made and checked cards only, four card kinds, link to the source, editing a note flags its cards, FSRS scheduling, four ratings, daily new-card limit, no export, paid.
 **Not specified:** the size of the daily new-card limit. It is an admin setting, empty until the team decides. "Study settings" has no spec, not built.
 Status: Real (needs migration 0020). Admin side: cards are written or AI-drafted in Content and checked in Check & Publish.

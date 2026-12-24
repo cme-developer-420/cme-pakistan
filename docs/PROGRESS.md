@@ -385,3 +385,8 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Accuracy** is "Not yet" before the first answer (Dashboard twice, Analytics). **Topic page:** the state stands under the title. **Footer:** Plans only. **Doctor button** clears the footer from 901 px up. **Top bar:** a Search button (Enter still works). Flashcards: "Checked by our team".
 - **Not a flaw:** Free Flashcards "No modules yet" is nowhere on the site.
 - **Tests:** `live-step56`, `live-step7` and `live-visible` read the Free preview from the database: the team moved it to their own topic and the old fixed topic made them fail. `live-design` checks the new Quiz Builder rule and "Not yet". No migration.
+
+## 24 Dec 2026, night: fixed structure, flashcards that flip
+- **Structure is fixed:** years, blocks, modules and subjects have no form and no server action any more (`saveTopic`, `moveTopic`, `deleteTopic` write to `topics` only). Moving and hiding them went too. No migration; the rows are untouched.
+- **Flashcards turn over in 3D** (`Study.tsx`, `.flip` in `student.css`): click, tap or Space, as often as wanted; the grading buttons come after the first turn; hover lifts the card; with reduced motion the answer is there at once. The next card is a new element, so its answer never shows while turning. Limits and scheduling were not touched.
+- **Proof:** `live-structure.mjs` (controls, forged requests by superadmin and author, topic add to delete) and `live-flip.mjs` (mouse, Space, reduced motion, phone touch, four grades against the date on the button).

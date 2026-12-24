@@ -26,7 +26,7 @@ try {
 
   // structure: add a TEST topic
   const { data: subj } = await svc.from("subjects").select("id,title").eq("title", "Physiology").limit(1).single();
-  let r = await A2.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subj.id, title: "TEST topic (delete me)" });
+  let r = await A2.submit("/admin/content", 'placeholder="Name of the new topic"', { subject_id: subj.id, title: "TEST topic (delete me)" });
   const { data: topic } = await svc.from("topics").select("id, title").eq("title", "TEST topic (delete me)").maybeSingle();
   ok("author adds a topic under a subject", !!topic, r.status); topic.id = topicId = await markTest(topic.id);
   const label = (await svc.from("topics").select("id, subjects(title, modules(title, blocks(title)))").eq("id", topic.id).single()).data;

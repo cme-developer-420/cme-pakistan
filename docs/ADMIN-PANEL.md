@@ -49,12 +49,13 @@ build it in the same clean style.
 ## Every Phase 1 admin job, and its one flow
 
 ### Content
-- **Structure:** Year → Block → Module → Subject → Topic. Add / rename /
-  reorder (arrows) / hide / delete, all on the Structure & topics screen.
-  Deleting a level that has content is blocked with a plain message that
-  names what is inside; hide instead. Authors delete empty topics; blocks,
-  modules and subjects are deleted by a superadmin. Each topic shows whether
-  it has Master Notes, Revision Notes or none. Six subjects per module incl. Minors.
+- **Structure:** Year → Block → Module → Subject → Topic. Years, blocks,
+  modules and subjects are **fixed** (Faizan, 24 Dec 2026): nobody, not even a
+  superadmin, can add, rename, move, hide or delete one, and no server action
+  writes to them. The team works with topics: add / rename / reorder (arrows) /
+  hide / delete, all on the Structure & topics screen. Deleting a topic that
+  has content is blocked with a plain message that names what is inside; hide
+  it instead. Each topic shows whether it has Master Notes, Revision Notes or none. Six subjects per module incl. Minors.
 - **Topic:** add topic under a subject; learning objectives typed on the
   topic itself (no separate screen).
 - **Add MCQ:** pick topic first (search by name), then question, options
