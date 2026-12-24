@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Crumbs, Empty, LockedLink } from "@/components/ui";
+import { Empty, LockedLink, PageHead } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { countLine, getCatalog, NOTE_KIND, placeOf, plural } from "@/lib/student/catalog";
 
@@ -11,15 +11,14 @@ const KIND: Record<string, string> = { ...NOTE_KIND, text: "Inside notes" };
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const raw = (await searchParams).q;
   const q = (typeof raw === "string" ? raw : "").trim().slice(0, 80);
-  const cat = await getCatalog();
-  const res = q.length >= 2 ? await (await createClient()).rpc("search_content", { q }) : { data: [] };
+  const [cat, res] = await Promise.all([getCatalog(), q.length >= 2 ? (await createClient()).rpc("search_content", { q }) : { data: [] }]);
   // Only what the catalogue shows this student.
   const hits = ((res.data ?? []) as Hit[]).filter((h) => (h.kind === "topic" ? placeOf(cat, h.id) : cat.notes.some((n) => n.id === h.id)));
   const has = (s: string) => q.length >= 2 && s.toLowerCase().includes(q.toLowerCase());
   const line = (id: string | null) => { const p = placeOf(cat, id); return p ? `${p.topic.title}, ${p.subject.title}` : ""; };
 
   const curriculum: Row[] = [
-    ...cat.blocks.filter((b) => has(b.title)).map((b) => ({ key: b.id, href: `/browse/${b.id}`, title: b.title, where: `Block with ${cat.modules.filter((m) => m.block_id === b.id).map((m) => m.title).join(" and ")}` })),
+    ...cat.blocks.filter((b) => has(b.title)).map((b) => ({ key: b.id, href: `/browse?block=${b.id}`, title: b.title, where: `Block with ${cat.modules.filter((m) => m.block_id === b.id).map((m) => m.title).join(" and ")}` })),
     ...cat.modules.filter((m) => has(m.title)).map((m) => ({ key: m.id, href: `/browse/${m.block_id}?module=${m.id}`, title: m.title, where: `Module in ${cat.blocks.find((b) => b.id === m.block_id)?.title ?? ""}` })),
     ...cat.subjects.filter((s) => has(s.title)).map((s) => { const m = cat.modules.find((x) => x.id === s.module_id)!; return { key: s.id, href: `/browse/${m.block_id}?module=${m.id}&subject=${s.id}`, title: s.title, where: `Subject in ${m.title}` }; }),
   ];
@@ -29,12 +28,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const total = curriculum.length + topics.length + notes.length;
   return (
     <>
-      <Crumbs items={[["Search"]]} />
-      <div className="page-title-row"><span className="mini big"><Icon name="search" size={28} /></span><div><h1>Search</h1><p>Modules, subjects, topics and the text inside the notes.</p></div></div>
+      <PageHead icon="search" title="Search" text="Modules, subjects, topics and the text inside the notes." />
       <form role="search" className="search page-search">
         <Icon name="search" size={18} />
         <input name="q" type="search" defaultValue={q} placeholder="Module, subject, topic or term" aria-label="Search" autoFocus={!q} />
-        <button className="btn-navy">Search</button>
+        <button className="btn">Search</button>
       </form>
       {q.length === 1 && <p className="muted" role="status">Type at least 2 letters.</p>}
       {total > 0 && <p className="hit-count" role="status">{`${plural(total, "result")} for “${q}”`}</p>}

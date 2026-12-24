@@ -45,7 +45,8 @@ try {
   for (const p of ["/admin", "/admin/content", "/admin/students", "/admin/mfa"]) { r = await S.get(p); ok(`student on ${p}: 404, CME page`, r.status === 404 && /This page is not here/.test(r.text) && !/What needs attention/.test(r.text), r.status); }
   if (part !== "student") {
   const pages = {};
-  for (const p of ["/", "/browse", `/browse/${block}`, "/qbank", "/notes", "/notes?kind=master", "/notes?kind=revision", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/analytics", "/bookmarks", "/settings", "/contact", "/search?q=TEST"]) pages[p] = await S.get(p);
+  const at = `${block}?module=${(await svc.from("modules").select("id").eq("block_id", block).order("position").limit(1)).data[0].id}`;
+  for (const p of ["/", "/browse", `/browse/${at}`, `/qbank?block=${block}`, `/qbank?${at.split("?")[1]}`, `/mocks?block=${block}`, `/notes?kind=master&block=${block}`, "/flashcards", "/ospe", "/planner", "/qbank", "/notes", "/notes?kind=master", "/notes?kind=revision", "/quiz-builder", "/mocks", "/plans", "/plans/pay?plan=yearly", "/analytics", "/bookmarks", "/settings", "/contact", "/search?q=TEST"]) pages[p] = await S.get(p);
   const bad = (f) => Object.entries(pages).filter(([, x]) => f(x)).map(([p]) => p).join(" ");
   ok("all student pages answer 200", !bad((x) => x.status !== 200), bad((x) => x.status !== 200));
   ok("no admin entry anywhere for a student", !bad((x) => /href="\/admin/.test(x.text)), bad((x) => /href="\/admin/.test(x.text)));
@@ -55,7 +56,16 @@ try {
   const zero = Object.entries(pages).filter(([p]) => ["/", "/browse", "/analytics"].includes(p)); // zero is a value and is shown (brief of 23 Dec 2026)
   ok("a student who has not started sees a real 0% on dashboard, curriculum and analytics", zero.length === 3 && zero.every(([, x]) => />0%</.test(body(x))), zero.map(([p, x]) => `${p} ${/>0%</.test(body(x))}`).join(", "));
   ok("no screen says being prepared or coming soon", !bad((x) => /being prepared|coming soon/i.test(body(x))), bad((x) => /being prepared|coming soon/i.test(body(x))));
-  ok("first screen has one clear step", (body(pages["/"]).match(/class="btn"/g) ?? []).length === 1 && (body(pages["/"]).match(/class="banner /g) ?? []).length === 1);
+  ok("first screen has one clear step", (body(pages["/"]).match(/class="btn"/g) ?? []).length === 1 && (body(pages["/"]).match(/class="banner"/g) ?? []).length === 1);
+  // ---- one place, said once (24 Dec 2026) ----
+  const plain = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), all = (x, re) => [...body(x).matchAll(re)].map((m) => plain(m[1]));
+  const heads = (x) => all(x, /<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/g), twice = bad((x) => new Set(heads(x)).size !== heads(x).length);
+  ok("every screen has one main heading, and no heading is on a screen twice", !twice && !bad((x) => all(x, /<h1[^>]*>([\s\S]*?)<\/h1>/g).length !== 1), twice || bad((x) => all(x, /<h1[^>]*>([\s\S]*?)<\/h1>/g).length !== 1));
+  const trail = (x) => /<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/.exec(body(x))?.[1], deep = Object.entries(pages).filter(([, x]) => trail(x));
+  ok("the way back starts with the word Dashboard and never repeats the open page", deep.length >= 5 && deep.every(([, x]) => /^Dashboard/.test(plain(trail(x))) && !all(x, /<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/g).join(" ").split(" / ").includes(heads(x)[0])), deep.map(([p]) => p).join(" "));
+  const kids = [`/browse/${at}`, `/qbank?block=${block}`, `/qbank?${at.split("?")[1]}`, `/notes?kind=master&block=${block}`].filter((p) => /class="tabs"|role="tab"|class="choices"/.test(body(pages[p])));
+  ok("a child page has no tabs of its own level", !kids.length, kids.join(" ")); ok("a block without a module opens Curriculum with that block chosen", to(await S.get(`/browse/${block}`), "/browse"));
+  ok("help is called Help & Support everywhere", !bad((x) => /Talk to us|Contact us|>Contact</.test(body(x))) && [...body(pages["/"]).matchAll(/Help &amp; Support/g)].length >= 2);
   ok("free: Quiz Builder works (nothing disabled), Mock exams stay a preview", /Number of MCQs/.test(body(pages["/quiz-builder"])) && !/<fieldset disabled=""/.test(pages["/quiz-builder"].text) && /Real exam conditions/.test(body(pages["/mocks"])) && /part of the paid plans/.test(body(pages["/mocks"])) && !/Start exam/.test(pages["/mocks"].text));
   { const plan = await S.get("/planner"), dead = (x) => /<input(?=[^>]*type="checkbox")[^>]*disabled=""/.test(x.text); ok("free, with nothing published yet: every box in Quiz Builder and Planner can still be ticked", plan.status === 200 && !dead(plan) && !dead(pages["/quiz-builder"])); }
   for (const [n, p] of [["topic", `/topic/${topic}`], ["note", `/read/note/${note}`]]) { r = await S.get(p); ok(`direct link to a TEST ${n}: 404`, r.status === 404, r.status); }
@@ -94,7 +104,7 @@ try {
   const list = async (k) => (body(await X.get(`/notes?kind=${k}&subject=${sub}`)).match(/<b[^>]*>TEST Topic One<\/b>/g) ?? []).length;
   const notes = (await list("master")) + (await list("revision"));
   const line = [null, /1 of (\d+) MCQs tried|>(\d+) MCQs</.exec(home.slice(home.indexOf('class="card resume"')))?.slice(1).find(Boolean), /(\d+) notes?</.exec(hub)?.[1]];
-  ok("topic: dashboard, topic page and notes list agree", !!line && hub.includes(`${line[1]} MCQs<`) && Number(line[2]) === notes, `${line?.[0]} / notes list ${notes}`);
+  ok("topic: dashboard, topic page and notes list agree", !!line && hub.includes(`${line[1]} MCQs, `) && Number(line[2]) === notes, `${line?.slice(1)} / notes list ${notes}`);
   const inSub = (await svc.from("topics").select("id").eq("subject_id", sub)).data.map((t) => t.id), { count: phys } = await svc.from("mcqs").select("id", { count: "exact", head: true }).in("topic_id", inSub).eq("status", "published");
   ok("subject: MCQ Bank total is the published count", phys > 0 && bank.includes(`Total MCQs<b>${phys}</b>`), phys);
 

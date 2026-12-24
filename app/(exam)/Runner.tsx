@@ -117,7 +117,6 @@ export function Runner(p: RunnerProps) {
   const chosen = rev?.chosen ?? answers[q?.id]?.o;
   if (!q) return <p className="none boxed">There are no questions in this session.</p>;
   const place = p.places[q.topicId], last = idx === p.items.length - 1;
-  const modeName = isMock ? "Mock exam" : isTutor ? "Tutor mode" : "Practice mode";
   const end = () => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions have no answer.` : "Finish this session and see your results?")) finish(); };
   /** Practice and Mock keep the choice the moment it is made; this moves on to the next question without an answer. */
   const submit = () => { const n = p.items.length, next = Array.from({ length: n - 1 }, (_, i) => (idx + 1 + i) % n).find((i) => !answers[p.items[i].id]?.o); if (next === undefined) end(); else go(next); };
@@ -128,7 +127,7 @@ export function Runner(p: RunnerProps) {
   return (
     <div className="runner" data-mode={p.mode} data-view={view} data-notes={notesOpen ? "1" : "0"}>
       {!isTutor && <div className="run-strip">
-        <span className="run-mode"><Icon name={isMock ? "checkfile" : "target"} size={20} />{modeName}</span>
+        {isMock && <span className="run-mode"><Icon name="checkfile" size={20} />Mock exam</span>}
         <span className="run-count"><Icon name="file" size={20} /><span>Question <b>{idx + 1}</b> of <b>{p.items.length}</b></span></span>
         <span className="grow run-saved" aria-live="polite">{isMock && (saving === "saving" ? "Saving" : saving === "saved" ? "All answers saved" : saving === "error" ? "Not saved. Check your connection." : "")}</span>
         {clock}{finishBtn}
@@ -161,7 +160,7 @@ export function Runner(p: RunnerProps) {
           {!isMock && icon("alert", reporting, "Report a problem with this question", () => setReporting(!reporting))}</div>
         {reporting && (
           <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); sendReport(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
-            <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn-navy" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}
+            <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}
         <p className="q-stem">{q.stem}</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {q.imageUrl && <img className="q-img" src={q.imageUrl} alt="Figure for this question" loading="lazy" />}
@@ -202,7 +201,7 @@ export function Runner(p: RunnerProps) {
         <span className="grow" />
         {!isTutor && <><button className="btn-ghost" disabled={last || !!answers[q.id]?.o} onClick={skip}>Skip<Icon name="skip" size={17} /></button>
           <SubmitButton type="button" className="btn submit" busy="Saving…" waiting={saving === "saving"} disabled={!answers[q.id]?.o} onClick={submit}><Icon name="check" size={18} />Submit answer</SubmitButton></>}
-        <button className="btn-navy" disabled={last} onClick={skip}>Next<Icon name="arrow" size={17} /></button>
+        <button className={isTutor ? "btn" : "btn-ghost"} disabled={last} onClick={skip}>Next<Icon name="arrow" size={17} /></button>
       </div></div>
 
       {isTutor && (
@@ -212,7 +211,7 @@ export function Runner(p: RunnerProps) {
               <span className="mini big"><Icon name="book" size={26} /></span>
               <h2>{rev ? "Read about this" : "Notes"}</h2>
               <p>{rev ? place?.topic ?? "The notes of this topic" : "Opening them before you answer counts as help."}</p>
-              <button className="btn-navy" onClick={openNotes}>Open notes</button></div>
+              <button className="btn-ghost" onClick={openNotes}>Open notes</button></div>
           ) : (
             <div className="notes-open">
               <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>

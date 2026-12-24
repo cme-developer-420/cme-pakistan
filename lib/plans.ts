@@ -39,6 +39,15 @@ export function promoMessage(result: string, planLabel: string): string {
 /** The database update (migration) that adds a function/table has not been run yet. */
 export const isMissingFn = (e: { code?: string } | null) => !!e && ["PGRST202", "PGRST205", "42883", "42P01"].includes(e.code ?? "");
 
+/** Why a payment was not accepted. The team picks one of these and the student reads it as it stands, so nothing private or careless can reach them. */
+export const REJECT_REASONS = [
+  "The amount has not arrived in our account.",
+  "The transaction ID does not match a payment we received.",
+  "The amount sent is not the price of this plan.",
+  "The screenshot could not be read.",
+  "This payment was already used for another plan.",
+] as const;
+
 /** What each plan opens, in one list for the public page, Plans and the buy page. No limits are named to students. */
 export const PLAN_POINTS: Record<Plan, string[]> = {
   free: ["A preview of the notes and MCQs", "Syllabus tracker and study streak", "Paid features shown, unlocked with a plan"],

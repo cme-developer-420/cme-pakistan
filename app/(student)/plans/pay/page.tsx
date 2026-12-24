@@ -54,7 +54,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
 
   return (
     <>
-      <Crumbs items={[["Plans", "/plans"], [c.label]]} />
+      <Crumbs items={[["Plans", "/plans"]]} />
       <h1 className="page-title">{free ? `Activate ${c.label}` : `Get ${c.label}`}</h1>
       <div className="pay-layout">
         <div>

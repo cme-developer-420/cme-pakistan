@@ -15,7 +15,7 @@ export default async function SessionResult({ params }: { params: Promise<{ id: 
   }
   const [items, keys] = await Promise.all([loadQuestions(s.question_ids), loadKeys(s.question_ids)]); // session is finished: review allowed
   const wrong = items.some((q) => answers[q.id]?.o && answers[q.id].o !== keys[q.id]?.correctId), built = s.area === "quiz_builder";
-  const home = built ? ["Quiz Builder", "/quiz-builder"] as [string, string] : ["MCQ Bank", "/qbank"] as [string, string];
-  return <Results title="Results" of="Physiology" trail={[home, ["Results"]]} items={items} answers={answers} keys={keys}
-    actions={<>{wrong && <Link className="btn" href="/qbank/review/retry?mode=tutor">Retry the wrong ones</Link>}<Link className="btn-navy" href={home[1]}>{`Back to ${home[0]}`}</Link></>} />;
+  const home: [string, string] = built ? ["Quiz Builder", "/quiz-builder"] : ["MCQ Bank", "/qbank"];
+  return <Results title="Results" trail={[home]} items={items} answers={answers} keys={keys}
+    actions={<>{wrong && <Link className="btn" href="/qbank/review/retry?mode=tutor">Retry the wrong ones</Link>}<Link className={wrong ? "btn-ghost" : "btn"} href={home[1]}>{`Back to ${home[0]}`}</Link></>} />;
 }

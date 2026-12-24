@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { Icon } from "@/components/Icon";
 import { Reader } from "@/components/Reader";
+import { Tabs } from "@/components/Tabs";
 import { Crumbs, Empty, subjectStyle } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCatalog, getOpenTopics, NOTE_KIND as KIND, placeOf, plural, type NoteItem, type NoteKind } from "@/lib/student/catalog";
@@ -13,7 +14,7 @@ const hrefOf = (n: NoteItem) => `/read/note/${n.id}`;
 /** Notes reader as drawn: topic title, its kinds of notes as tabs, contents, page, my notes. A locked note shows its title only, never content. */
 export async function ReaderShell({ r, aiLocked, source }: { r: Exclude<Readable, { state: "missing" }>; aiLocked: boolean; source: string }) {
   if (r.state === "locked") return (
-    <><Crumbs items={[["Notes", "/notes"], [r.title]]} /><Empty icon="lock" title={r.title} href="/plans" action="See plans">{`${KIND[r.kind]} are part of the paid plans.`}</Empty></>);
+    <><Crumbs items={[["Notes", "/notes"]]} /><Empty icon="lock" title={r.title} href="/plans" action="See plans">{`${KIND[r.kind]} are part of the paid plans.`}</Empty></>);
   const sb = await createClient();
   const [cat, open, { data: own }, { data: marks }, { data: mark }] = await Promise.all([getCatalog(), getOpenTopics(), // RLS: this student's own rows only
     r.topicId ? sb.from("own_notes").select("id,body,quote,updated_at").eq("topic_id", r.topicId).order("updated_at", { ascending: false }).limit(200) : { data: [] },
@@ -24,14 +25,12 @@ export async function ReaderShell({ r, aiLocked, source }: { r: Exclude<Readable
   // Previous and next: the same kind of notes, in curriculum order.
   const line = inOrder(cat).flatMap((t) => cat.notes.find((n) => n.topic_id === t.id && n.kind === r.kind && !n.locked) ?? []), i = line.findIndex((n) => n.topic_id === r.topicId);
   const others = here.filter((n) => n.kind === r.kind && n.id !== r.id), st = subjectStyle(place?.subject.title ?? "");
-  const tabs = (
-    <nav className="pill-tabs" aria-label="In this topic">
-      {(Object.keys(KIND) as NoteKind[]).map((k) => { const n = k === r.kind ? null : here.find((x) => x.kind === k), on = k === r.kind; if (!on && !n) return null; return on ? <b key={k} aria-current="page"><Icon name={k === "master" ? "file" : "clock"} size={18} />{KIND[k]}</b> : n!.locked ? <Link key={k} href="/plans"><Icon name="lock" size={15} />{KIND[k]}</Link> : <Link key={k} href={hrefOf(n!)}><Icon name={k === "master" ? "file" : "clock"} size={18} />{KIND[k]}</Link>; })}
-      {mcqs > 0 && place && (!open || open.has(place.topic.id)) && <Link href={`/qbank?topic=${place.topic.id}`}><Icon name="help" size={18} />{`MCQs (${mcqs})`}</Link>}
-    </nav>);
+  const tabs = <Tabs label="In this topic" at={r.kind} items={[
+    ...(Object.keys(KIND) as NoteKind[]).flatMap((k) => { const n = k === r.kind ? r : here.find((x) => x.kind === k); return n ? [{ key: k, label: KIND[k], icon: k !== r.kind && (n as NoteItem).locked ? "lock" as const : k === "master" ? "book" as const : "clock" as const, href: k !== r.kind && (n as NoteItem).locked ? "/plans" : `/read/note/${n.id}` }] : []; }),
+    ...(mcqs > 0 && place && (!open || open.has(place.topic.id)) ? [{ key: "mcqs", label: "MCQs", icon: "checkfile" as const, count: mcqs, href: `/qbank?topic=${place.topic.id}` }] : [])]} />;
   return (
     <>
-      <Crumbs items={place ? [["Notes", "/notes"], [place.block.title, `/notes?kind=${r.kind}&block=${place.block.id}`], [place.mod.title, `/notes?kind=${r.kind}&module=${place.mod.id}`], [place.subject.title, `/notes?kind=${r.kind}&subject=${place.subject.id}`], [place.topic.title]] : [["Notes", "/notes"], [r.title]]} />
+      <Crumbs items={place ? [["Notes", "/notes"], [place.block.title, `/notes?kind=${r.kind}&block=${place.block.id}`], [place.mod.title, `/notes?kind=${r.kind}&module=${place.mod.id}`], [place.subject.title, `/notes?kind=${r.kind}&subject=${place.subject.id}`]] : [["Notes", "/notes"]]} />
       <Reader key={r.kind + r.id + r.topicId} url={r.url} source={source} topicId={place?.topic.id ?? null} paid={!aiLocked}
         notes={(own ?? []).map((n) => ({ id: n.id, body: n.body, quote: n.quote, at: n.updated_at }))} highlights={(marks ?? []).map((h) => ({ id: h.id, text: h.selected_text, at: h.created_at }))}
         prev={i > 0 ? hrefOf(line[i - 1]) : null} next={i >= 0 && line[i + 1] ? hrefOf(line[i + 1]) : null} tabs={tabs}

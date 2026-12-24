@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { isMissingFn, normalizePromo } from "@/lib/plans";
+import { isMissingFn, normalizePromo, REJECT_REASONS } from "@/lib/plans";
 
 const OPS = ["operations", "superadmin"] as const;
 
@@ -72,7 +72,7 @@ async function retentionDays() {
 }
 const DECISION: Record<string, string> = {
   not_found: "That payment no longer exists.", already_verified: "This payment was already verified — it cannot activate twice.",
-  already_rejected: "This payment was already rejected.", reason_required: "Write the reason the student will see.",
+  already_rejected: "This payment was already rejected.", reason_required: "Choose the reason the student will see.",
 };
 
 /** One-click verify: activates the plan in the same database transaction (verify_payment). */
@@ -88,7 +88,7 @@ export async function verifyPayment(fd: FormData) {
 
 export async function rejectPayment(fd: FormData) {
   const me = await requireAdmin([...OPS]);
-  const id = String(fd.get("id")), reason = String(fd.get("reason") ?? "").trim().slice(0, 300);
+  const id = String(fd.get("id")), reason = REJECT_REASONS.find((r) => r === fd.get("reason")) ?? ""; // only a prepared sentence reaches the student
   const { data, error } = await createAdminClient().rpc("reject_payment", { p_payment: id, p_admin: me.id, p_reason: reason, p_retention_days: await retentionDays() });
   if (error || data !== "ok") redirect(`/admin/students/payments/${id}?error=${encodeURIComponent(DECISION[data as string] ?? "Could not reject. Nothing was changed.")}`);
   revalidatePath("/admin/students"); revalidatePath("/admin");

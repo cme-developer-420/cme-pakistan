@@ -1,7 +1,9 @@
 import { SubmitButton } from "@/components/Form";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Icon } from "@/components/Icon";
-import { Banner, Blank, Crumbs, DoorCard, listWords, Strip } from "@/components/ui";
+import { Tabs } from "@/components/Tabs";
+import { Banner, Blank, Crumbs, DoorCard, listWords, PageHead, Strip } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +38,7 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
       <article key={m.id} className="mock-card"><span className="mini big"><Icon name="checkfile" size={26} /></span>
         <div className="grow"><h3>{m.title}</h3><p>{m.scope.label || "Whole year"}</p>{past.map((x) => <Link key={x.id} className="link" href={`/mock/${x.id}/result`}>{`Scored ${x.score ?? ""} of ${x.total ?? ""} on ${pktDay(x.submitted_at!)}`}</Link>)}</div>
         <span className="fact"><Icon name="clock" size={19} />{span(m.time_limit_minutes)}</span><span className="fact"><Icon name="help" size={19} />{plural(m.question_count, "MCQ")}</span>
-        {free ? <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><SubmitButton className="btn-navy" busy="Opening…">{running ? "Resume exam" : "Start exam"}</SubmitButton></form>}
+        {free ? <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span> : <form action={startMock}><input type="hidden" name="mock" value={m.id} /><SubmitButton className="btn" busy="Opening…">{running ? "Resume exam" : "Start exam"}</SubmitButton></form>}
       </article>);
   };
 
@@ -44,25 +46,22 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
     const wide = mocks.filter((m) => !blockOf(cat, m.scope.label));
     return (
       <>
-        <Banner title="Mock exams" icon="checkfile" hero="mocks" text="Timed exams under the same conditions as the hall, marked the moment you submit." />
+        <PageHead icon="timer" title="Mock Exams" text="Choose a block. Every exam is timed like the hall and marked the moment you submit." />
         {locked}
-        <h2 className="block-title">Select a block</h2>
-        <div className="doors navy">{cat.blocks.map((b) => { const n = mocks.filter((m) => blockOf(cat, m.scope.label)?.id === b.id).length; return <DoorCard key={b.id} href={`/mocks?block=${b.id}`} of={b.title} title={b.title} text={`${listWords(modulesOf(cat, b.id).map((m) => m.title))}, ${plural(n, "mock exam")}`} />; })}</div>
+        <div className="doors">{cat.blocks.map((b) => { const n = mocks.filter((m) => blockOf(cat, m.scope.label)?.id === b.id).length; return <DoorCard key={b.id} href={`/mocks?block=${b.id}`} of={b.title} title={b.title} text={<>{listWords(modulesOf(cat, b.id).map((m) => m.title))}<span>{plural(n, "mock exam")}</span></>} />; })}</div>
         {wide.length > 0 && <section aria-label="Whole year"><h2 className="block-title">Whole year</h2><div className="mock-list">{wide.map(row)}</div></section>}
         <Strip items={[["timer", "Real exam conditions", "One timer that keeps running"], ["layers", "Follows your curriculum", "Block, module or subject"], ["chart", "Marked at once", "Every option explained after"], ["target", "Find weak areas", "Wrong answers go to Saved Work"]]} />
       </>);
   }
   const list = mocks.filter((m) => blockOf(cat, m.scope.label)?.id === block.id), at = `/mocks?block=${block.id}`;
   return (
-    <>
-      <Crumbs items={[["Mock Exams", "/mocks"], [block.title]]} />
-      <Banner tone="light" icon="checkfile" title={`${block.title} mock exams`} text={`${listWords(modulesOf(cat, block.id).map((m) => m.title))}.`} of={block.title} />
-      <nav className="block-tabs" aria-label="Blocks">{cat.blocks.map((b) => <Link key={b.id} href={`/mocks?block=${b.id}${papers ? "&view=papers" : ""}`} aria-current={b.id === block.id ? "page" : undefined}><Icon name="layers" size={24} /><span><b>{b.title}</b><small>{listWords(modulesOf(cat, b.id).map((m) => m.title))}</small></span></Link>)}</nav>
+    <Fragment key={block.id}>
+      <Crumbs items={[["Mock Exams", "/mocks"]]} />
+      <Banner title={block.title} text={listWords(modulesOf(cat, block.id).map((m) => m.title))} of={block.title} />
       {locked}
-      <nav className="two-doors" aria-label="Kind of exam">
-        <Link href={`${at}&view=papers`} aria-current={papers ? "page" : undefined}><span className="mini big"><Icon name="file" size={28} /></span><span><b>Past papers</b><small>{`University papers of ${block.title}`}</small></span></Link>
-        <Link href={at} aria-current={papers ? undefined : "page"}><span className="mini big"><Icon name="cap" size={28} /></span><span><b>CME mock tests</b><small>Written and checked by the CME team</small></span></Link></nav>
-      {papers ? <section aria-label="Past papers"><h2 className="block-title">{`Past papers, ${block.title}`}</h2><section className="card"><Blank icon="file" title="There are no past papers on CME">A paper is listed here once its answer key has been checked.</Blank></section></section>
-        : <section aria-label="CME mock tests"><h2 className="block-title">{`CME mock tests, ${block.title}`}</h2>{list.length ? <div className="mock-list">{list.map(row)}</div> : <section className="card"><Blank icon="checkfile" title={`No mock test is published for ${block.title}`} action={<Link className="btn-ghost" href={`/qbank?block=${block.id}`}>{`Practise ${block.title} MCQs`}</Link>}>New tests are listed here as soon as they are checked.</Blank></section>}</section>}
-    </>);
+      <Tabs label="Kind of exam" at={papers ? "papers" : "tests"} items={[{ key: "tests", label: "CME mock tests", icon: "cap", href: at, count: list.length }, { key: "papers", label: "Past papers", icon: "file", href: `${at}&view=papers` }]} />
+      <Fragment key={papers ? "papers" : "tests"}>{papers ? <section className="card" aria-label="Past papers"><Blank icon="file" title="There are no past papers on CME">A paper is listed here once its answer key has been checked.</Blank></section>
+        : list.length ? <section className="mock-list" aria-label="CME mock tests">{list.map(row)}</section>
+        : <section className="card" aria-label="CME mock tests"><Blank icon="checkfile" title="No mock test is published yet" action={<Link className="btn-ghost" href={`/qbank?block=${block.id}`}>Practise its MCQs</Link>}>New tests are listed here as soon as the team has written and checked them.</Blank></section>}</Fragment>
+    </Fragment>);
 }

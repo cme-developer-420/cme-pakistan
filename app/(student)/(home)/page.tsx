@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { TermPic } from "@/components/Pic";
 import { Trend, type Point } from "@/components/Trend";
+import { Num } from "@/components/Num";
 import { Banner, Bar, Blank, LockedLink, Ring, RingKey, subjectStyle, type IconName } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -13,19 +14,16 @@ import { idsIn, inOrder, summary } from "@/lib/student/scope";
 import { addDays, pktDate, pktDay } from "@/lib/time";
 
 type Attempt = { topic_id: string; is_correct: boolean; mode: string; created_at: string };
-const QUICK: [string, IconName, string, string, string][] = [
-  ["/qbank", "checkfile", "MCQ Bank", "Practise by topic", "#e0edff"], ["/notes", "file", "Notes", "Master and revision", "#e3e9ff"],
-  ["/mocks", "timer", "Mock Exam", "Timed, marked at once", "#fff1cf"], ["/flashcards", "cards", "Flashcards", "Review what is due", "#ffe3ec"]];
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export default async function Dashboard() {
-  const v = await requireViewer(), sb = await createClient(), today = pktDate(), from = addDays(today, -13), paid = v.plan !== "free";
-  const [cat, rows, streak, counted, open, plan, rem, att, marks] = await Promise.all([
-    getCatalog(), getProgressRows(), getStreak(), getAnswerDays(), getOpenTopics(), getPlan(), getReminders(),
+  const sb = await createClient(), today = pktDate(), from = addDays(today, -13);
+  const [v, cat, rows, streak, counted, open, plan, rem, att, marks] = await Promise.all([
+    requireViewer(), getCatalog(), getProgressRows(), getStreak(), getAnswerDays(), getOpenTopics(), getPlan(), getReminders(),
     sb.from("attempts").select("topic_id,is_correct,mode,created_at").order("created_at", { ascending: false }).limit(200),
     sb.from("bookmarks").select("target_type, target_id").order("created_at", { ascending: false }).limit(12),
   ]);
-  const answers = ((att.data ?? []) as Attempt[]).filter((a) => placeOf(cat, a.topic_id));
+  const paid = v.plan !== "free", answers = ((att.data ?? []) as Attempt[]).filter((a) => placeOf(cat, a.topic_id));
   const stats = attemptStats(rows), total = summary(cat, rows, cat.topics.map((t) => t.id)), todays = answersOn(counted, [today]), ordered = inOrder(cat);
   const days = Array.from({ length: 14 }, (_, i) => addDays(from, i));
   const trend: Point[] = days.map((d) => { const a = answersOn(counted, [d]); return { label: short(d), value: a.pct, note: a.answered ? plural(a.answered, "answer") : undefined }; });
@@ -38,7 +36,6 @@ export default async function Dashboard() {
   const nextSum = next && summary(cat, rows, [next.topic.id]);
   const goals = cat.topics.filter((t) => idsIn(cat, { block: block?.id }).includes(t.id));
   const goalsAll = goals.reduce((a, t) => a + t.learning_objectives.length, 0), goalsDone = goals.filter((t) => topicState(cat, rows, t.id) === "done").reduce((a, t) => a + t.learning_objectives.length, 0);
-  const chips: [IconName, string][] = [["cap", `${v.year} MBBS`], ...(block ? [["layers", `Current: ${block.title}`] as [IconName, string]] : [])];
 
   // One line per topic and day.
   const groups = new Map<string, { id: string; at: string; mode: string; n: number; right: number }>();
@@ -58,21 +55,21 @@ export default async function Dashboard() {
 
   return (
     <div className="home">
-      <Banner title={`Welcome back, ${v.name.split(" ")[0]}`} text="Continue your MBBS journey with Clinicals Made Easy." chips={chips} hero="dashboard" />
+      <Banner title={`Welcome back, ${v.name.split(" ")[0]}`} text={`${v.year} MBBS${block ? `, now in ${block.title}` : ""}`} hero="dashboard" />
 
       <div className="stats" role="group" aria-label="Your figures">
-        {stat("checkfile", "Today's questions", todays.answered, todays.answered ? `${todays.correct} right today` : "None answered yet today")}
-        {stat("target", "Accuracy", accuracy, stats.attempts ? `${stats.correct} right of ${stats.attempts}` : "No questions answered yet")}
+        {stat("checkfile", "Today's questions", <Num to={todays.answered} />, todays.answered ? `${todays.correct} right today` : "None answered yet today")}
+        {stat("target", "Accuracy", <Num to={stats.accuracy} end="%" />, stats.attempts ? `${stats.correct} right of ${stats.attempts}` : "No questions answered yet")}
         {stat("flame", "Study streak", plural(streak.current, "day"), streak.activeToday ? "Today is counted" : "One MCQ or note counts today")}
-        {stat("cards", "Due reviews", paid ? rem.due : 0, paid ? "flashcards to review" : <LockedLink label="Paid plans" />)}
-        {stat("layers", "Coverage progress", `${total.pct}%`, `${total.done} of ${total.topics} topics`, <Bar pct={total.pct} />)}
+        {stat("cards", "Due reviews", <Num to={paid ? rem.due : 0} />, paid ? "flashcards to review" : <LockedLink label="Paid plans" />)}
+        {stat("layers", "Coverage progress", <Num to={total.pct} end="%" />, `${total.done} of ${total.topics} topics`, <Bar pct={total.pct} />)}
         {stat("calendar", "Upcoming exam", "Not set", "No exam date is set")}
       </div>
 
       <div className="home-grid">
         <section className="card resume" aria-label="Resume learning">
           <h2>{nextSum && (nextSum.tried > 0 || nextSum.doing) ? "Resume learning" : "Start learning"}</h2>
-          <div className="resume-row"><span className="resume-pic"><TermPic of={next?.subject.title ?? first?.title ?? ""} sizes="(max-width: 900px) 90vw, 200px" /></span><div className="resume-body">
+          <div className="resume-row"><span className="resume-pic"><TermPic of={next?.subject.title ?? first?.title ?? ""} sizes="(max-width: 900px) 90vw, 400px" /></span><div className="resume-body">
           {next && nextSum ? (<>
             <h3>{next.topic.title}</h3><p>{`${next.block.title}, ${next.subject.title}`}</p>
             {nextSum.mcqs > 0 && <><Bar pct={nextSum.mcqPct} /><small>{nextSum.tried ? `${nextSum.tried} of ${plural(nextSum.mcqs, "MCQ")} tried` : plural(nextSum.mcqs, "MCQ")}</small></>}
@@ -89,21 +86,11 @@ export default async function Dashboard() {
         </section>
 
         <section className="card" aria-label="Current block progress">
-          <h2>{`${block?.title} progress`}</h2>
-          <div className="ring-row"><Ring size={116} total={cur.topics} parts={[[cur.done, "var(--done)"], [cur.doing, "var(--blue-mid)"]]} big={`${cur.pct}%`} small="Covered" />
+          <header><h2>{`${block?.title} progress`}</h2><Link className="link" href={`/browse?block=${block?.id}`}>Open<span className="sr-only">{` ${block?.title}`}</span></Link></header>
+          <div className="ring-row"><Ring size={116} total={cur.topics} parts={[[cur.done, "var(--done)"], [cur.doing, "var(--blue-mid)"]]} big={cur.pct} small="Covered" />
             <RingKey rows={[["Completed", cur.done, "var(--done)"], ["In progress", cur.doing, "var(--blue-mid)"], ["Not started", cur.todo, "var(--track)"]]} /></div>
           {goalsAll > 0 && <div className="goal"><span>Learning objectives</span><b>{`${goalsDone} of ${goalsAll}`}</b><Bar pct={Math.round((goalsDone / goalsAll) * 100)} /></div>}
-          <Link className="link" href={`/browse?block=${block?.id}`}>{`Open ${block?.title}`}</Link>
         </section>
-
-        <div className="home-side">
-          <section className="card" aria-label="Bookmarks"><header><h2>Bookmarks</h2><Link className="link" href="/bookmarks">View all</Link></header>
-            {saved.length ? <ul className="lines tight">{saved.map((s) => <li key={s.id}><Icon name={s.icon} size={18} /><Link className="grow" href={s.href} prefetch={false}><b>{s.t}</b><small>{s.d}</small></Link></li>)}</ul> : <Blank icon="bookmark" title="Nothing saved yet">Save a note or a question to find it here.</Blank>}</section>
-          <section className="card" aria-label="Reminders"><h2>Reminders</h2>
-            {rem.list.length ? <ul className="lines tight">{rem.list.slice(0, 3).map((r) => <li key={r.text}><Icon name={r.icon} size={18} /><Link className="grow" href={r.href}><b>{r.text}</b>{r.when && <small>{r.when}</small>}</Link></li>)}</ul> : <Blank icon="bell" title="All clear">Nothing is waiting for you.</Blank>}</section>
-          <section className="card" aria-label="Upcoming deadlines"><h2>Upcoming deadlines</h2>
-            {deadlines.length ? <ul className="lines tight">{deadlines.map((x, i) => <li key={x.t} className={i === 0 ? "soon" : ""}><Icon name="calendar" size={18} /><Link className="grow" href={x.href}><b>{x.t}</b><small>{pktDay(`${x.d}T12:00:00Z`)}</small></Link></li>)}</ul> : <Blank icon="calendar" title="No dates set">The end of a study plan is listed here.</Blank>}</section>
-        </div>
 
         <section className="card" aria-label="Today's study plan">
           <header><h2>Today&apos;s study plan</h2>{plan && <Link className="link" href="/planner">Open planner</Link>}</header>
@@ -123,11 +110,16 @@ export default async function Dashboard() {
           <Trend points={trend} label="Accuracy, last 14 days" />
           <dl className="trio"><div><dt>Accuracy</dt><dd>{accuracy}</dd></div><div><dt>Exam readiness</dt><dd>Not measured</dd></div><div><dt>CME rank</dt><dd>Not ranked</dd></div></dl>
         </section>
-      </div>
 
-      <section className="card" aria-label="Quick access"><h2>Quick access</h2>
-        <ul className="quick">{QUICK.map(([href, i, t, d, c]) => <li key={href}><Link href={href} style={{ ["--tint" as string]: c }}><i><Icon name={i} size={22} /></i><b>{t}</b><small>{d}</small></Link></li>)}</ul>
-      </section>
+        <section className="card" aria-label="Bookmarks"><header><h2>Bookmarks</h2>{saved.length > 0 && <Link className="link" href="/bookmarks">View all</Link>}</header>
+          {saved.length ? <ul className="lines">{saved.map((s) => <li key={s.id}><span className="mini"><Icon name={s.icon} size={18} /></span><Link className="grow" href={s.href} prefetch={false}><b>{s.t}</b><small>{s.d}</small></Link></li>)}</ul> : <Blank icon="bookmark" title="Nothing saved yet">Save a note or a question to find it here.</Blank>}</section>
+
+        <section className="card" aria-label="Reminders"><h2>Reminders</h2>
+          {rem.list.length ? <ul className="lines">{rem.list.slice(0, 3).map((r) => <li key={r.text}><span className="mini"><Icon name={r.icon} size={18} /></span><Link className="grow" href={r.href}><b>{r.text}</b>{r.when && <small>{r.when}</small>}</Link></li>)}</ul> : <Blank icon="bell" title="All clear">Nothing is waiting for you.</Blank>}</section>
+
+        <section className="card" aria-label="Upcoming deadlines"><h2>Upcoming deadlines</h2>
+          {deadlines.length ? <ul className="lines">{deadlines.map((x, i) => <li key={x.t} className={i === 0 ? "soon" : ""}><span className="mini"><Icon name="calendar" size={18} /></span><Link className="grow" href={x.href}><b>{x.t}</b><small>{pktDay(`${x.d}T12:00:00Z`)}</small></Link></li>)}</ul> : <Blank icon="calendar" title="No dates set">The end of a study plan is listed here.</Blank>}</section>
+      </div>
     </div>
   );
 }

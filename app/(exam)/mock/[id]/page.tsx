@@ -23,8 +23,8 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   const places = placesOf(await getCatalog(), items.map((i) => i.topicId)), title = (s.mock_exams as { title: string } | null)?.title ?? "Mock exam";
   return (
     <>
-      <Crumbs items={[["Mock Exams", "/mocks"], [title]]} />
-      <Banner title={title} icon="checkfile" of={Object.values(places)[0]?.mod} text="No notes and no help until you submit. Every answer is saved as you choose it." />
+      <Crumbs items={[["Mock Exams", "/mocks"]]} />
+      <Banner title={title} of={Object.values(places)[0]?.mod} text="No notes and no help until you submit. Every answer is saved as you choose it." />
       <Runner sessionId={id} mode="mock" items={items} initial={answers} revealed={{}} bookmarked={[]} flagged={s.flagged ?? []} startedAgoMs={0} remainingMs={remaining} places={places} />
     </>);
 }

@@ -8,6 +8,7 @@ import { BottomNav, NavLinks, ScrollReset } from "./NavLinks";
 import { NavPulse } from "./NavPulse";
 import { TopBar } from "./TopBar";
 import { TutorPanel } from "./TutorPanel";
+import { Waiting } from "./Waiting";
 import { Wordmark } from "./Wordmark";
 
 type Props = { children: ReactNode; name: string; planLabel: string; plan: Plan; reminders: Reminder[]; ai?: boolean };
@@ -33,8 +34,8 @@ export function StudentShell({ children, name, planLabel, plan, reminders, ai = 
         <div className="sheet">
           {free && <div className="free-banner">Free preview. The rest is on the paid plans. <Link href="/plans">See plans</Link></div>}
           {ending && <div className="renew-banner" role="status">{`${ending.text}, on `}<b>{ending.when}</b>. Your progress is kept. <Link href={ending.href}>Renew</Link></div>}
-          <main className="content">{children}</main>
-          <footer className="foot"><span>{`© ${new Date().getFullYear()} Clinicals Made Easy`}</span><nav aria-label="Footer"><Link href="/plans">Plans</Link><Link href="/contact">Help and support</Link><Link href="/settings">Settings</Link></nav></footer>
+          <main className="content"><Waiting />{children}</main>
+          <footer className="foot"><span>{`© ${new Date().getFullYear()} Clinicals Made Easy`}</span><nav aria-label="Footer"><Link href="/plans">Plans</Link><Link href="/contact">Help &amp; Support</Link><Link href="/settings">Settings</Link></nav></footer>
         </div>
       </div>
       {ai && <TutorPanel locked={free} />}

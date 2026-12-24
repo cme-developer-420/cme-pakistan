@@ -212,7 +212,7 @@ Removed); phone-usable for payments and publishing.
 
 - Look: bright blue, teal and white with a navy sidebar, as the wireframes. No cream, beige or gold, no serif headings (Inter only), no line-art plates.
   Tokens are at the top of `app/globals.css` and `app/student.css`.
-- Blue (`.btn`) for the next step, navy (`.btn-navy`) opens things, green for progress. Zero is a value and is shown.
+- Blue (`.btn`) for the next step, green for progress (`.btn-navy` is gone, see the last section). Zero is a value and is shown.
 - **The wireframes decide content and placement. Pictures only fill the picture slots that are drawn there** (Faizan, 23 Dec 2026).
 - Pictures come only through `components/Pic.tsx`. `TERM`: one picture per block, module and subject, never lent to another name.
   A slot is never larger than its picture file (`scripts/shots.mjs` reports ENLARGED). `FEATURE`: one picture per hero or card slot. The box is always landscape, cover, never stretched; `scripts/shots.mjs` checks this on every screen it photographs.
@@ -226,6 +226,17 @@ Placement and content still come from the wireframes. Only the visual layer chan
 - Type: Red Hat Display for headings and figures, Inter for everything else.
 - Depth: soft layered shadows, light from the top left. Links that are cards rise a little and carry a light that follows the mouse. Pictures are never scaled.
 - Buttons are soft keys: hover lifts, press sinks, focus shows a ring, waiting shows its own words in the same width, disabled is flat.
-- Signature: one heartbeat. It runs along the top while a page loads, is drawn once in navy banners, and crosses the landing page.
+- One heartbeat crosses the landing page only (the lines in banners were removed on 24 Dec, see below).
 - Motion: content arrives in a short stagger, bars and rings fill, the blue menu marker slides to the page chosen. "Reduce motion" turns it off. `motion` stays the only animation library.
 - The locked AI panel no longer shows an example conversation: no sample content anywhere.
+
+## 24 Dec 2026, later: one place, said once (Faizan's design flaw list; wins over older notes)
+- **A page never repeats its own level.** A child page has a breadcrumb of its parents (`Crumbs`, first link says "Dashboard") and one heading. Brothers and sisters are chosen on the parent page only. A block has no page of its own: Curriculum shows the blocks once and the inside of the chosen one under them.
+- **One heading per thing.** No heading text is on a screen twice; `live-design.mjs` checks it.
+- **Opening of a page:** a section of the menu uses `PageHead` (icon, name, one sentence). A place in the curriculum uses `Banner`, a slim strip with its picture, one line of facts and progress. The dashboard picture is used on the dashboard only. No drawn lines.
+- **Tabs:** `components/Tabs.tsx` is the only tab row. One line, never wrapped, slides sideways on a phone, white marker that moves to the chosen tab.
+- **Cards you choose from:** `PicCard` (picture, tags, progress, button) and `DoorCard` (text left, picture right, arrow). Rows line up through subgrid. Subjects come in curriculum order everywhere.
+- **Buttons:** `.btn` is the one next step, `.btn-ghost` everything else, `.link-btn` / `.link` quiet text. Red only for Finish and Delete.
+- **Long forms** (Planner, Quiz Builder) end in `.do-bar`: the choice in one line with its button, stuck to the bottom of the window.
+- **Going to another page:** the menu and the tab mark the choice at the press. The open page stays until the next one is there; only after 0.65 s its outline appears (`components/Waiting.tsx`). There are no `loading.tsx` files. A link that only reads is fetched while the pointer rests on it (`components/NavPulse.tsx`).
+- **Motion:** content glides 10 to 12 px into place and stays readable, cards follow each other 38 ms apart, figures count up (`components/Num.tsx`), bars and rings fill, the light in the strips and behind the page drifts slowly. All of it is off with "reduce motion".

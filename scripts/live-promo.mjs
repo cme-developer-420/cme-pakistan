@@ -63,7 +63,7 @@ try {
   }
   r = await P.get("/contact");
   if (now.contact_number) ok("Talk to a real person: Text on WhatsApp, wa.me with the country code, no Call now", /href="https:\/\/wa\.me\/92\d{10}"/.test(T(r)) && visible(r).includes("Text on WhatsApp") && !/tel:|Call now/i.test(T(r)));
-  else ok("Talk to a real person without a number: no dead button", !/wa\.me|tel:/.test(T(r)) && visible(r).includes("appears here once the team publishes it"));
+  else ok("Talk to a real person without a number: no dead button", !/wa\.me|tel:/.test(T(r)) && visible(r).includes("appears here once it is published"));
   r = await A.get("/admin/settings"); ok("Operations cannot open Settings", r.status === 404, r.status);
 
   if (with0019) {

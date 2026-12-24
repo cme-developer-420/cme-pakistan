@@ -56,7 +56,7 @@ export function TopBar({ name, plan, reminders }: { name: string; plan: string; 
         <p><b>{name}</b><small>{plan}</small></p>
         <Link href="/plans"><Icon name="crown" size={18} />Plan and payment</Link>
         <Link href="/settings"><Icon name="gear" size={18} />Settings</Link>
-        <Link href="/contact"><Icon name="phone" size={18} />Talk to a real person</Link>
+        <Link href="/contact"><Icon name="help" size={18} />Help &amp; Support</Link>
         <form action={logout}><SubmitButton busy="Logging out…"><Icon name="logout" size={18} />Log out</SubmitButton></form>
       </Menu>
     </header>);

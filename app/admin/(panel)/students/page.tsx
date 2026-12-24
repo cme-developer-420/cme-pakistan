@@ -1,4 +1,5 @@
 import { GetForm, SubmitButton } from "@/components/Form";
+import { Tabs } from "@/components/Tabs";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,14 +18,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = createAdminClient();
   const tab = sp.tab === "reports" ? "reports" : sp.tab === "payments" ? "payments" : sp.tab === "promo" ? "promo" : "list";
-  const tabs = (
-    <nav className="tabs" aria-label="Students sections">
-      <Link href="/admin/students?tab=payments" aria-current={tab === "payments" ? "page" : undefined}>Payments to check</Link>
-      <Link href="/admin/students" aria-current={tab === "list" ? "page" : undefined}>Students</Link>
-      <Link href="/admin/students?tab=promo" aria-current={tab === "promo" ? "page" : undefined}>Promo codes</Link>
-      <Link href="/admin/students?tab=reports" aria-current={tab === "reports" ? "page" : undefined}>Student reports</Link>
-    </nav>
-  );
+  const tabs = <Tabs label="Students sections" at={tab} items={[
+    { key: "payments", label: "Payments to check", icon: "card", href: "/admin/students?tab=payments" }, { key: "list", label: "Students", icon: "users", href: "/admin/students" },
+    { key: "promo", label: "Promo codes", icon: "star", href: "/admin/students?tab=promo" }, { key: "reports", label: "Student reports", icon: "alert", href: "/admin/students?tab=reports" }]} />;
   if (tab === "payments") {
     const [{ data: waiting }, { data: decided }] = await Promise.all([
       db.from("payments").select("id, plan, amount_pkr, method, transaction_id, created_at, profiles!payments_student_id_fkey(display_name, whatsapp)").eq("status", "pending").order("created_at").limit(100),

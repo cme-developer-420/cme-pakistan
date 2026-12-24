@@ -200,10 +200,13 @@ Pictures: `docs/wireframe-correction/after`. Before: `docs/wireframe-rebuild/aft
 
 | Screen | Change |
 |---|---|
-| Curriculum | Has a banner with the picture of the chosen block or subject (asked for in the brief; panel 4 draws none) |
+| Curriculum | No banner (24 Dec 2026): block cards, then tabs Modules / Learning objectives / Resources of the chosen block |
 | Notes and Flashcards, modules and subjects | Picture at the right of the card, text at the left (p9b, p11a, p12b) |
 | Flashcards home / block | Title above the block picture (p10a); "Your progress" at the top right; heart card in the block banner (p9b) |
-| Mock Exams home | Picture on top, navy foot (p17b) |
+| Mock Exams home | Same card as Notes and Flashcards: text left, picture right (24 Dec 2026) |
+| All child pages | The drawn block, module and subject tabs inside a chosen block, module or subject are left out: the breadcrumb leads back up (24 Dec 2026) |
+| Dashboard | The drawn Quick access tiles are left out: the sidebar and Quick actions already hold them (24 Dec 2026) |
+| Analytics | One "Detailed breakdown" table on the coverage tab; the link to a second copy is gone (24 Dec 2026) |
 | Planner without a plan | Opens the plan form (p8a) directly |
 | Tutor Mode | No menu entry and no start page (23 Dec 2026): chosen in Quiz Builder, on a topic or in the MCQ Bank |
 | Landing | No picture: the drawing in p2a is only 210 px wide and no landing file was supplied. The text is centred until one is |

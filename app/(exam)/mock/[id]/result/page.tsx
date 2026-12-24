@@ -17,5 +17,5 @@ export default async function MockResult({ params }: { params: Promise<{ id: str
   const taken = Math.min(new Date(s.submitted_at).getTime(), new Date(s.deadline_at).getTime()) - new Date(s.started_at).getTime();
   const mins = Math.floor(taken / 60000), secs = Math.floor((taken % 60000) / 1000);
   const title = (s.mock_exams as { title: string } | null)?.title ?? "Mock exam";
-  return <Results title={title} of="CVS" trail={[["Mock Exams", "/mocks"], [title]]} items={items} answers={answers} keys={keys} extra={["Time taken", `${mins}:${String(secs).padStart(2, "0")}`]} actions={<Link className="btn-navy" href="/mocks">Back to Mock Exams</Link>} />;
+  return <Results title={title} trail={[["Mock Exams", "/mocks"]]} items={items} answers={answers} keys={keys} extra={["Time taken", `${mins}:${String(secs).padStart(2, "0")}`]} actions={<Link className="btn-ghost" href="/mocks">Back to Mock Exams</Link>} />;
 }

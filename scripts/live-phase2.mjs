@@ -101,7 +101,7 @@ try {
   const M = await new Session(mo).signIn(), as = async (who) => { await send("Network.clearBrowserCookies", {}, S); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }, S); };
   for (const [who, sess, u] of [["free", F, fr], ["monthly", M, mo]]) {
     await as(sess); await open("/planner/new"); await js("[...document.querySelectorAll('.plan-col input[type=checkbox]')].find((x) => !x.disabled).click()"); await fill('.plan-days input[type="number"]', "4");
-    ok(`${who}: choices change the plan summary, no plan message yet`, /4 days/.test(await js("document.querySelector('.plan-sum').innerText")) && !(await js("!!document.querySelector('dialog.gate[open]')")));
+    ok(`${who}: choices change the plan summary, no plan message yet`, /4 days/.test(await js("document.querySelector('.do-bar').innerText")) && !(await js("!!document.querySelector('dialog.gate[open]')")));
     await btn("Review plan"); await until("document.querySelector('.plan-list')"); ok(`${who}: the review works too`, await js("!!document.querySelector('.plan-list')")); await btn("Create study plan");
     ok(`${who}: Create study plan shows the Yearly message with a way to Plans`, await until("document.querySelector('dialog.gate[open]')") && /Yearly/.test(await js("document.querySelector('dialog.gate').innerText")) && await js("!!document.querySelector('dialog.gate a[href=\"/plans\"]')"), await js("document.querySelector('dialog.gate')?.innerText"));
     ok(`${who}: no plan was saved`, !(await svc.from("study_plans").select("id").eq("student_id", u.id)).data.length);
@@ -120,7 +120,7 @@ try {
   // ---- planner ----
   const plan = async () => (await svc.from("study_plans").select("*, items:study_plan_items(topic_id,day)").eq("student_id", pa.id).maybeSingle()).data, days = (p) => new Set(p.items.map((i) => i.day));
   await open("/planner/new"); await js("[...document.querySelectorAll('.plan-col input[type=checkbox]')].find((x) => !x.disabled).click()"); await fill('.plan-days input[type="number"]', "4"); await fill('.plan-off label input', pkt(1)); await btn("Add dates"); await sleep(300);
-  ok("summary counts topics, days and unavailable dates", /4 days/.test(await js("document.querySelector('.plan-sum').innerText")) && /1 unavailable/.test(await js("document.querySelector('.plan-sum').innerText")), await js("document.querySelector('.plan-sum').innerText"));
+  ok("summary counts topics, days and unavailable dates", /4 days/.test(await js("document.querySelector('.do-bar').innerText")) && /1 day off/.test(await js("document.querySelector('.do-bar').innerText")), await js("document.querySelector('.do-bar').innerText"));
   await btn("Review plan"); await until("document.querySelector('.plan-list')"); await btn("Create study plan"); ok("the plan is created and opens", await until("location.pathname === '/planner' && document.querySelector('.cal')"));
   let p = await plan(); ok("topics lie on study days only", p?.items.length > 1 && !days(p).has(pkt(1)) && [...days(p)].every((d) => d >= pkt() && d <= pkt(3)), JSON.stringify([...(p ? days(p) : [])]));
   const total = p.items.length, mine = p.items[0].topic_id;

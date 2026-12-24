@@ -4,6 +4,7 @@ import { pktDayTime } from "@/lib/time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
+import { REJECT_REASONS } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2SignedUrl } from "@/lib/r2";
 import { rejectPayment, verifyPayment } from "../../actions";
@@ -54,7 +55,7 @@ export default async function PaymentCheck({ params, searchParams }: { params: P
             </form>
             <form action={rejectPayment} className="form">
               <input type="hidden" name="id" value={p.id} />
-              <label>Reason the student will see<input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Amount not received in the account" /></label>
+              <label>Reason the student will see<select name="reason" required defaultValue=""><option value="" disabled>Choose a reason</option>{REJECT_REASONS.map((r) => <option key={r}>{r}</option>)}</select></label>
               <SubmitButton className="btn-ghost" busy="Saving…">Reject</SubmitButton>
             </form>
           </>)}

@@ -13,20 +13,10 @@ import minors from "@/public/pics/minors.jpg";
 import msk from "@/public/pics/msk.jpg";
 import physiology from "@/public/pics/physiology.jpg";
 import respiratory from "@/public/pics/respiratory.jpg";
-import blockAModules from "@/public/pics/block-a-modules.jpg";
-import cardiovascular from "@/public/pics/cardiovascular.jpg";
 import dashboard from "@/public/pics/dashboard-hero.jpg";
-import flashcards from "@/public/pics/flashcards-card.jpg";
-import foundationHero from "@/public/pics/foundation-hero.jpg";
 import master from "@/public/pics/lecture-card.jpg";
-import mcqBank from "@/public/pics/mcq-bank-hero.jpg";
-import mocks from "@/public/pics/mock-tests-hero.jpg";
-import notes from "@/public/pics/notes-hero.jpg";
-import physiologyTopics from "@/public/pics/physiology-topics.jpg";
 import planner from "@/public/pics/planner-card.jpg";
-import practice from "@/public/pics/practice-mode.jpg";
 import revision from "@/public/pics/revision-card.jpg";
-import revisionHero from "@/public/pics/revision-hero.jpg";
 
 /** The one supplied picture of each block, module and subject, and the point to keep in view when it is cropped wide.
  *  A picture is never lent to another term; a name without a picture shows none. */
@@ -36,9 +26,9 @@ const TERM: Record<string, [StaticImageData, string]> = {
   Anatomy: [anatomy, "50% 30%"], Physiology: [physiology, "50% 32%"], Biochemistry: [biochemistry, "35% 40%"], Histology: [histology, "50% 25%"], Embryology: [embryology, "78% 45%"], Minors: [minors, "50% 50%"],
 };
 
-/** Feature pictures, each with its own slot: wide heroes, and the tops of wide cards. They come from the wireframe drawings at
+/** Feature pictures, each with its own slot: the dashboard strip, the two kinds of notes and the planner. They come from the wireframe drawings at
  *  their true size (360 to 690px wide), so a slot must never be larger than its file: scripts/shots.mjs reports ENLARGED. */
-const FEATURE = { dashboard, mcqBank, foundationHero, blockAModules, physiologyTopics, cardiovascular, practice, notes, master, revision, revisionHero, flashcards, mocks, planner };
+const FEATURE = { dashboard, master, revision, planner };
 export type Feature = keyof typeof FEATURE;
 
 /** Every picture sits beside its own title, so it is decoration for a screen reader. The parent sets a landscape box. */

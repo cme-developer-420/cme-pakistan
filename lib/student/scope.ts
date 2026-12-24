@@ -1,4 +1,4 @@
-import type { Block, Catalog, Module, Subject, Topic } from "@/lib/student/catalog";
+import { plural, type Block, type Catalog, type Module, type Subject, type Topic } from "@/lib/student/catalog";
 import { pctOf, topicState, type ProgressRows } from "@/lib/student/progress";
 
 export type ScopeParams = { block?: string; module?: string; subject?: string; topic?: string };
@@ -34,3 +34,6 @@ export function summary(cat: Catalog, rows: ProgressRows, ids: string[]) {
 export const modulesOf = (cat: Catalog, blockId: string) => cat.modules.filter((m) => m.block_id === blockId);
 /** Topics in curriculum order: block, module, subject, position. */
 export const inOrder = (cat: Catalog) => cat.blocks.flatMap((b) => modulesOf(cat, b.id)).flatMap((m) => cat.subjects.filter((s) => s.module_id === m.id)).flatMap((s) => cat.topics.filter((t) => t.subject_id === s.id));
+
+/** "2 of 6 topics done", in the same words on every screen that shows it. */
+export const doneLine = (x: { done: number; topics: number }) => (x.topics ? `${x.done} of ${plural(x.topics, "topic")} done` : "No topics published yet");

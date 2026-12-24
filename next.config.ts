@@ -11,7 +11,8 @@ const config: NextConfig = {
   ],
   images: { qualities: [75, 85, 92], imageSizes: [32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 480] },
   // Admin PDF uploads go through server actions (limit enforced again in lib/pdf.ts).
-  experimental: { serverActions: { bodySizeLimit: "45mb" } },
+  // A page fetched while the pointer rests on its link is still good when the click comes.
+  experimental: { serverActions: { bodySizeLimit: "45mb" }, staleTimes: { static: 30 } },
 };
 
 export default config;

@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/Form";
 import { NavPulse } from "@/components/NavPulse";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Icon } from "@/components/Icon";
+import { Waiting } from "@/components/Waiting";
 import { Wordmark } from "@/components/Wordmark";
 import { AdminNav } from "./AdminNav";
 
@@ -53,7 +54,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <AdminNav items={items} horizontal />
           <form action={logout}><SubmitButton className="nav-link" busy={null} aria-label="Log out"><Icon name="logout" size={18} /></SubmitButton></form>
         </nav>
-        <main className="content">{children}</main>
+        <main className="content"><Waiting />{children}</main>
       </div>
     </div>
   );

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Crumbs } from "@/components/ui";
+import { PageHead } from "@/components/ui";
 import { WhatsAppButton } from "@/components/WhatsApp";
 import { whatsAppUrl } from "@/lib/auth/validate";
 import { createClient } from "@/lib/supabase/server";
 
 const TOPICS = [
-  ["A payment", "Have the transaction ID and the date ready. Its status is always on your Plans page.", "/plans", "Open Plans"],
-  ["Your account or a device", "Tell the team your account email. You can edit your details yourself in Settings.", "/settings", "Open Settings"],
-  ["A mistake in a question", "Quote its ID, such as CME-1042. The Report button under every question reaches the team directly.", "/qbank", "Open MCQ Bank"],
+  ["card", "A payment", "Have the transaction ID and the date ready. Its status is always on your Plans page.", "/plans", "Open Plans"],
+  ["laptop", "Your account or a device", "Tell the team your account email. You can edit your details yourself in Settings.", "/settings", "Open Settings"],
+  ["checkfile", "A mistake in a question", "Quote its ID, such as CME-1042. The Report button under every question reaches the team directly.", "/qbank", "Open MCQ Bank"],
 ] as const;
 
 export default async function Contact() {
@@ -18,28 +18,18 @@ export default async function Contact() {
   const chat = whatsAppUrl(number), [, digits, who] = /^([+\d\s()-]+)([^]*)$/.exec(number) ?? [null, number, ""]; // the team may type a name after the number
   return (
     <>
-      <Crumbs items={[["Help & Support"]]} />
-      <div className="page-title-row"><span className="mini big"><Icon name="whatsapp" size={28} /></span><div><h1>Talk to a real person</h1><p>The CME team answers questions about payments, accounts and mistakes in the content.</p></div></div>
-      <div className="reach">
-        <section className="panel" aria-label="CME team">
-          {chat ? (<>
-            <small>The CME team on WhatsApp</small>
-            <p className="contact-no">{digits.trim()}{who.trim() && <small>{who.trim()}</small>}</p>
-            <div className="actions"><WhatsAppButton number={number} /></div>
-          </>) : (<>
-            <small>The CME team</small>
-            <p className="contact-no" style={{ fontSize: 28, marginBottom: 8 }}>The WhatsApp number appears here once the team publishes it</p>
-          </>)}
-          {(d.contact_hours || d.contact_reply) && <dl>
-            {d.contact_hours && <div><dt>Hours</dt><dd>{d.contact_hours}</dd></div>}
-            {d.contact_reply && <div><dt>You hear back</dt><dd>{d.contact_reply}</dd></div>}
-          </dl>}
-        </section>
-        <section className="card" aria-label="What to have ready">
-          <h2>What to have ready</h2><ul className="lines">
-          {TOPICS.map(([t, x, href, go]) => <li key={t}><span className="grow"><b>{t}</b><small>{x}</small></span><Link className="btn-ghost" href={href}>{go}</Link></li>)}</ul>
-        </section>
-      </div>
+      <PageHead icon="help" title="Help & Support" text="Payments, your account, or a mistake in the content." />
+      <section className="panel person" aria-label="Talk to a real person">
+        <span className="mini big round"><Icon name="whatsapp" size={30} /></span>
+        <div className="grow"><h2>Talk to a real person</h2>
+          {chat ? <p className="contact-no">{digits.trim()}{who.trim() && <small>{who.trim()}</small>}</p> : <p>The WhatsApp number of the CME team appears here once it is published.</p>}</div>
+        {(d.contact_hours || d.contact_reply) && <dl>
+          {d.contact_hours && <div><dt>Hours</dt><dd>{d.contact_hours}</dd></div>}
+          {d.contact_reply && <div><dt>You hear back</dt><dd>{d.contact_reply}</dd></div>}
+        </dl>}
+        {chat && <WhatsAppButton number={number} />}
+      </section>
+      <div className="three ready">{TOPICS.map(([icon, t, x, href, go]) => <section key={t} className="card"><span className="mini big"><Icon name={icon} size={26} /></span><h2>{t}</h2><p>{x}</p><Link className="btn-ghost" href={href}>{go}</Link></section>)}</div>
     </>
   );
 }

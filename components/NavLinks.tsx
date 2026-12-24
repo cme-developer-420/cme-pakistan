@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
+import { keepsPlace, useTarget } from "./NavPulse";
 
 type Item = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"] };
 
@@ -33,6 +34,9 @@ const mobileNav: Item[] = [
 ];
 const moreNav: Item[] = [...mainNav.filter((i) => !["/", "/qbank", "/notes"].includes(i.href)), ...workNav, { href: "/plans", label: "Plans", icon: "crown" }];
 
+/** Where the student is, or is going: the menu marks the chosen page at the press, not when it has loaded. */
+const useHere = () => { const path = usePathname(), to = useTarget(); return to?.split("?")[0] ?? path; };
+
 /** Marks a nav link the moment it is clicked, until the new page is ready. Must sit inside a <Link>. */
 export function LinkPending() {
   const { pending } = useLinkStatus();
@@ -41,7 +45,7 @@ export function LinkPending() {
 
 export function NavLinks({ list, size = 19 }: { list: "main" | "work" | "more"; size?: number }) {
   const items = { main: mainNav, work: workNav, more: moreNav }[list];
-  const path = usePathname();
+  const path = useHere();
   const on = (href: string) => {
     if (href === "/") return path === "/";
     return path.startsWith(href) || (href === "/browse" && path.startsWith("/topic")) || (href === "/notes" && path.startsWith("/read/note"));
@@ -57,7 +61,7 @@ export function ScrollReset() {
     window.addEventListener("popstate", pop); return () => window.removeEventListener("popstate", pop);
   }, []);
   useEffect(() => {
-    if (last.current !== path && !back.current && !window.location.hash) window.scrollTo(0, 0);
+    if (last.current !== path && !back.current && !window.location.hash && !keepsPlace()) window.scrollTo(0, 0);
     last.current = path; back.current = false;
   }, [path]);
   return null;
@@ -65,7 +69,7 @@ export function ScrollReset() {
 
 /** Phone bar: Home, MCQs, Notes, More (every other section). */
 export function BottomNav() {
-  const path = usePathname();
+  const path = useHere();
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const link = (i: Item) => (
     <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined}>

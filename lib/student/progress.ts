@@ -8,9 +8,9 @@ export type ProgressRows = Map<string, Row>;
 type Row = { topic_id: string; notes_done: boolean; mcqs_done: boolean; mcqs_attempted: number; attempts_total: number; attempts_correct: number; completed_at: string | null };
 
 export const getProgressRows = cache(async (): Promise<Map<string, Row>> => {
-  const [sb, cat] = await Promise.all([createClient(), getCatalog()]);
+  const sb = await createClient();
+  const [cat, { data }] = await Promise.all([getCatalog(), sb.from("topic_progress").select("topic_id,notes_done,mcqs_done,mcqs_attempted,attempts_total,attempts_correct,completed_at").limit(5000)]);
   const shown = new Set(cat.topics.map((t) => t.id));
-  const { data } = await sb.from("topic_progress").select("topic_id,notes_done,mcqs_done,mcqs_attempted,attempts_total,attempts_correct,completed_at").limit(5000);
   return new Map(((data ?? []) as Row[]).filter((r) => shown.has(r.topic_id)).map((r) => [r.topic_id, r]));
 });
 
@@ -37,13 +37,16 @@ export type AnswerDay = { day: string; topic_id: string; answered: number; corre
  * Today's questions, accuracy by day, study time and the streak all come from here, so they can never disagree.
  */
 export const getAnswerDays = cache(async (): Promise<AnswerDay[]> => {
-  const [sb, cat] = await Promise.all([createClient(), getCatalog()]), shown = new Set(cat.topics.map((t) => t.id)), all: AnswerDay[] = [];
-  for (let at = 0; ; at += 1000) {
-    const { data, error } = await sb.from("answer_days").select("day,topic_id,answered,correct,seconds").order("day", { ascending: false }).order("topic_id").range(at, at + 999);
-    if (error) throw new Error(`Could not load your answers: ${error.message}`);
-    all.push(...(data as AnswerDay[]));
-    if (data.length < 1000) return all.filter((r) => shown.has(r.topic_id));
-  }
+  const sb = await createClient(), rows = async () => {
+    for (let at = 0, all: AnswerDay[] = []; ; at += 1000) {
+      const { data, error } = await sb.from("answer_days").select("day,topic_id,answered,correct,seconds").order("day", { ascending: false }).order("topic_id").range(at, at + 999);
+      if (error) throw new Error(`Could not load your answers: ${error.message}`);
+      all = [...all, ...(data as AnswerDay[])];
+      if (data.length < 1000) return all;
+    }
+  };
+  const [cat, all] = await Promise.all([getCatalog(), rows()]), shown = new Set(cat.topics.map((t) => t.id));
+  return all.filter((r) => shown.has(r.topic_id));
 });
 
 /** The answers of some days added up. `pct` is null when nothing was answered. */
@@ -55,8 +58,8 @@ export function answersOn(rows: AnswerDay[], days: string[]) {
 
 /** Current and best daily streak from PKT dates: a day counts with an answer or a note. Today not yet active does not break yesterday's streak. */
 export const getStreak = cache(async () => {
-  const [sb, answers] = await Promise.all([createClient(), getAnswerDays()]);
-  const { data } = await sb.from("daily_activity").select("day").or("notes_opened.gt.0,notes_done.gt.0").order("day", { ascending: false }).limit(800);
+  const sb = await createClient();
+  const [answers, { data }] = await Promise.all([getAnswerDays(), sb.from("daily_activity").select("day").or("notes_opened.gt.0,notes_done.gt.0").order("day", { ascending: false }).limit(800)]);
   return computeStreak(new Set([...answers.map((r) => r.day), ...(data ?? []).map((d) => d.day as string)]), pktDate());
 });
 

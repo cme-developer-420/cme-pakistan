@@ -335,3 +335,11 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - The payment and contact suites never change the real settings any more.
 - Checks on the built site: roles 28; outsider 36; design 22 + 39; 4a 35; 4b 31; 56 35; 7 12 (three textbook checks went with the textbook); 8 36 (stand-in AI); 9 27; promo 56; phase 2 cards 37, plan 19, gates 24; logic 24; db-proof 200.
 - Checks, live site, 24 Dec: roles 28; outsider 37; design 56; 4a 35; 4b 31; 56 35; 7 12; 9 27; promo 56; phase 2 cards 37, plan 19, gates 24. Real AI model (`live-step8.mjs --real`, `gpt-6-luna`) with Master and Revision Notes: 31. In a real browser: the payment button turns within 10 ms, a double press sends one proof, a wrong file gets a clear error.
+
+## 24 Dec 2026, later: design flaw run (16 items)
+- Rules it follows: last section of `docs/DESIGN.md` ("one place, said once"). No migration, no content change. The planner gate is untouched: Yearly only, at Create, nothing saved before it.
+- Cause of the slow feel: every screen had a blank skeleton file, the page faded in from nothing, and the menu only changed after the server answered. The skeleton files are gone, the menu marks the pressed page at once, links load on hover, and visited pages are reused for 30 seconds.
+- One tab look (`components/Tabs.tsx`), one waiting state (`components/Waiting.tsx`), numbers that count up (`components/Num.tsx`). Reduced motion is respected.
+- `scripts/live-design.mjs` now also checks: one heading per page, no heading twice, a breadcrumb with words, no sibling tabs inside a child page, "Help & Support" everywhere. `scripts/nav-speed.mjs` measures menu presses in a real browser.
+- Speed on the live site before this run: desktop, middle value: menu 34 ms, empty screen 566 ms, page ready 596 ms (slowest 1378); phone 35, 677, 706 (slowest 873).
+- Checks on the built site: design 61; outsider 36; roles 28; 4a 35; 4b 31; 56 35; 7 12; 8 36 (stand-in AI); 9 27; promo 56; phase 2 cards 37, plan 19, gates 24; db-proof 200.

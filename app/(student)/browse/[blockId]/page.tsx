@@ -1,34 +1,39 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { Fragment } from "react";
 import { Icon } from "@/components/Icon";
-import { Banner, Bar, Count, Crumbs, MINORS_HINT, PicCard, StatePill, subjectStyle, Thumb } from "@/components/ui";
+import { Banner, Count, Crumbs, MINORS_HINT, MinorsNote, PicCard, StatePill, subjectStyle, Tag, Thumb } from "@/components/ui";
 import { countLine, getCatalog, getOpenTopics, plural } from "@/lib/student/catalog";
 import { getProgressRows, topicState } from "@/lib/student/progress";
-import { idsIn, modulesOf, summary } from "@/lib/student/scope";
+import { doneLine, idsIn, summary } from "@/lib/student/scope";
 
-/** Curriculum, one module: its six subjects, then the topics of one subject. Topics open the topic page. */
+/** Curriculum, one module: its six subjects, then the topics of one subject. Topics open the topic page. A block on its own is chosen on the Curriculum page. */
 export default async function BlockPage({ params, searchParams }: { params: Promise<{ blockId: string }>; searchParams: Promise<{ module?: string; subject?: string }> }) {
   const { blockId } = await params, sp = await searchParams;
   const [cat, rows, open] = await Promise.all([getCatalog(), getProgressRows(), getOpenTopics()]);
-  const block = cat.blocks.find((b) => b.id === blockId), modules = modulesOf(cat, blockId), mod = modules.find((m) => m.id === sp.module) ?? modules[0];
-  if (!block || !mod) notFound();
-  const subject = cat.subjects.find((s) => s.module_id === mod.id && s.id === sp.subject), subjects = cat.subjects.filter((s) => s.module_id === mod.id);
-  const at = `/browse/${blockId}?module=${mod.id}`, crumbs: [string, string?][] = [["Curriculum", "/browse"], [block.title, `/browse?block=${block.id}`], subject ? [mod.title, at] : [mod.title], ...(subject ? [[subject.title] as [string]] : [])];
-  const topics = subject ? cat.topics.filter((t) => t.subject_id === subject.id) : [];
+  const block = cat.blocks.find((b) => b.id === blockId), mod = cat.modules.find((m) => m.block_id === blockId && m.id === sp.module);
+  if (!block) notFound();
+  if (!mod) redirect(`/browse?block=${blockId}`);
+  const subject = cat.subjects.find((s) => s.module_id === mod.id && s.id === sp.subject), at = `/browse/${blockId}?module=${mod.id}`;
+  const up: [string, string][] = [["Curriculum", "/browse"], [block.title, `/browse?block=${block.id}`]];
+
+  if (!subject) {
+    const subjects = cat.subjects.filter((s) => s.module_id === mod.id), all = summary(cat, rows, idsIn(cat, { module: mod.id }));
+    return (
+      <Fragment key={mod.id}><Crumbs items={up} />
+        <Banner title={mod.title} of={mod.title} text={[plural(subjects.length, "subject"), plural(all.topics, "topic")].join(", ")} prog={[all.pct, doneLine(all)]} />
+        <div className="pics">{subjects.map((s) => { const x = summary(cat, rows, idsIn(cat, { subject: s.id })); return (
+          <PicCard key={s.id} href={`${at}&subject=${s.id}`} of={s.title} title={s.title} go="Open subject" tint={subjectStyle(s.title).tint} prog={[x.pct, doneLine(x)]}
+            tags={<><Tag icon="list">{plural(x.topics, "topic")}</Tag><Count icon="checkfile" n={x.mcqs} one="MCQ" /><Count icon="file" n={x.notes} one="note" /></>} />); })}</div>
+        <MinorsNote /></Fragment>);
+  }
+  const topics = cat.topics.filter((t) => t.subject_id === subject.id), x = summary(cat, rows, topics.map((t) => t.id));
   return (
-    <>
-      <Crumbs items={crumbs} />
-      {subject ? <Banner title={subject.title} text={subject.title === "Minors" ? `${MINORS_HINT}.` : "Open a topic for its notes and MCQs."} of={subject.title} chips={[["layers", block.title], ["layers", mod.title], ["list", plural(topics.length, "topic")]]} />
-        : <Banner title={mod.title} text="Choose a subject to see its topics." of={mod.title} chips={[["layers", block.title], ["target", plural(subjects.length, "subject")]]} />}
-      {!subject && modules.length > 1 && <nav className="tabs" aria-label="Modules">{modules.map((m) => <Link key={m.id} href={`/browse/${blockId}?module=${m.id}`} aria-current={m.id === mod.id ? "page" : undefined}>{m.title}</Link>)}</nav>}
-      {!subject ? <div className="pics">{subjects.map((s) => { const x = summary(cat, rows, idsIn(cat, { subject: s.id })); return (
-        <PicCard key={s.id} href={`${at}&subject=${s.id}`} of={s.title} title={s.title} go="Open subject" tint={subjectStyle(s.title).tint}>
-          {s.title === "Minors" && <p>{`${MINORS_HINT}.`}</p>}<div className="tags"><Count icon="list" n={x.topics} one="topic" /><Count icon="checkfile" n={x.mcqs} one="MCQ" /><Count icon="file" n={x.notes} one="note" /></div>
-          <div className="prog"><span>Progress</span><small>{`${x.done} of ${x.topics} done`}</small><Bar pct={x.pct} /></div></PicCard>); })}</div>
-        : topics.length === 0 ? <p className="none boxed">{`No topics are published in ${subject.title} for ${mod.title}.`}</p>
+    <Fragment key={subject.id}><Crumbs items={[...up, [mod.title, at]]} />
+      <Banner title={subject.title} of={subject.title} text={subject.title === "Minors" ? `${MINORS_HINT}.` : "Open a topic for its notes and MCQs."} prog={[x.pct, doneLine(x)]} />
+      {topics.length === 0 ? <p className="none boxed">{`No topics are published in ${subject.title} for ${mod.title}.`}</p>
         : <div className="topic-rows">{topics.map((t) => (
           <Link key={t.id} href={`/topic/${t.id}`} className="topic-row"><Thumb of={subject.title} /><span className="grow"><b>{t.title}</b><small>{countLine(cat.countOf(t.id))}</small></span>
             <StatePill state={topicState(cat, rows, t.id)} />{open && !open.has(t.id) && <span className="tag locked"><Icon name="lock" size={15} />Paid plans</span>}<i className="go"><Icon name="arrow" size={18} /></i></Link>))}</div>}
-    </>
-  );
+    </Fragment>);
 }

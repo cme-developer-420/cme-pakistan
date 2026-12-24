@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
+import { Tabs } from "@/components/Tabs";
 import { TreeButtons } from "./TreeButtons";
 
 const TABS = [["", "All"], ["subjects", "Subjects"], ["topics", "Topics"]] as const;
@@ -13,7 +14,7 @@ export function CoverTabs({ title, start, panels }: { title: string; start: stri
   return (
     <section className="card cov" aria-label={title}>
       <div className="card-head"><Icon name="list" size={24} /><h2 className="grow">{title}</h2>
-        <div className="seg small" role="group" aria-label="Show">{TABS.map(([k, l], i) => <button key={k} type="button" aria-pressed={i === at} onClick={() => go(k)}>{l}</button>)}</div>
+        <Tabs label="Show" at={TABS[at][0]} items={TABS.map(([key, label]) => ({ key, label }))} onPick={go} />
         {at < 2 && <TreeButtons />}</div>
       {panels.map((p, i) => <div key={i} hidden={i !== at}>{p}</div>)}
     </section>);

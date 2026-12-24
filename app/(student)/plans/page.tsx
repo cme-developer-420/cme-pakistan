@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { PlanCards } from "@/components/PlanCards";
-import { Crumbs } from "@/components/ui";
+import { PageHead } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { PLAN_CONFIG, type Plan } from "@/lib/plans";
+import { PLAN_CONFIG, REJECT_REASONS, type Plan } from "@/lib/plans";
 import { countLine, getCatalog } from "@/lib/student/catalog";
 import { pktDay } from "@/lib/time";
 
@@ -29,13 +29,12 @@ export default async function Plans({ searchParams }: { searchParams: Promise<{ 
   const lib = cat.topics.reduce((t, x) => { const c = cat.countOf(x.id); return { mcqs: t.mcqs + c.mcqs, notes: t.notes + c.notes }; }, { mcqs: 0, notes: 0 });
   return (
     <>
-      <Crumbs items={[["Plans"]]} />
-      <div className="page-title-row"><span className="mini big"><Icon name="crown" size={28} /></span><div><h1>Choose your plan</h1><p>Pay by Easypaisa or bank transfer. Your plan starts once the team has checked the payment.</p></div></div>
+      <PageHead icon="crown" title="Choose your plan" text="Pay by Easypaisa or bank transfer. Your plan starts once the team has checked the payment." />
       <div className="pay-status" role="status">
         {sp.submitted && <p className="notice ok">Thank you, your payment proof was sent. Your plan starts after the team verifies it.</p>}
         {(sp.activated === "monthly" || sp.activated === "yearly") && <p className="notice ok">{`Promo code applied. Your ${PLAN_CONFIG[sp.activated].label} plan is active now.`}</p>}
         {!sp.submitted && last?.status === "pending" && <p className="notice info"><b>Pending verification.</b>{` Your ${PLAN_CONFIG[last.plan as Plan].label} payment is waiting for the team to check it.`}</p>}
-        {last?.status === "rejected" && <p className="notice"><b>Your last payment could not be verified:</b>{` ${last.reject_reason ?? ""} `}<Link href={`/plans/pay?plan=${last.plan}`}>Try again</Link> or <Link href="/contact">talk to a real person</Link>.</p>}
+        {last?.status === "rejected" && <div className="notice pay-note"><Icon name="alert" size={22} /><p><b>Your last payment could not be verified.</b>{` ${REJECT_REASONS.find((r) => r === last.reject_reason) ?? "The details did not match a payment we received."} Please check the transaction ID and the amount, then send the proof again.`}</p><div className="title-side"><Link className="btn-ghost" href="/contact">Help &amp; Support</Link><Link className="btn" href={`/plans/pay?plan=${last.plan}`}>Try again</Link></div></div>}
         {sub && v.plan !== "free" && <p className="muted">{`Your ${PLAN_CONFIG[v.plan].label} plan is active until `}<b>{pktDay(sub.ends_at)}</b>.</p>}
       </div>
       <PlanCards current={v.plan} />

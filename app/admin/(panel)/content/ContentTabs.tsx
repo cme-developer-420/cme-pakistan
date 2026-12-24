@@ -1,22 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Tabs } from "@/components/Tabs";
 
 const TABS = [
-  ["/admin/content", "Structure & topics"], ["/admin/content/mcqs", "MCQs"], ["/admin/content/notes", "Notes"],
-  ["/admin/content/mocks", "Mock exams"], ["/admin/content/flashcards", "Flashcards"],
-  ["/admin/content/preview", "Free preview"], ["/admin/content/removed", "Removed"],
+  ["/admin/content", "Structure & topics", "layers"], ["/admin/content/mcqs", "MCQs", "checkfile"], ["/admin/content/notes", "Notes", "file"],
+  ["/admin/content/mocks", "Mock exams", "timer"], ["/admin/content/flashcards", "Flashcards", "cards"],
+  ["/admin/content/preview", "Free preview", "eye"], ["/admin/content/removed", "Removed", "trash"],
 ] as const;
 
 export function ContentTabs() {
-  const path = usePathname();
-  return (
-    <nav className="tabs" aria-label="Content sections">
-      {TABS.map(([href, label]) => {
-        const active = href === "/admin/content" ? path === href : path.startsWith(href);
-        return <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>;
-      })}
-    </nav>
-  );
+  const path = usePathname(), at = TABS.slice(1).find(([href]) => path.startsWith(href))?.[0] ?? TABS[0][0];
+  return <Tabs label="Content sections" at={at} items={TABS.map(([href, label, icon]) => ({ key: href, label, icon, href }))} />;
 }

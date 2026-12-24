@@ -86,10 +86,10 @@ try {
   const txn2 = `TEST-${rnd()}`;
   await S2.submit("/plans/pay?plan=monthly", "Send for verification", { method: "bank", transaction_id: txn2, screenshot: await png() });
   const { data: pay2 } = await svc.from("payments").select("id, screenshot_r2_key").eq("transaction_id", txn2).single();
-  r = await A.submit(`/admin/students/payments/${pay2.id}`, "Reason the student will see", { reason: "TEST: amount not found in the account" });
+  r = await A.submit(`/admin/students/payments/${pay2.id}`, "Reason the student will see", { reason: "The amount has not arrived in our account." });
   ok("reject with reason", r.loc?.includes("done=rejected"), r.loc);
   r = await S2.get("/plans");
-  ok("student sees the rejection reason and a retry path; still Free", r.text.includes("TEST: amount not found in the account") && r.text.includes("Try again") && (await svc.rpc("current_plan", { uid: stu2.id })).data === "free");
+  ok("student sees the rejection reason and a retry path; still Free", r.text.includes("The amount has not arrived in our account.") && r.text.includes("Try again") && (await svc.rpc("current_plan", { uid: stu2.id })).data === "free");
 
   // Retention purge (short test value): screenshot gone from R2, record + audit kept.
   await svc.from("payments").update({ screenshot_purge_after: new Date(Date.now() - 1000).toISOString() }).in("id", [pay.id, pay2.id]);

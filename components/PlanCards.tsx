@@ -13,7 +13,7 @@ export function PlanCards({ current }: { current?: Plan }) {
         <p className="plan-price">{`Rs ${c.pricePkr.toLocaleString("en-US")}`}{k !== "free" && <>{" "}<small>{k === "yearly" ? "a year" : "a month"}</small></>}</p>
         <p className="plan-sub">{LINE[k]}</p>
         <ul className="ticks">{PLAN_POINTS[k].map((f) => <li key={f}><Icon name="check" size={17} />{f}</li>)}</ul>
-        {k === "free" ? (current ? null : <Link className="btn-ghost block" href="/signup">Start free</Link>)
-          : <Link className={`${k === "yearly" ? "btn" : "btn-navy"} block`} href={current ? `/plans/pay?plan=${k}` : "/signup"}>{`${mine ? "Renew" : "Choose"} ${c.label}`}</Link>}
+        {k === "free" ? (mine ? <Link className="btn-ghost block" href="/browse">Keep studying free</Link> : current ? <p className="plan-end">Your account returns here if a paid plan ends. Your progress is kept.</p> : <Link className="btn-ghost block" href="/signup">Start free</Link>)
+          : <Link className={`${k === "yearly" ? "btn" : "btn-ghost"} block`} href={current ? `/plans/pay?plan=${k}` : "/signup"}>{`${mine ? "Renew" : "Choose"} ${c.label}`}</Link>}
       </section>); })}</div>);
 }

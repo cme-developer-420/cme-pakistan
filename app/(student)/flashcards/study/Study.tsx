@@ -32,7 +32,7 @@ export function Study({ scope, first, total, back, newLeft }: { scope: StudyScop
   if (!shown) return (
     <section className="card study-end"><span className="mini big round"><Icon name="check" size={28} /></span><h2>{n ? `You reviewed ${n} ${n === 1 ? "card" : "cards"}` : skipped.length ? "You skipped every card in this set" : "Nothing to review here now"}</h2>
       <p>{msg || (newLeft ? "You have started all the new cards for today. The rest wait until tomorrow." : n ? "Each card comes back on the day you are likely to need it." : "Cards come back here on the day they are due.")}</p>
-      <div className="actions">{skipped.length > 0 && <button className="btn-ghost" disabled={pending} onClick={() => { setSkipped([]); load([]); }}>Go through the skipped cards</button>}<Link className="btn-navy" href={back}>Back to the card sets</Link></div></section>);
+      <div className="actions">{skipped.length > 0 && <button className="btn-ghost" disabled={pending} onClick={() => { setSkipped([]); load([]); }}>Go through the skipped cards</button>}<Link className="btn" href={back}>Back to the card sets</Link></div></section>);
 
   return (
     <div className="study">
@@ -45,7 +45,7 @@ export function Study({ scope, first, total, back, newLeft }: { scope: StudyScop
         {shown.image && <img src={shown.image} alt="Picture for this card" />}
         <p className="study-front">{shown.front}</p>
         {face ? <div className="study-back" role="status"><p>{shown.back}</p><footer><small>{shown.place}</small>{shown.source && <Link className="link" href={shown.source.href} prefetch={false}><Icon name="book" size={16} />{shown.source.label}</Link>}</footer></div>
-          : <button type="button" className="btn-navy" onClick={() => setOpen(true)}><Icon name="eye" size={19} />Show answer<kbd>Space</kbd></button>}
+          : <button type="button" className="btn" onClick={() => setOpen(true)}><Icon name="eye" size={19} />Show answer<kbd>Space</kbd></button>}
       </article>
       <button type="button" className="icon-btn boxed" aria-label={looking ? "Back to the current card" : "Leave this card for later"} disabled={pending} onClick={later}><Icon name="chev" size={20} /></button>
       <div className="study-foot"><Link className="btn-ghost" href={back}>Exit</Link>

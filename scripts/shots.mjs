@@ -1,5 +1,5 @@
 // Design screenshots, desktop + mobile, through the installed Chrome (no extra dependency).
-//   node scripts/shots.mjs before            all screens into docs/redesign-2026-12-23/before
+//   node scripts/shots.mjs before            all screens into docs/flaws-2026-12-24/before
 //   node scripts/shots.mjs after home,plans  only the named screens
 // One run at a time may use the TEST Yearly student (the device limit signs the other one out).
 // Needs the dev server and the TEST seed. "new" = a fresh Free student (deleted again), "paid" = the TEST Yearly
@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { BASE, PASS, Session, svc } from "./live-lib.mjs";
 
 const [, , set = "after", only = ""] = process.argv;
-const OUT = join("docs", "redesign-2026-12-23", set); mkdirSync(OUT, { recursive: true });
+const OUT = join("docs", "flaws-2026-12-24", set); mkdirSync(OUT, { recursive: true });
 const pick = only ? only.split(",") : null;
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,7 +52,7 @@ const SCREENS = [
   ["flashcards", "new", "/flashcards"], ["planner", "new", "/planner"], ["planner-new-free", "new", "/planner/new"], ["topic-free", "new", `/topic/${topic}`], ["ai-history", "paid", `/topic/${topic}`, `${click("button.doctor")};setTimeout(() => document.querySelectorAll(".chat-side li button, .chat-side ul button")[0]?.click(), 3500)`, 6000, "view"], ["topic-master-revision", "paid", `/notes?kind=master&subject=${mine}`], ["analytics-topics", "paid", "/analytics?view=topics"],
   ["planner-gate", "new", "/planner/new", PLAN_GATE, 2500, "view"], ["quiz-gate", "new", "/quiz-builder", `document.querySelectorAll('main input[name="topic"]').forEach((x, i) => { if (i < 3) x.click(); });setTimeout(() => [...document.querySelectorAll('main button')].find((b) => /Create quiz/.test(b.innerText)).click(), 400)`, 3500, "view"],
   ["admin-structure", "admin", `/admin/content?topic=${topic}#topic-${topic}`], ["admin-note", "admin", `/admin/content/notes/${note}`], ["admin-note-new", "admin", `/admin/content/notes/new?topic=${topic}&kind=revision`], ["ospe", "new", "/ospe"], ["past-papers", "new", `/mocks?block=${block}&view=papers`],
-  ["paid-flashcards", "paid", "/flashcards"], ["paid-flashcards-block", "paid", `/flashcards?block=${block}`], ["paid-flashcards-module", "paid", `/flashcards?block=${block}&module=${mod}`], ["study", "paid", `/flashcards/study?topic=${topic}`, null, 1500, "view"], ["study-answer", "paid", `/flashcards/study?topic=${topic}`, click(".study-card .btn-navy"), 1500, "view"],
+  ["paid-flashcards", "paid", "/flashcards"], ["paid-flashcards-block", "paid", `/flashcards?block=${block}`], ["paid-flashcards-module", "paid", `/flashcards?block=${block}&module=${mod}`], ["study", "paid", `/flashcards/study?topic=${topic}`, null, 1500, "view"], ["study-answer", "paid", `/flashcards/study?topic=${topic}`, click(".study-card .btn"), 1500, "view"],
   ["paid-planner", "paid", "/planner"], ["planner-new", "paid", "/planner/new"], ["planner-list", "paid", "/planner?view=list"], ["paid-ospe", "paid", "/ospe"],
   ["admin-flashcards", "admin", "/admin/content/flashcards"], ["admin-flashcards-new", "admin", "/admin/content/flashcards/new"],
   ["ai-panel", "paid", `/topic/${topic}`, click("button.doctor"), 2500, "view"],
@@ -62,7 +62,7 @@ const SCREENS = [
   ["practice", "paid", `/qbank/start?topic=${topic}&mode=practice`, click(".opts .opt"), 2000, "view"],
   ["confidence-saved", "paid", `/qbank/start?topic=${topic}&mode=practice`, `${click(".opts .opt")};setTimeout(() => document.querySelectorAll('.conf .chip')[2].click(), 3000);new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
   ["bookmark-saved", "paid", `/qbank/start?topic=${topic}&mode=tutor`, `[...document.querySelectorAll('.q-meta .icon-btn')].find((b) => /Bookmark/.test(b.title)).click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.toast')) { clearInterval(t); r(); } }, 100); setTimeout(r, 20000); })`, 200, "view"],
-  ["mock", "paid", "/mocks", `document.querySelector('main form button.btn-navy')?.click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.opts')) { clearInterval(t); r(); } }, 100); setTimeout(r, 25000); })`, 1500, "view"],
+  ["mock", "paid", "/mocks", `document.querySelector('main form button.btn')?.click();new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.opts')) { clearInterval(t); r(); } }, 100); setTimeout(r, 25000); })`, 1500, "view"],
   ["admin-home", "admin", "/admin"], ["admin-content", "admin", "/admin/content"], ["admin-mcqs", "admin", "/admin/content/mcqs"], ["admin-notes", "admin", "/admin/content/notes"], ["admin-check", "admin", "/admin/check"],
   ["admin-students", "admin", "/admin/students"], ["admin-payments", "admin", "/admin/students?tab=payments"], ["admin-settings", "admin", "/admin/settings"],
 ].filter(([n]) => !pick || pick.includes(n));
