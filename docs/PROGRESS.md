@@ -376,3 +376,5 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Fix: a title never decides. Rows of the automated checks are known by their ID (the 4 seed topics, the seed mock, and topics made by a live script, which get an ID starting with 7e570000). Everything else that is published is shown.
 - The live scripts now touch only rows they made or the seed, by ID or author; several used to pick or delete by the word TEST.
 - New: `scripts/live-visible.mjs ["topic title"]`, an ordinary 1st Year Monthly student (and a Free one) through every screen. On the old version 15 of its 16 checks failed.
+- Live (commit fc4697d), none failed: visible 19 (topic, 10 MCQs, both notes, 3 flashcards, search, Tutor reveal on all 10), one real AI question answered from both notes of the topic; 56 35; 7 12; 4b 31; design (student) 22; phase 2 cards 41; content mock 6; outsider 37. Built site locally: 4a 35, roles 28, own-work 27, content form 13, AI suite 36. Pictures: `docs/visible-2026-12-24`.
+- Open: the Free preview still holds the seed items (10 MCQs, 2 notes), which real students do not see. The team picks real ones in Content, Free preview.
