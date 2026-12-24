@@ -62,6 +62,18 @@ export function Runner(p: RunnerProps) {
   const [view, setView] = useState<"q" | "p" | "n">("q");
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesTab, setNotesTab] = useState<"master" | "revision">("master");
+  const notesBox = useRef<HTMLDivElement>(null), [full, setFull] = useState(false);
+  /** The notes over the whole screen. An iPhone has no full screen for a page: there they cover the window instead. */
+  const fullNotes = (on: boolean) => { setFull(on); if (on) void notesBox.current?.requestFullscreen?.().catch(() => null); else if (document.fullscreenElement) void document.exitFullscreen(); };
+  useEffect(() => {
+    if (!notesOpen) return;
+    // The panel ends where the screen ends, so its tabs, its zoom and its last line are all in view and nothing but the pages has to scroll.
+    const fit = () => { const el = notesBox.current, r = el?.parentElement?.getBoundingClientRect(); if (el && r?.width && !el.dataset.full) el.style.setProperty("--notes-h", `${Math.max(340, Math.round(matchMedia("(max-width: 1000px)").matches ? innerHeight - r.top - scrollY - 8 : innerHeight - Math.max(76, r.top) - 14))}px`); };
+    const back = () => { if (!document.fullscreenElement) { setFull(false); requestAnimationFrame(fit); } }, key = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    const asked = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === "cme:tutor") { setFull(false); if (document.fullscreenElement) void document.exitFullscreen(); } }; // Ask AI opens beside the notes, not behind them
+    fit(); window.addEventListener("scroll", fit, { passive: true }); window.addEventListener("resize", fit); document.addEventListener("fullscreenchange", back); window.addEventListener("keydown", key); window.addEventListener("message", asked);
+    return () => { window.removeEventListener("scroll", fit); window.removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", back); window.removeEventListener("keydown", key); window.removeEventListener("message", asked); };
+  }, [notesOpen, view, full]);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [note, setNote] = useState<{ text: string; bad?: boolean; n: number } | null>(null); // short feedback for save actions
@@ -221,8 +233,8 @@ export function Runner(p: RunnerProps) {
               <p>{rev ? place?.topic ?? "The notes of this topic" : "Opening them before you answer counts as help."}</p>
               <button className="btn-ghost" onClick={openNotes}>Open notes</button></div>
           ) : (
-            <div className="notes-open">
-              <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
+            <div className="notes-open" ref={notesBox} data-full={full || undefined}>
+              <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label={full ? "Leave full screen" : "Full screen"} title={full ? "Leave full screen" : "Full screen"} onClick={() => fullNotes(!full)}><Icon name={full ? "shrink" : "expand"} size={18} /></button><button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { fullNotes(false); setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
               <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" onLoad={(e) => e.currentTarget.setAttribute("data-ready", "")} />
               <p className="notes-wait" role="status"><i className="spin" />Opening the notes…</p>
             </div>)}

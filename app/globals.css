@@ -356,7 +356,13 @@ table.t tbody tr:hover td { background: #f4f9ff; }
 
 @media (max-width: 1000px) {   #reader-contents { display: none; }      }
 .pdf { position: relative; margin: 0 auto; display: grid; gap: 18px; }
-.pdf.compact { gap: 10px; padding: 10px; max-width: none; }
+/* the notes panel of Tutor Mode: only the pages scroll, in both directions; the bar above them stays */
+.pdf.compact { flex: 1; min-height: 0; width: 100%; margin: 0; max-width: none; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; grid-template-columns: max-content; justify-content: safe center; align-content: start; gap: 12px; padding: 10px 10px 76px; background: #e9f0fa; }
+.pdf.compact .pdf-page { box-shadow: 0 0 0 1px var(--line), 0 6px 16px -12px rgba(8, 44, 100, .5); border: 0; border-radius: 6px; } .pdf.compact .pdf-page.loading { width: calc(100vw - 20px); }
+.pdf-page.zoom .pdf-sheet { background: #fff; } .pdf-page.zoom .textLayer { cursor: grab; } .pdf.pulled, .pdf.pulled .textLayer, .pdf.pulled .textLayer * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.pdf-page.zoom > .spin { position: absolute; top: min(38%, 260px); left: 50%; width: 30px; height: 30px; margin-left: -15px; color: var(--blue-600); } .pdf-page.zoom[data-drawn] > .spin, .pdf-page.zoom:has(canvas, .pdf-retry) > .spin { display: none; }
+.pdf-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-muted); } .pdf-bar > div:first-child { min-width: 0; }
+.pdf-zoom { flex: none; display: flex; align-items: center; } .pdf-zoom button { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--navy-800); font: 600 14px var(--font); font-variant-numeric: tabular-nums; cursor: pointer; } .pdf-zoom .num { min-width: 52px; } .pdf-zoom button:hover { background: var(--blue-50); } .pdf-zoom button:disabled { opacity: .45; cursor: default; }
 .pdf-wrap { margin: 0; }
 .pdf-wrap figcaption { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 6px; }
 .pdf-page { position: relative; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); overflow: hidden; }
@@ -374,8 +380,8 @@ table.t tbody tr:hover td { background: #f4f9ff; }
 .textLayer .markedContent { display: contents; }
 .textLayer ::selection { background: rgba(29, 66, 137, .26); }
 
-.embed-body { background: var(--surface); min-height: 100vh; }
-.embed-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 6; }
+.embed-body { background: var(--surface); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.embed-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; border-bottom: 1px solid var(--border); flex: none; max-height: 30%; overflow-y: auto; background: var(--surface); }
 /* analytics tracker tree */
 
 /* AI tutor chat (V4 35/38-chat-open) */

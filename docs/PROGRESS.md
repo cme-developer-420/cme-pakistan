@@ -403,3 +403,10 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Notes, added after the live check:** places are sent in order; an unchanged one is not sent again; a place read further on another device wins over what an open tab remembers; opening a short note on a big screen does not change the saved place.
 - **Migration 0025 run by Faizan 24 Dec.** Live as Free and Monthly at 1440 and 390, none failed: attempt desk 67, phone 53, mock 15; review-all 29; flip 27; panel 46; notes 40; phase 2 cards 41; visible 19; 56 37; 7 12; design (student) 22; outsider 37. `db-proof` 243.
 - **Sign-out fixed (Faizan said yes):** Log out, a refused login and a replaced device now end only their own session (`scope: "local"`). Before, each of them signed the account out everywhere. A new password and a suspended account still end every session. Checks in `live-step3-http.mjs`.
+
+## 24 Dec 2026, last: Tutor Mode notes panel, readable
+- **Was:** the whole A4 page squeezed into the panel: body text 8.7 px on a computer, 5.8 px on a phone, and the lower end of the panel below the screen.
+- **Now** (`PdfViewer.tsx`, `compact`): opens with the body text at 15 px (14 on a phone) or more, whatever size the file uses; zoom out to the whole page, in to 500%, 100% = readable size, Fit the width; scrolls and moves sideways inside the panel only (mouse can pull a picture); full screen with the tabs (an iPhone has none for pages: the notes cover the window). Each zoom draws the page again, so diagrams stay sharp. It is the real PDF page, no reflow; only empty paper around everything drawn is left out.
+- The panel is 44% wide (was 40%) and always ends inside the screen. Saved highlights are marked as in the Notes reader; the reading place is shared with it.
+- **For the team:** an A4 page with 10.5 pt text has lines wider than the panel at 15 px. PDFs with 13 to 14 pt body text (or A5 pages) fit without moving sideways on a computer.
+- Proof: `live-panel.mjs desk|phone`.
