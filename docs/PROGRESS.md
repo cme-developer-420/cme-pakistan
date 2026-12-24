@@ -408,5 +408,5 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Was:** the whole A4 page squeezed into the panel: body text 8.7 px on a computer, 5.8 px on a phone, and the lower end of the panel below the screen.
 - **Now** (`PdfViewer.tsx`, `compact`): opens with the body text at 15 px (14 on a phone) or more, whatever size the file uses; zoom out to the whole page, in to 500%, 100% = readable size, Fit the width; scrolls and moves sideways inside the panel only (mouse can pull a picture); full screen with the tabs (an iPhone has none for pages: the notes cover the window). Each zoom draws the page again, so diagrams stay sharp. It is the real PDF page, no reflow; only empty paper around everything drawn is left out.
 - The panel is 44% wide (was 40%) and always ends inside the screen. Saved highlights are marked as in the Notes reader; the reading place is shared with it.
-- **For the team:** an A4 page with 10.5 pt text has lines wider than the panel at 15 px. PDFs with 13 to 14 pt body text (or A5 pages) fit without moving sideways on a computer.
+- **For the team:** an A4 page with 10.5 pt text has lines wider than the panel at 15 px. PDFs with 14 pt body text (or A5 pages) fit without moving sideways on a computer.
 - Proof: `live-panel.mjs desk|phone`.
