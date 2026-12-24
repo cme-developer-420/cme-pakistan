@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
 import { svc, PASS, lockUser } from "./live-lib.mjs";
+import { SEED_MOCK, SEED_TOPICS } from "../lib/student/test-content.ts";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const B = env.R2_BUCKET;
@@ -45,7 +46,7 @@ async function up() {
   for (const [blk, mod, sub_, t, pos] of [[m0.blocks.title, m0.title, "Physiology", "TEST Topic One", 1], [m0.blocks.title, m0.title, "Physiology", "TEST Topic Two", 2], [m0.blocks.title, m0.title, "Anatomy", "TEST Topic Three", 1], [m2.blocks.title, m2.title, "Biochemistry", "TEST Topic Four", 1]]) {
     const sid = await subj(blk, mod, sub_);
     const ex = (await svc.from("topics").select("id").eq("subject_id", sid).eq("title", t).maybeSingle()).data;
-    topics.push(ex?.id ?? (await svc.from("topics").insert({ subject_id: sid, title: t, position: pos }).select("id").single()).data.id);
+    topics.push(ex?.id ?? (await svc.from("topics").insert({ id: SEED_TOPICS[topics.length], subject_id: sid, title: t, position: pos }).select("id").single()).data.id);
   }
   if ((await svc.from("mcqs").select("id").like("stem", "TEST seed%")).data.length) { console.log("already seeded"); return; }
   const per = [8, 4, 3, 3]; const mcqIds = [];
@@ -73,7 +74,7 @@ async function up() {
     await svc.from("mcqs").update({ plan_tag: "free_preview" }).in("id", mcqIds.slice(0, 10));
     await svc.from("notes").update({ plan_tag: "free_preview" }).in("id", [notes[0], notes[1]]);
   }
-  const { data: mock } = await svc.from("mock_exams").insert({ title: "TEST Mock — Block A", question_count: 5, time_limit_minutes: 3, scope: { test: true }, author_id: author, status: "waiting_for_checking" }).select("id").single();
+  const { data: mock } = await svc.from("mock_exams").insert({ id: SEED_MOCK, title: "TEST Mock — Block A", question_count: 5, time_limit_minutes: 3, scope: { test: true }, author_id: author, status: "waiting_for_checking" }).select("id").single();
   await svc.from("mock_exam_questions").insert(mcqIds.slice(0, 5).map((id, i) => ({ mock_id: mock.id, mcq_id: id, position: i + 1 })));
   r = await svc.from("mock_exams").update({ status: "published", reviewer_id: reviewer }).eq("id", mock.id); if (r.error) throw r.error;
   console.log(`seeded: 4 topics, ${mcqIds.length} MCQs, ${notes.length} notes, 1 mock; free preview = 10 MCQs + 2 notes`);
@@ -84,11 +85,12 @@ async function down() {
   const users = await seedUsers();
   const uids = users.map((u) => u.id);
   for (const t of ["attempts", "quiz_sessions", "mock_sessions", "bookmarks", "topic_progress", "daily_activity", "devices", "mcq_reports", "subscriptions", "highlights"]) await svc.from(t).delete().in("student_id", uids).then(() => {}, () => {});
-  for (const m of (await svc.from("mock_exams").select("id").like("title", "TEST%")).data ?? []) { await svc.from("mock_sessions").delete().eq("mock_id", m.id); await svc.from("mock_exam_questions").delete().eq("mock_id", m.id); await svc.from("mock_exams").delete().eq("id", m.id); }
-  await svc.from("free_preview").delete().neq("position", -1);
-  for (const t of ["notes", "textbook_chapters"]) for (const x of (await svc.from(t).select("id,r2_key").like("title", "TEST%")).data ?? []) { if (x.r2_key) await del(x.r2_key); await svc.from("chapter_topics").delete().eq("chapter_id", x.id); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
+  for (const m of (await svc.from("mock_exams").select("id").eq("id", SEED_MOCK)).data ?? []) { await svc.from("mock_sessions").delete().eq("mock_id", m.id); await svc.from("mock_exam_questions").delete().eq("mock_id", m.id); await svc.from("mock_exams").delete().eq("id", m.id); }
+  const seeded = [...((await svc.from("mcqs").select("id").like("stem", "TEST seed%")).data ?? []), ...((await svc.from("notes").select("id").in("topic_id", SEED_TOPICS)).data ?? [])].map((x) => x.id);
+  await svc.from("free_preview").delete().in("item_id", seeded); // never what the team chose
+  for (const t of ["notes", "textbook_chapters"]) for (const x of (await svc.from(t).select("id,r2_key").in(...(t === "notes" ? ["topic_id", SEED_TOPICS] : ["author_id", uids]))).data ?? []) { if (x.r2_key) await del(x.r2_key); await svc.from("chapter_topics").delete().eq("chapter_id", x.id); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
   for (const x of (await svc.from("mcqs").select("id").like("stem", "TEST seed%")).data ?? []) { await svc.from("attempts").delete().eq("mcq_id", x.id); await svc.from("bookmarks").delete().eq("target_id", x.id); await svc.from("mcq_reports").delete().eq("mcq_id", x.id); await svc.from("mcq_options").delete().eq("mcq_id", x.id); const r = await svc.from("mcqs").delete().eq("id", x.id); if (r.error) console.log("mcq delete:", r.error.message); }
-  for (const x of (await svc.from("topics").select("id").like("title", "TEST Topic%")).data ?? []) { await svc.from("topic_progress").delete().eq("topic_id", x.id); const r = await svc.from("topics").delete().eq("id", x.id); if (r.error) console.log("topic delete:", r.error.message); }
+  for (const x of (await svc.from("topics").select("id").in("id", SEED_TOPICS)).data ?? []) { await svc.from("topic_progress").delete().eq("topic_id", x.id); const r = await svc.from("topics").delete().eq("id", x.id); if (r.error) console.log("topic delete:", r.error.message); }
   for (const u of users) { const r = await svc.auth.admin.deleteUser(u.id); if (r.error) console.log("user kept:", r.error.message); }
   console.log("TEST seed removed");
 }

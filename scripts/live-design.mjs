@@ -2,6 +2,7 @@
 // everywhere, search, profile, Pakistan time, password reset, 404, no free-preview numbers. Temporary accounts only.
 import { randomBytes } from "node:crypto";
 import { svc, ok, done, mkUser, rmUser, Session, BASE, PASS } from "./live-lib.mjs";
+import { SEED_MOCK } from "../lib/student/test-content.ts";
 
 const part = process.argv[2] ?? "all"; // access | student | all (the two halves can run side by side)
 const users = [];
@@ -18,7 +19,7 @@ try {
   const real = await realStudent(), boss = await mkUser("boss", "superadmin"), tester = await mkUser("tester"); users.push(boss, tester);
   const row = async (t, q) => (await q(svc.from(t).select("id"))).data[0].id;
   const topic = await row("topics", (q) => q.eq("title", "TEST Topic One")), note = await row("notes", (q) => q.eq("topic_id", topic).eq("kind", "master").like("title", "TEST Master Notes — Topic%"));
-  const mock = await row("mock_exams", (q) => q.like("title", "TEST%").limit(1));
+  const mock = await row("mock_exams", (q) => q.eq("id", SEED_MOCK));
   const mcq = await row("mcqs", (q) => q.eq("topic_id", topic).eq("status", "published").limit(1)), block = await row("blocks", (q) => q.eq("position", 1));
   let r;
 
@@ -50,7 +51,7 @@ try {
   const bad = (f) => Object.entries(pages).filter(([, x]) => f(x)).map(([p]) => p).join(" ");
   ok("all student pages answer 200", !bad((x) => x.status !== 200), bad((x) => x.status !== 200));
   ok("no admin entry anywhere for a student", !bad((x) => /href="\/admin/.test(x.text)), bad((x) => /href="\/admin/.test(x.text)));
-  ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Master|Revision|Mock|seed)/.test(x.text)), bad((x) => /TEST (Topic|Master|Revision|Mock|seed)/.test(x.text)));
+  ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Mock|seed|(Master|Revision) Notes (—|from))/.test(x.text)), bad((x) => /TEST (Topic|Mock|seed|(Master|Revision) Notes (—|from))/.test(x.text)));
   const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
   ok("free preview size is never a number", !bad(nums), bad(nums));
   const zero = Object.entries(pages).filter(([p]) => ["/", "/browse", "/analytics"].includes(p)); // zero is a value and is shown (brief of 23 Dec 2026)

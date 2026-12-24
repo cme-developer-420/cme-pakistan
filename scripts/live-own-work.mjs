@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
-import { BASE, Session, done, mkUser, ok, rmUser, svc } from "./live-lib.mjs";
+import { BASE, Session, done, mkUser, ok, rmUser, svc, testId } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const TABLE = { mcq: "mcqs", note: "notes", card: "flashcards", edit: "content_edits" }, users = [], files = new Set(), batches = []; let topic;
@@ -24,7 +24,7 @@ try {
   const [boss, author, reviewer] = await Promise.all([["own-boss", "superadmin"], ["own-author", "author"], ["own-reviewer", "reviewer"]].map(([t, r]) => mkUser(t, r))); users.push(boss, author, reviewer);
   const [B, A, V] = await Promise.all([boss, author, reviewer].map((u) => new Session(u).signIn({ mfa: true })));
   const subject = must(await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single()).id;
-  topic = must(await svc.from("topics").insert({ subject_id: subject, title: "TEST topic own work", position: 992, status: "hidden" }).select("id, subjects(title, modules(title, blocks(title)))").single()); const path = `${topic.subjects.modules.blocks.title} › ${topic.subjects.modules.title} › ${topic.subjects.title} › TEST topic own work`; topic = topic.id;
+  topic = must(await svc.from("topics").insert({ id: testId(), subject_id: subject, title: "TEST topic own work", position: 992, status: "hidden" }).select("id, subjects(title, modules(title, blocks(title)))").single()); const path = `${topic.subjects.modules.blocks.title} › ${topic.subjects.modules.title} › ${topic.subjects.title} › TEST topic own work`; topic = topic.id;
 
   // ---- the superadmin writes and publishes, all through the panel ----
   const mcq = { topic: path, stem: "TEST own question", correct: "A", intent: "submit", difficulty: "", source_tag: "" }; for (const l of "ABCD") { mcq[`text_${l}`] = `TEST ${l}`; mcq[`exp_${l}`] = `TEST why ${l}`; }

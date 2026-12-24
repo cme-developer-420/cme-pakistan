@@ -4,7 +4,7 @@
 // TEST accounts and TEST rows only, all deleted again.
 import { createClient } from "@supabase/supabase-js";
 import { env } from "./live-env.mjs";
-import { ANON, BASE, PASS, Session, URL_, done, mkUser, ok, rmUser, svc, totp } from "./live-lib.mjs";
+import { ANON, BASE, PASS, Session, URL_, done, mkUser, ok, rmUser, svc, testId, totp } from "./live-lib.mjs";
 
 const NIL = "00000000-0000-4000-8000-000000000000", users = [], made = {};
 const PATHS = ["/admin", "/admin/", "/admin/content", "/admin/content/mcqs", "/admin/content/mcqs/new", "/admin/content/mcqs/import", `/admin/content/mcqs/${NIL}`, "/admin/content/notes", "/admin/content/notes/new", "/admin/content/flashcards", "/admin/content/flashcards/new", "/admin/content/mocks", "/admin/content/preview", "/admin/content/removed", "/admin/check", `/admin/check/note/${NIL}`, "/admin/students", `/admin/students/${NIL}`, "/admin/students/export", "/admin/students?tab=payments", "/admin/students?tab=promo", `/admin/students/payments/${NIL}`, "/admin/settings", "/admin/mfa", "/admin/anything"];
@@ -38,7 +38,7 @@ try {
 
   // ---- real admin forms, replayed with an outsider's cookies ----
   const subject = (await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single()).data.id;
-  const topic = (await svc.from("topics").insert({ subject_id: subject, title: "TEST topic outsider", position: 990 }).select("id").single()).data.id; made.topic = topic;
+  const topic = (await svc.from("topics").insert({ id: testId(), subject_id: subject, title: "TEST topic outsider", position: 990 }).select("id").single()).data.id; made.topic = topic;
   const grab = async (path, match) => { const form = [...(await B.get(path)).text.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => (match instanceof RegExp ? match.test(f) : f.includes(match))); if (!form) throw new Error(`admin form not found: ${path} ${match}`); return [...form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)].map((m) => [m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&")]); };
   const FORMS = [
     ["rename a topic", "/admin/content", 'aria-label="Name of TEST topic outsider"', { title: "TEST topic HACKED", status: "hidden" }],

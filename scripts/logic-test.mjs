@@ -249,3 +249,10 @@ test("Word: the template people download is read without a problem", async () =>
 test("flashcards: new cards a day by plan", async () => {
   const { PLAN_CONFIG } = await import(root + "lib/plans.ts"); assert.deepEqual([PLAN_CONFIG.free, PLAN_CONFIG.monthly, PLAN_CONFIG.yearly].map((p) => p.newCardsDaily), [0, 15, 30]);
 });
+
+test("students: what the team publishes is shown whatever its title; only rows of the automated checks are kept back, by ID", async () => {
+  const { SEED_MOCK, SEED_TOPICS, TEST_ID, showsTo } = await import(root + "lib/student/test-content.ts"), team = "3d525fd5-4442-4cd3-8592-9a66f9da6c1d";
+  assert.equal(showsTo.length, 2); // the title is not even asked for
+  assert.ok(showsTo("student@example.com", team));
+  for (const id of [...SEED_TOPICS, SEED_MOCK, `${TEST_ID}-0000-4000-8000-000000000000`]) { assert.ok(!showsTo("student@example.com", id)); assert.ok(showsTo("cme.live.x@gmail.com", id)); }
+});

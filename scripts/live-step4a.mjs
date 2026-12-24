@@ -1,7 +1,7 @@
 // Step 4 live proof (no R2 needed): admin access control, MFA gate, author/reviewer flow, structure, import.
-import { svc, ok, done, mkUser, rmUser, Session, totp } from "./live-lib.mjs";
+import { svc, ok, done, markTest, mkUser, rmUser, Session, totp } from "./live-lib.mjs";
 
-const users = [];
+const users = []; let topicId;
 try {
   const student = await mkUser("student"); const author = await mkUser("author", "author");
   const reviewer = await mkUser("reviewer", "reviewer"); const ops = await mkUser("ops", "operations"); const boss = await mkUser("boss", "superadmin");
@@ -28,7 +28,7 @@ try {
   const { data: subj } = await svc.from("subjects").select("id,title").eq("title", "Physiology").limit(1).single();
   let r = await A2.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subj.id, title: "TEST topic (delete me)" });
   const { data: topic } = await svc.from("topics").select("id, title").eq("title", "TEST topic (delete me)").maybeSingle();
-  ok("author adds a topic under a subject", !!topic, r.status);
+  ok("author adds a topic under a subject", !!topic, r.status); topic.id = topicId = await markTest(topic.id);
   const label = (await svc.from("topics").select("id, subjects(title, modules(title, blocks(title)))").eq("id", topic.id).single()).data;
   const topicLabel = `${label.subjects.modules.blocks.title} › ${label.subjects.modules.title} › ${label.subjects.title} › TEST topic (delete me)`;
 
@@ -114,9 +114,9 @@ try {
   const sus = await S.get("/");
   ok("suspended student is refused immediately", sus.status >= 300 && /login/.test(sus.loc ?? ""));
 } finally {
-  for (const t of ["mcqs"]) { const { data } = await svc.from(t).select("id").like("stem", "TEST%").not("stem", "like", "TEST seed%"); /* never the shared TEST seed */ for (const x of data ?? []) { await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); } }
-  await svc.from("import_batches").delete().like("filename", "test%");
-  await svc.from("topics").delete().like("title", "TEST topic%");
+  for (const t of ["mcqs"]) { const { data } = await svc.from(t).select("id").eq("topic_id", topicId ?? "00000000-0000-4000-8000-000000000000"); /* only what this run made */ for (const x of data ?? []) { await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); } }
+  await svc.from("import_batches").delete().in("uploader_id", users.map((u) => u.id));
+  await svc.from("topics").delete().eq("title", "TEST topic (delete me)");
   await svc.from("site_settings").update({ updated_by: null }).in("updated_by", users.map((u) => u.id)); // lets the TEST admins be deleted
   for (const u of users) await rmUser(u);
   done();

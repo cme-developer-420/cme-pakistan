@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { r2SignedUrl } from "@/lib/r2";
 import { plural, type NoteItem, type NoteKind } from "@/lib/student/catalog";
 import { requireViewer } from "@/lib/auth/session";
-import { isTestTitle, seesTest } from "@/lib/student/test-content";
+import { showsTo } from "@/lib/student/test-content";
 
 const URL_SECONDS = 300; // short-lived; the viewer reloads the page to get a fresh one
 
@@ -24,7 +24,7 @@ export async function openNote(noteId: string): Promise<Readable> {
     db.from("notes").select("id, kind, title, topic_id, r2_key, page_count, status").eq("id", noteId).maybeSingle(),
   ]);
   if (!row || row.status !== "published" || !row.r2_key) return { state: "missing" };
-  if (isTestTitle(row.title) && !seesTest((await requireViewer()).email)) return { state: "missing" };
+  if (!showsTo((await requireViewer()).email, row.topic_id)) return { state: "missing" };
   if (!allowed) return { state: "locked", kind: row.kind, id: row.id, title: row.title };
   return { state: "open", kind: row.kind, id: row.id, title: row.title, topicId: row.topic_id, url: await r2SignedUrl(row.r2_key, URL_SECONDS), pages: row.page_count };
 }

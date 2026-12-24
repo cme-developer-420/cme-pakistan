@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { requireViewer } from "@/lib/auth/session";
-import { isTestTitle, seesTest } from "@/lib/student/test-content";
+import { showsTo } from "@/lib/student/test-content";
 
 export type Topic = { id: string; title: string; position: number; subject_id: string; learning_objectives: string[] };
 export type Subject = { id: string; title: string; position: number; module_id: string };
@@ -29,8 +29,7 @@ export const getCatalog = cache(async () => {
     sb.from("topics").select("id,title,position,subject_id,learning_objectives").limit(5000),
     sb.rpc("catalog_counts"), sb.rpc("notes_catalog"),
   ]);
-  const show = (x: { title: string }) => seesTest(viewer.email) || !isTestTitle(x.title);
-  const notes = ((n.data ?? []) as NoteItem[]).filter(show);
+  const notes = ((n.data ?? []) as NoteItem[]).filter((x) => showsTo(viewer.email, x.topic_id));
   const counts = new Map<string, Counts>(((c.data ?? []) as { topic_id: string; mcqs: number; masters: number }[])
     .map((r) => [r.topic_id, { mcqs: r.mcqs, masters: r.masters, notes: 0 }]));
   for (const x of notes) { const k = counts.get(x.topic_id); if (k) k.notes++; }
@@ -39,7 +38,7 @@ export const getCatalog = cache(async () => {
   const inside = <T extends { position: number; title: string }>(rows: T[], up: { id: string }[], key: keyof T) => { const of = Map.groupBy(rows, (x) => x[key] as string); return up.flatMap((u) => by(of.get(u.id) ?? [])); };
   const blocks = by((b.data ?? []) as Block[]), modules = inside((m.data ?? []) as Module[], blocks, "block_id"), subjects = inside((s.data ?? []) as Subject[], modules, "module_id");
   return {
-    blocks, modules, subjects, topics: inside(((t.data ?? []) as Topic[]).filter(show), subjects, "subject_id"), notes,
+    blocks, modules, subjects, topics: inside(((t.data ?? []) as Topic[]).filter((x) => showsTo(viewer.email, x.id)), subjects, "subject_id"), notes,
     countOf: (id: string): Counts => counts.get(id) ?? { mcqs: 0, masters: 0, notes: 0 },
   };
 });

@@ -10,7 +10,7 @@ import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { env } from "./live-env.mjs";
 import { createClient } from "@supabase/supabase-js";
-import { ANON, PASS, URL_, svc, ok, done } from "./live-lib.mjs";
+import { ANON, PASS, SEED_TOPICS, URL_, svc, ok, done } from "./live-lib.mjs";
 import { SEED } from "./live-seed.mjs";
 
 for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) process.env[k] = env[k];
@@ -72,7 +72,7 @@ const { indexSource } = await import(root + "lib/ai/chunks.ts");
 const users = {}; for (let page = 1; ; page++) { const { data } = await svc.auth.admin.listUsers({ page, perPage: 1000 }); for (const u of data.users) for (const [k, e] of Object.entries(SEED)) if (u.email === e) users[k] = u.id; if (data.users.length < 1000) break; }
 const V = (k, plan) => ({ id: users[k], email: SEED[k], name: "TEST", role: "student", year: "1st Year", plan });
 const free = V("free", "free"), monthly = V("monthly", "monthly"), yearly = V("yearly", "yearly");
-const { data: notes } = await svc.from("notes").select("id, title, kind, extracted_text, topic_id").like("title", "TEST%");
+const { data: notes } = await svc.from("notes").select("id, title, kind, extracted_text, topic_id").in("topic_id", SEED_TOPICS);
 const lecOne = notes.find((n) => n.title.includes("Master Notes — Topic One")), rev = notes.find((n) => n.kind === "revision");
 const saved = { notes: notes.map((n) => ({ id: n.id, extracted_text: n.extracted_text })) };
 

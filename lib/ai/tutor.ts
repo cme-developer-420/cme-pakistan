@@ -6,7 +6,7 @@ import { NOTE_KIND, type NoteKind } from "@/lib/student/catalog";
 import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
 import type { Viewer } from "@/lib/auth/session";
-import { isTestTitle, seesTest } from "@/lib/student/test-content";
+import { showsTo } from "@/lib/student/test-content";
 
 export type Source = { label: string; href: string | null };
 export type Usage = { plan: Viewer["plan"]; dayUsed: number; dayLimit: number; monthUsed: number; monthLimit: number; overDaily: boolean };
@@ -61,7 +61,7 @@ async function retrieve(v: Viewer, question: string, topicId: string | null, lim
   let { data } = await run(topicId);
   if (topicId && !(data ?? []).length) ({ data } = await run(null));
   type R = { source_type: string; source_id: string; topic_id: string; page_from: number; page_to: number; chunk_text: string; content_version: number; source_kind: NoteKind; source_title: string; topic_title: string };
-  return ((data ?? []) as R[]).filter((r) => seesTest(v.email) || !(isTestTitle(r.source_title) || isTestTitle(r.topic_title))).map((r, i) => ({
+  return ((data ?? []) as R[]).filter((r) => showsTo(v.email, r.topic_id)).map((r, i) => ({
     n: i + 1, text: r.chunk_text, id: r.source_id,
     key: `${r.source_type}:${r.source_id}:${r.topic_id}:${r.content_version}:${r.page_from}`,
     source: {
@@ -80,7 +80,7 @@ async function verifyHighlight(v: Viewer, from: string, text: string): Promise<C
   if (kind === "note") {
     const { data: n } = await db.from("notes").select("id, kind, title, status, extracted_text, content_version, topic_id, topics(title)").eq("id", id).maybeSingle();
     const { data: open } = await (await createClient()).from("notes").select("id").eq("id", id).maybeSingle(); // the student's own rights: plan, status, and a topic that is shown
-    if (n?.status !== "published" || !open || (isTestTitle(n.title) && !seesTest(v.email)) || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
+    if (n?.status !== "published" || !open || !showsTo(v.email, n.topic_id) || !squash(n.extracted_text ?? "").includes(squash(t))) return null;
     await db.from("highlights").insert({ student_id: v.id, note_id: id, selected_text: t });
     const topicTitle = (n.topics as unknown as { title: string } | null)?.title ?? "Topic";
     return { n: 1, text: t, id, key: `note:${id}:${n.content_version}`, source: { label: `${NOTE_KIND[n.kind as NoteKind]} › ${topicTitle} › ${n.title}`, href: `/read/note/${id}` } };

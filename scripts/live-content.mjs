@@ -10,7 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { S3Client, DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { env } from "./live-env.mjs";
-import { ANON, BASE, PASS, Session, URL_, done, mkUser, ok, openBrowser, rmUser, svc } from "./live-lib.mjs";
+import { ANON, BASE, PASS, Session, URL_, done, markTest, mkUser, ok, openBrowser, rmUser, svc, testId } from "./live-lib.mjs";
 import { makeDocx, question } from "./make-docx.mjs";
 
 const part = process.argv[2] ?? "preview", OUT = join("docs", "content-2026-12-24"), HOST = BASE.includes("localhost") ? "local" : "live"; mkdirSync(OUT, { recursive: true });
@@ -30,9 +30,9 @@ try {
   const [A, S] = await Promise.all([new Session(au).signIn({ mfa: true }), new Session(st).signIn()]);
   const R = re && await new Session(re).signIn({ mfa: true }); b = await openBrowser(); await b.as(A);
   if (part === "form") { // the author makes the topic in the panel
-    await b.open("/admin/content"); const r = await A.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subject, title: TITLE }); topic = (await svc.from("topics").select("id").eq("title", TITLE).maybeSingle()).data?.id;
+    await b.open("/admin/content"); const r = await A.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subject, title: TITLE }); topic = (await svc.from("topics").select("id").eq("title", TITLE).maybeSingle()).data?.id; if (topic) topic = await markTest(topic);
     ok("author creates a topic under a subject in the panel", !!topic, r.status); await b.open(`/admin/content?topic=${topic}`); ok("the topic offers notes of both kinds, the Word import and a flashcard", /Add Master Notes[\s\S]*Add Revision Notes[\s\S]*Import MCQs from Word[\s\S]*Add a flashcard/.test(await b.text())); await b.shot(join(OUT, `topic-${HOST}.webp`));
-  } else topic = (await svc.from("topics").insert({ subject_id: subject, title: TITLE, position: 950 }).select("id").single()).data.id;
+  } else topic = (await svc.from("topics").insert({ id: testId(), subject_id: subject, title: TITLE, position: 950 }).select("id").single()).data.id;
   const check = async (path) => { await b.open(`${IMPORT}?topic=${topic}`); await b.file('form[aria-label="Import from Word"] input[type="file"]', path); await b.until("[...document.querySelectorAll('main button')].some((x) => x.innerText.trim().startsWith('Check the document') && !x.disabled)"); await b.press("Check the document"); await b.until("document.querySelector('.import-found, .answer.bad')", 300000); await b.sleep(400); return b.text(); };
   const stemPic = await picture("TEST stem picture"), why = await picture("TEST diagram");
   const DOC = makeDocx([

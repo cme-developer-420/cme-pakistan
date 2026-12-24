@@ -1,11 +1,11 @@
 // Step 7 reader proof (server side) against the TEST seed: plan check before signing, one note = that topic's own file,
 // locked notes never get a URL, and the old textbook chapters are out of every student's reach.
 import { PDFDocument } from "pdf-lib";
-import { svc, ok, done, Session } from "./live-lib.mjs";
+import { SEED_TOPICS, svc, ok, done, Session } from "./live-lib.mjs";
 const find = async (email) => { const { data } = await svc.auth.admin.listUsers({ perPage: 1000 }); const u = data.users.find((x) => x.email === email); return { id: u.id, email }; };
-const notes = Object.fromEntries(((await svc.from("notes").select("id,title").like("title", "TEST%")).data).map((n) => [n.title, n.id]));
+const notes = Object.fromEntries(((await svc.from("notes").select("id,title").in("topic_id", SEED_TOPICS)).data).map((n) => [n.title, n.id]));
 const ch = (await svc.from("textbook_chapters").select("id,r2_key").like("title", "TEST%").limit(1).maybeSingle()).data;
-const T = Object.fromEntries(((await svc.from("topics").select("id,title").like("title", "TEST Topic%")).data).map((t) => [t.title.split(" ").pop(), t.id]));
+const T = Object.fromEntries(((await svc.from("topics").select("id,title").in("id", SEED_TOPICS)).data).map((t) => [t.title.split(" ").pop(), t.id]));
 const signed = (html) => [...new Set([...html.replaceAll("\\u0026", "&").replaceAll("&amp;", "&").matchAll(/https:\/\/[^"'\s\\]*r2\.cloudflarestorage\.com\/([^?"'\s\\]+)\?[^"'\s\\]*/g)].map((m) => m[0]))].map((url) => ({ url, key: decodeURIComponent(url.split("r2.cloudflarestorage.com/")[1].split("?")[0]) }));
 const pages = async (url) => { const r = await fetch(url); if (r.status !== 200) return -r.status; return (await PDFDocument.load(new Uint8Array(await r.arrayBuffer()))).getPageCount(); };
 

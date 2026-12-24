@@ -1,10 +1,10 @@
 // Steps 5–6 live proof (server-rendered side) against the TEST seed (`node scripts/live-seed.mjs` first).
 import { createClient } from "@supabase/supabase-js";
-import { svc, ok, done, Session, URL_, ANON, PASS } from "./live-lib.mjs";
+import { SEED_TOPICS, svc, ok, done, Session, URL_, ANON, PASS } from "./live-lib.mjs";
 
 const find = async (email) => { for (let p = 1; ; p++) { const { data } = await svc.auth.admin.listUsers({ page: p, perPage: 1000 }); const u = data.users.find((x) => x.email === email); if (u) return { id: u.id, email }; if (data.users.length < 1000) return null; } };
-const T = Object.fromEntries(((await svc.from("topics").select("id,title").like("title", "TEST Topic%")).data).map((t) => [t.title.split(" ").pop(), t.id]));
-const notes = (await svc.from("notes").select("id,title,plan_tag").like("title", "TEST%")).data;
+const T = Object.fromEntries(((await svc.from("topics").select("id,title").in("id", SEED_TOPICS)).data).map((t) => [t.title.split(" ").pop(), t.id]));
+const notes = (await svc.from("notes").select("id,title,plan_tag").in("topic_id", SEED_TOPICS)).data;
 const mcqs = (await svc.from("mcqs").select("id,plan_tag,topic_id,public_id").like("stem", "TEST seed%")).data;
 const paidMcq = mcqs.find((m) => m.plan_tag === "paid"), freeMcq = mcqs.find((m) => m.plan_tag === "free_preview");
 const lockedNote = notes.find((n) => n.plan_tag === "paid");
@@ -55,9 +55,10 @@ const msid = r.loc?.match(/session\/([0-9a-f-]{36})/)?.[1];
 const ms = (await svc.from("quiz_sessions").select("question_ids").eq("id", msid).single()).data;
 ok("monthly QBank topic session has all 8 topic MCQs", ms.question_ids.length === 8, ms.question_ids.length);
 r = await M.get(`/session/${msid}`); ok("monthly session payload has no keys", r.status === 200 && noKeys(r.text));
-r = await M.get(`/qbank/start?block=${(await svc.from("topics").select("subjects(modules(block_id))").eq("id", T.One).single()).data.subjects.modules.block_id}&mode=practice`);
+const blockA = (await svc.from("topics").select("subjects(modules(block_id))").eq("id", T.One).single()).data.subjects.modules.block_id, inA = (await svc.from("mcqs").select("id, topics!inner(status, subjects!inner(modules!inner(block_id)))", { count: "exact", head: true }).eq("status", "published").eq("topics.status", "active").eq("topics.subjects.modules.block_id", blockA)).count;
+r = await M.get(`/qbank/start?block=${blockA}&mode=practice`);
 const bs = (await svc.from("quiz_sessions").select("question_ids,mode").eq("id", r.loc?.match(/session\/([0-9a-f-]{36})/)?.[1]).single()).data;
-ok("block-level practice session spans subjects (15 MCQs in Block A)", bs?.mode === "practice" && bs.question_ids.length === mcqs.filter((m) => m.topic_id !== T.Four).length, bs?.question_ids.length);
+ok("block-level practice session spans subjects (every published MCQ of Block A)", bs?.mode === "practice" && inA >= 15 && bs.question_ids.length === Math.min(100, inA), bs?.question_ids.length);
 r = await M.get("/quiz-builder"); ok("monthly sees Quiz Builder form", r.status === 200 && /name="mode"/.test(r.text));
 r = await M.get("/mocks"); ok("monthly can start the TEST mock", /Start exam|Resume exam/.test(r.text));
 

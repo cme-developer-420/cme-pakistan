@@ -369,3 +369,10 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - New suite: `scripts/live-own-work.mjs`. `db-proof` now has 237 checks.
 - The notes page said "Checked by a second person"; that is no longer always so, it now says "Checked by our team".
 - Migration 0024 run by Faizan 24 Dec. Live (commit 7b4fa6d), none failed: own-work 27, 4a 35, 4b 31, roles 28, outsider 37, content form 13 and import 35, phase 2 cards 41. All TEST content removed.
+
+## 24 Dec 2026, later that night: published content did not reach students
+- Reported by the founder's test: topic "TEST Cell Membrane" with 10 MCQs, 2 notes and 3 flashcards, all published, but every student screen was empty.
+- Cause: `lib/student/test-content.ts` (from the placeholder clean-up) hid every topic, note and mock whose title starts with "TEST" from everybody but the accounts of the live scripts, and the admin panel did not say so. The database and the publishing rules were right.
+- Fix: a title never decides. Rows of the automated checks are known by their ID (the 4 seed topics, the seed mock, and topics made by a live script, which get an ID starting with 7e570000). Everything else that is published is shown.
+- The live scripts now touch only rows they made or the seed, by ID or author; several used to pick or delete by the word TEST.
+- New: `scripts/live-visible.mjs ["topic title"]`, an ordinary 1st Year Monthly student (and a Free one) through every screen. On the old version 15 of its 16 checks failed.

@@ -6,9 +6,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { ANON, BASE, URL_, PASS, Session, done, mkUser, ok, rmUser, svc } from "./live-lib.mjs";
+import { ANON, BASE, SEED_TOPICS, URL_, PASS, Session, done, mkUser, ok, rmUser, svc } from "./live-lib.mjs";
 
-const T = Object.fromEntries((await svc.from("topics").select("id,title").like("title", "TEST Topic%")).data.map((t) => [t.title.split(" ").pop(), t.id]));
+const T = Object.fromEntries((await svc.from("topics").select("id,title").in("id", SEED_TOPICS)).data.map((t) => [t.title.split(" ").pop(), t.id]));
 const note = (await svc.from("notes").select("id,content_version").eq("topic_id", T.One).eq("kind", "master").like("title", "TEST Master Notes — Topic%").single()).data;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pkt = (d = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date(Date.now() + d * 864e5));
 const part = process.argv[2], CARDS = !part || part === "cards", PLAN = !part || part === "plan", GATES = !part || part === "gates";

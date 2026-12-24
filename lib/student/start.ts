@@ -20,7 +20,7 @@ export async function mcqIdsForTopics(topicIds: string[], only: { levels?: strin
   return out;
 }
 
-/** Topics the student can see inside a topic/subject/module/block (hidden TEST topics are never in scope). */
+/** Topics the student can see inside a topic/subject/module/block (rows of the automated checks are never in scope). */
 export async function topicsInScope(scope: { topic?: string; subject?: string; module?: string; block?: string }): Promise<string[]> {
   const cat = await getCatalog();
   if (scope.topic) return cat.topics.filter((t) => t.id === scope.topic).map((t) => t.id);

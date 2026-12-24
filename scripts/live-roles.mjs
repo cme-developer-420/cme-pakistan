@@ -3,7 +3,7 @@
 //   node scripts/live-roles.mjs            BASE=https://... checks the live site
 // TEST accounts and TEST rows only, all removed again. Not beside live-outsider, 4a, promo or step 9.
 import { createClient } from "@supabase/supabase-js";
-import { ANON, BASE, PASS, Session, URL_, done, lockUser, mkUser, ok, svc, totp } from "./live-lib.mjs";
+import { ANON, BASE, PASS, Session, URL_, done, lockUser, mkUser, ok, svc, testId, totp } from "./live-lib.mjs";
 
 const NIL = "00000000-0000-4000-8000-000000000000", users = [], T = (r) => r.text.replaceAll("<!-- -->", "");
 const W = ["author"], R = ["reviewer"], O = ["operations"]; // a superadmin opens all of them
@@ -28,7 +28,7 @@ try {
   }
 
   // ---- the forms of the others, replayed ----
-  const subject = (await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single()).data.id, topic = (await svc.from("topics").insert({ subject_id: subject, title: "TEST topic roles", position: 991 }).select("id").single()).data.id;
+  const subject = (await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single()).data.id, topic = (await svc.from("topics").insert({ id: testId(), subject_id: subject, title: "TEST topic roles", position: 991 }).select("id").single()).data.id;
   const mcq = (await svc.from("mcqs").insert({ topic_id: topic, stem: "TEST roles question", status: "waiting_for_checking", author_id: author.id }).select("id").single()).data.id;
   await svc.from("mcq_options").insert(["A", "B", "C", "D"].map((label, i) => ({ mcq_id: mcq, label, text: `TEST ${label}`, is_correct: i === 0, explanation: `TEST why ${label}`, position: i + 1 })));
   const FORMS = [

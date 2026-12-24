@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCatalog, plural, type Catalog } from "@/lib/student/catalog";
 import { startMock } from "@/lib/student/mock-actions";
 import { modulesOf } from "@/lib/student/scope";
-import { isTestTitle, seesTest } from "@/lib/student/test-content";
+import { showsTo } from "@/lib/student/test-content";
 import { pktDay } from "@/lib/time";
 
 type Mock = { id: string; title: string; question_count: number; time_limit_minutes: number; scope: { label?: string } };
@@ -30,7 +30,7 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
     (await createClient()).from("mock_exams").select("id,title,question_count,time_limit_minutes,scope").eq("status", "published").order("published_at", { ascending: false }),
     createAdminClient().from("mock_sessions").select("id,mock_id,score,total,submitted_at").eq("student_id", v.id).order("started_at", { ascending: false }).limit(200),
   ]);
-  const mocks = ((data ?? []) as Mock[]).filter((m) => seesTest(v.email) || !isTestTitle(m.title)), block = cat.blocks.find((b) => b.id === sp.block), papers = sp.view === "papers";
+  const mocks = ((data ?? []) as Mock[]).filter((m) => showsTo(v.email, m.id)), block = cat.blocks.find((b) => b.id === sp.block), papers = sp.view === "papers";
   const locked = free && <section className="unlock-bar unlock"><p><Icon name="lock" size={18} />Mock exams are part of the paid plans.</p><Link className="btn-link" href="/plans">See plans</Link></section>;
   const row = (m: Mock) => {
     const own = (mine ?? []).filter((x) => x.mock_id === m.id), running = own.some((x) => !x.submitted_at), past = own.filter((x) => x.submitted_at).slice(0, 3);

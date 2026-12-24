@@ -1,12 +1,17 @@
 // Shared helpers for live proofs: real Supabase + the running dev server. TEST accounts only.
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { env } from "./live-env.mjs";
+import { SEED_TOPICS, TEST_ID } from "../lib/student/test-content.ts";
+export { SEED_TOPICS };
 
 export const BASE = process.env.BASE ?? "http://localhost:3000";
 export const URL_ = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 export const svc = createClient(URL_, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+/** ID for a topic of a live check: real students never see it. A topic made through the panel gets one before anything is in it. */
+export const testId = () => TEST_ID + randomUUID().slice(8);
+export const markTest = async (id) => { const to = testId(), { error } = await svc.from("topics").update({ id: to }).eq("id", id); if (error) throw new Error(error.message); return to; };
 export const PASS = "TestPass-12345";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150";
 // Repeated proof runs sign the same TEST accounts in many times: reset ONLY their rate-limit counters (0017).

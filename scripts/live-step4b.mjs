@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import sharp from "sharp";
 import { S3Client, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
-import { svc, ok, done, mkUser, rmUser, Session } from "./live-lib.mjs";
+import { svc, ok, done, markTest, mkUser, rmUser, Session, testId } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const exists = async (k) => { try { await s3.send(new HeadObjectCommand({ Bucket: env.R2_BUCKET, Key: k })); return true; } catch { return false; } };
@@ -23,7 +23,7 @@ try {
   ok("Admin Home shows R2 connected", /File storage \(R2\):<\/b>\s*<span class="status-ok">Connected/.test(home.text.replace(/<!-- -->/g, "")), home.text.match(/File storage \(R2\):[^<]*<span[^>]*>[^<]*/)?.[0]);
 
   const { data: subj } = await svc.from("subjects").select("id").eq("title", "Physiology").limit(1).single();
-  topicId = (await svc.from("topics").insert({ subject_id: subj.id, title: "TEST topic R2 (delete me)", position: 99 }).select("id").single()).data.id;
+  topicId = (await svc.from("topics").insert({ id: testId(), subject_id: subj.id, title: "TEST topic R2 (delete me)", position: 99 }).select("id").single()).data.id;
   const l = (await svc.from("topics").select("subjects(title, modules(title, blocks(title)))").eq("id", topicId).single()).data;
   const label = `${l.subjects.modules.blocks.title} › ${l.subjects.modules.title} › ${l.subjects.title} › TEST topic R2 (delete me)`;
 
@@ -42,7 +42,7 @@ try {
   const topicRow = async (id) => (await svc.from("topics").select("title,position,status").eq("id", id).maybeSingle()).data, chunks = async () => (await svc.from("content_chunks").select("topic_id,content_version,chunk_text").eq("source_id", note.id)).data;
   const tForm = (title) => `aria-label="Name of ${title}"`;
   await A.submit("/admin/content", 'placeholder="Name of the new topic"', { level: "topic", parent_id: subj.id, title: "TEST topic Second" });
-  const two = (await svc.from("topics").select("id,position").eq("title", "TEST topic Second").single()).data;
+  const two = (await svc.from("topics").select("id,position").eq("title", "TEST topic Second").single()).data; two.id = await markTest(two.id);
   ok("a new topic goes to the end of its subject", two.position > 99, two.position);
   await A.submit("/admin/content", tForm("TEST topic Second"), { title: "TEST topic Renamed", status: "active" }); ok("topic renamed", (await topicRow(two.id)).title === "TEST topic Renamed");
   await A.submit("/admin/content", 'aria-label="Move TEST topic Renamed up"', { dir: "up" });
@@ -101,8 +101,8 @@ try {
 finally {
   const OWN_TITLES = ["TEST Master Note", "TEST Master Note v2", "TEST image-only note"]; // never the shared TEST seed
   const { r2Del } = { r2Del: async (k) => { const { DeleteObjectCommand } = await import("@aws-sdk/client-s3"); await s3.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: k })); } };
-  for (const t of ["notes"]) for (const x of (await svc.from(t).select("id,r2_key").in("title", OWN_TITLES)).data ?? []) { if (x.r2_key) await r2Del(x.r2_key); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
-  for (const x of (await svc.from("mcqs").select("id,image_r2_key").like("stem", "TEST image%")).data ?? []) { if (x.image_r2_key) await r2Del(x.image_r2_key); await svc.from("mcq_options").delete().eq("mcq_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); }
+  for (const t of ["notes"]) for (const x of (await svc.from(t).select("id,r2_key").in("title", OWN_TITLES).in("author_id", users.map((u) => u.id))).data ?? []) { if (x.r2_key) await r2Del(x.r2_key); await svc.from("content_edits").delete().eq("target_id", x.id); await svc.from(t).delete().eq("id", x.id); }
+  for (const x of (await svc.from("mcqs").select("id,image_r2_key").eq("stem", "TEST image mcq")).data ?? []) { if (x.image_r2_key) await r2Del(x.image_r2_key); await svc.from("mcq_options").delete().eq("mcq_id", x.id); await svc.from("mcqs").delete().eq("id", x.id); }
   if (topicId) await svc.from("topics").delete().eq("id", topicId);
   const own = (await svc.from("content_edits").select("id,payload").in("author_id", users.map((u) => u.id))).data ?? []; // their notes are deleted by now; an edit left behind would keep the account
   for (const x of own) if (x.payload?.r2_key) await r2Del(x.payload.r2_key); await svc.from("content_edits").delete().in("id", own.map((x) => x.id));

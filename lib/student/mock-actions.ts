@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clampConf, clampSeconds, loadKeys, type AnswerState } from "@/lib/student/quiz";
 import { recordAttempts } from "@/lib/student/attempts";
-import { isTestTitle, seesTest } from "@/lib/student/test-content";
+import { showsTo } from "@/lib/student/test-content";
 
 const GRACE_MS = 5000; // network slack; the deadline itself is server time only
 
@@ -22,7 +22,7 @@ export async function startMock(fd: FormData) {
   const { data: open } = await db.from("mock_sessions").select("id,deadline_at").eq("student_id", v.id).eq("mock_id", mockId).is("submitted_at", null).maybeSingle();
   if (open) redirect(`/mock/${open.id}`); // refresh / reconnect: resume the same exam
   const { data: mock } = await (await createClient()).from("mock_exams").select("id,title,time_limit_minutes").eq("id", mockId).eq("status", "published").maybeSingle();
-  if (!mock || (isTestTitle(mock.title) && !seesTest(v.email))) redirect("/mocks");
+  if (!mock || !showsTo(v.email, mock.id)) redirect("/mocks");
   const { data: qs } = await db.from("mock_exam_questions").select("mcq_id").eq("mock_id", mockId).order("position");
   const ids = (qs ?? []).map((q) => q.mcq_id);
   if (!ids.length) redirect("/mocks");
