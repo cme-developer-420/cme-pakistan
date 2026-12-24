@@ -147,7 +147,8 @@ every table, default deny. Indicative tables — keep names clear, add
   bucket, no guessable file paths as protection.
 - Secret keys (Supabase service role, R2 secret, AI key) server-only env
   vars; never `NEXT_PUBLIC_*`, never in client bundles or commits.
-- Admin routes behind role check + MFA; author cannot publish own content.
+- Admin routes behind role check + MFA; authors and reviewers cannot
+  publish their own content, a superadmin can (triggers, migration 0024).
   Roles, the 30-day remembered device and the fresh code for sensitive
   changes are checked in the server and in the database (migration 0022).
 - Answers are counted by a database trigger into `answer_days`; every

@@ -53,7 +53,7 @@ export async function createNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
 }
 
 /** Edit a note: title, kind, topic, and a new PDF when one is chosen. A draft changes now; what students (could) see
- *  changes only after someone else has checked it. */
+ *  changes only after it was checked and published. */
 export async function saveNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   const me = await requireAdmin(["author", "superadmin"]), id = String(fd.get("id"));
   if (!UUID.test(id)) return { error: "Not found." };

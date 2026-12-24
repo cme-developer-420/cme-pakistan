@@ -27,6 +27,6 @@ export function CardForm({ topics, topic, sources, kinds, initial }: { topics: T
         <div className="field-row"><label>Notes of the same topic<select name="source" defaultValue={initial?.source ?? ""}><option value="">None</option>{sources.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label><label>Or a question ID<input name="mcq" defaultValue={initial?.mcq} placeholder="CME-1042" /></label></div></fieldset>
       <StillNeeded done="Ready." />
       <div className="inline-form">{!initial?.live && <SubmitButton className="btn-ghost" busy="Saving…" name="intent" value="draft" complete>Save as draft</SubmitButton>}<SubmitButton className="btn-primary" busy="Sending…" name="intent" value="submit" complete>Send for checking</SubmitButton></div>
-      {initial?.live && <p className="muted">Students stop seeing this card until someone else has checked the change. Their review dates are kept.</p>}
+      {initial?.live && <p className="muted">Students stop seeing this card until the change is checked and published. Their review dates are kept.</p>}
     </ActionForm>);
 }

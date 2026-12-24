@@ -6,11 +6,12 @@ git, docs or chat.
 
 ## 1. Database (Supabase)
 
-1. Run every file in `supabase/migrations/` in order (0001 → 0023) in the
+1. Run every file in `supabase/migrations/` in order (0001 → 0024) in the
    Supabase SQL editor. 0018 (embedding size 1536 + vector index) must run
    BEFORE the EMBEDDINGS_* settings are filled. Live status 19 Dec 2026:
    0001–0019 applied (0019 promo codes + admin student list / CSV, confirmed run by Faizan 22 Dec 2026).
-   0023 must run BEFORE the website version of 24 Dec 2026 (content system) goes live.
+   0023 must run BEFORE the website version of 24 Dec 2026 (content system) goes live;
+   0024 (a superadmin publishes own work) before the version after it.
 2. Auth → Providers → Email: **Confirm email OFF** (direct signup; email
    service deferred).
 3. Auth → Rate Limits: sign-in/sign-up calls reach Supabase from Vercel's
@@ -82,7 +83,7 @@ AI — GPT Luna via OpenAI direct (decided by Faizan, 19 Dec 2026):
 - [ ] No `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `WORKERS_AI_MODEL` in `.env.local` or Vercel (Workers AI dropped; R2 uses `R2_*`); the unused Workers AI token revoked in Cloudflare.
 - [ ] R2 CORS includes the production origin; a lecture note opens on a phone.
 - [ ] Three AI settings + three EMBEDDINGS settings set in Vercel; Admin Home → Run clean-up now gives existing passages their embeddings; one real question answered with a source.
-- [ ] Admin MFA set for every team admin; author and reviewer are different people.
+- [ ] Admin MFA set for every team admin; author and reviewer are different people (a superadmin may do both).
 - [ ] Bank + Easypaisa details and the contact number entered in Admin → Settings.
 - [ ] Free preview set (10 MCQs + 2 notes) in Admin → Content → Free preview.
 - [ ] Real 1st-year content uploaded and published through Check & Publish.

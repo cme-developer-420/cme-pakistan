@@ -47,17 +47,16 @@ try {
   ok("send-for-checking refused when an option has no explanation", bad === 0 && /needs an explanation/.test(r.text), r.text.match(/Option . needs an explanation[^<]*/)?.[0]);
 
   const Aboss = await new Session(boss).signIn({ mfa: true });
-  // author cannot publish own work: even superadmin-who-authored (boss authored a second one)
-  const own = { ...mcqFields, stem: "TEST boss own question" };
-  await Aboss.submit("/admin/content/mcqs/new", 'name="stem"', own);
-  const { data: bossMcq } = await svc.from("mcqs").select("id,status").eq("stem", "TEST boss own question").single();
-  const chk = await Aboss.get(`/admin/check/mcq/${bossMcq.id}`);
-  ok("author sees NO Publish button on their own item", /someone else has to check/.test(chk.text) && !/>Publish</.test(chk.text));
-  await Aboss.submit(`/admin/check/mcq/${bossMcq.id}`, 'value="' + bossMcq.id + '"', {}); // publish attempt (button absent => form absent) 
-  const { data: still } = await svc.from("mcqs").select("status").eq("id", bossMcq.id).single();
-  ok("own item stays unpublished", still.status === "waiting_for_checking");
-
   const R = await new Session(reviewer).signIn({ mfa: true });
+  // a reviewer never publishes their own work (live-own-work.mjs proves the whole rule, with the superadmin's exception)
+  await svc.from("mcqs").update({ author_id: reviewer.id }).eq("id", mcq.id);
+  const chk = await R.get(`/admin/check/mcq/${mcq.id}`);
+  ok("reviewer sees NO Publish button on their own item", /someone else has to check/.test(chk.text) && !/>Publish</.test(chk.text));
+  await R.submit(`/admin/check/mcq/${mcq.id}`, 'value="' + mcq.id + '"', {}); // publish attempt (button absent => form absent)
+  const { data: still } = await svc.from("mcqs").select("status").eq("id", mcq.id).single();
+  ok("own item stays unpublished", still.status === "waiting_for_checking");
+  await svc.from("mcqs").update({ author_id: author.id }).eq("id", mcq.id);
+
   const q = await R.get("/admin/check");
   ok("reviewer sees the queue with the waiting MCQ", q.status === 200 && /TEST question stem/.test(q.text));
   ok("reviewer cannot open Students (404) or Settings", (await R.get("/admin/students")).status === 404);

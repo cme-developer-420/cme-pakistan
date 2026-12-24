@@ -361,3 +361,10 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Pictures: `docs/content-2026-12-24` (live site, TEST content). All TEST content of this run is deleted. The test questions used up public IDs to about CME-1105, and an ID is never used twice, so the first real question gets a higher number.
 - Windows with animation effects off (Faizan's computer) asks for reduced motion, so the reveal opens without movement there.
 - Not checked: a physical phone, Safari, Firefox, a Word document with real content of the team.
+
+## 24 Dec 2026, night: fast menu, and a superadmin publishes own work
+- Cause of the slow menu: every opened page sent up to 32 requests for the pages behind its links, which is no use for pages made fresh for each person; visited pages were forgotten after 30 seconds; and the loading sign came up at once. Now links fetch nothing by themselves (`components/Link.tsx`), the menu's own pages are made ready quietly after a page has settled, they are reused for 2 minutes, and the loading sign waits 0.2 s. An answered question refreshes the numbers (`scripts/live-fresh.mjs`).
+- Live site, `scripts/nav-click.mjs`, before → after (commit 0189be7), middle value and slowest: student 849 (1690) → 118 to 130 ms (223); admin 1161 (3217) → 151 ms (678); phone 525 (626) → 102 ms (111). Back after more than 2 minutes: 2239 → 1452 ms, both measured beside other work.
+- Migration 0024 (Faizan runs it): a superadmin may check and publish own MCQs, notes, mock exams, flashcards and changes. Authors and reviewers still cannot, in the server and in the database. A batch still needs 10% opened, at least 3, from everybody.
+- New suite: `scripts/live-own-work.mjs`. `db-proof` now has 237 checks.
+- The notes page said "Checked by a second person"; that is no longer always so, it now says "Checked by our team".

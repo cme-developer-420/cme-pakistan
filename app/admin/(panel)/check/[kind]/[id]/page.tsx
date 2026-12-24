@@ -65,7 +65,7 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     body = <CardView card={c as unknown as CardRow} />;
   } else notFound();
 
-  const mine = authorId === me.id;
+  const mine = authorId === me.id && me.role !== "superadmin"; // a superadmin may publish their own work
   return (
     <div className="stack">
       <Link href="/admin/check" className="back-link"><Icon name="back" size={16} /> Back to the list</Link>

@@ -64,7 +64,7 @@ export async function cardLifecycle(fd: FormData) {
   const me = await requireAdmin(op === "confirm" ? ["reviewer", "superadmin"] : ["author", "superadmin"]);
   const { data: c } = await db.from("flashcards").select("status, author_id, image_r2_key").eq("id", id).maybeSingle(); if (!c) return;
   const next: Record<string, [string[], string]> = { hide: [["published"], "hidden"], unhide: [["hidden"], "published"], recall: [["waiting_for_checking"], "draft"], remove: [["draft", "waiting_for_checking", "published", "hidden"], "removed"], restore: [["removed"], "hidden"] };
-  if (op === "confirm") { if (c.author_id !== me.id) await db.from("flashcards").update({ needs_check: false, reviewer_id: me.id }).eq("id", id); }
+  if (op === "confirm") { if (c.author_id !== me.id || me.role === "superadmin") await db.from("flashcards").update({ needs_check: false, reviewer_id: me.id }).eq("id", id); }
   else if (op === "purge" && c.status === "removed") {
     if (c.image_r2_key && r2Configured()) await r2Delete(c.image_r2_key);
     await db.from("flashcards").delete().eq("id", id);

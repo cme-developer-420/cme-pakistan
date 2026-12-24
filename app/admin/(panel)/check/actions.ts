@@ -14,7 +14,7 @@ type Kind = keyof typeof TABLE | "edit";
 
 export type CheckMsg = { error?: string };
 
-/** Publish. The database also refuses when the reviewer is the author (checked in triggers). */
+/** Publish. Authors and reviewers never publish their own work, a superadmin may; the database checks the same (0024). */
 export async function publishItem(fd: FormData) {
   const me = await requireAdmin(["reviewer", "superadmin"]);
   const kind = String(fd.get("kind")) as Kind, id = String(fd.get("id"));
@@ -23,7 +23,7 @@ export async function publishItem(fd: FormData) {
   if (kind === "edit") err = await applyEdit(id, me.id);
   else if (kind in TABLE) {
     const { data: row } = await db.from(TABLE[kind]).select("author_id").eq("id", id).single();
-    if (row?.author_id === me.id) err = "You wrote this, so someone else must publish it.";
+    if (row?.author_id === me.id && me.role !== "superadmin") err = "You wrote this, so someone else must publish it.";
     else {
       const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null, ...(kind === "card" && { needs_check: false }) }).eq("id", id).eq("status", "waiting_for_checking");
       if (error) err = error.message.replace(/^.*?: /, "");
@@ -62,7 +62,7 @@ export async function approveBatch(fd: FormData) {
   if (seen < need) redirect(`/admin/check?error=${encodeURIComponent(`Open at least ${need} questions from this batch first (you opened ${seen}).`)}`);
   let skipped = 0;
   for (const it of items) {
-    if (it.author_id === me.id) { skipped++; continue; }
+    if (it.author_id === me.id && me.role !== "superadmin") { skipped++; continue; }
     const { error } = await db.from("mcqs").update({ status: "published", reviewer_id: me.id }).eq("id", it.id);
     if (error) skipped++;
   }

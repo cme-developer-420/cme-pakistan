@@ -485,6 +485,33 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   const again = readFileSync("supabase/migrations/0023_mcq_key_point_diagram_topic_cards.sql", "utf8"); let e = null; try { await db.exec(again); } catch (x) { e = x.message; } ok("0023 can be run twice", !e, e ?? "");
 }
 
+// ---- a superadmin may publish their own work, nobody else (0024) ----
+{
+  const boss = "a0000000-0000-0000-0000-000000000009", sql = readFileSync("supabase/migrations/0024_superadmin_publishes_own.sql", "utf8");
+  await su(`insert into auth.users (id, raw_user_meta_data) values ($1, '{"name":"TEST boss"}')`, [boss]); await su(`update profiles set role='superadmin' where id=$1`, [boss]);
+  let e = null; try { await db.exec(sql); } catch (x) { e = x.message; } ok("0024 can be run twice", !e, e ?? "");
+  const tpc = (await su(`select id from topics where title='TEST topic' limit 1`))[0].id, T = { mcq: "mcqs", note: "notes", card: "flashcards", mock: "mock_exams", edit: "content_edits" };
+  const make = async (kind, who, state = "waiting_for_checking") => {
+    let id;
+    if (kind === "mcq") { id = await mkMcq(`own ${who}`); await su(`update mcqs set author_id=$2 where id=$1`, [id, who]); }
+    if (kind === "note") id = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'master','TEST own','k','ready','t',$2) returning id`, [tpc, who]))[0].id;
+    if (kind === "card") id = (await su(`insert into flashcards (topic_id, kind, front, back, author_id) values ($1,'qa','TEST own','TEST',$2) returning id`, [tpc, who]))[0].id;
+    if (kind === "mock") { id = (await su(`insert into mock_exams (title, question_count, time_limit_minutes, author_id) values ('TEST own',1,10,$1) returning id`, [who]))[0].id; await su(`insert into mock_exam_questions (mock_id, mcq_id, position) values ($1,$2,1)`, [id, m0]); }
+    if (kind === "edit") id = (await su(`insert into content_edits (target_kind, target_id, author_id, payload) values ('mcq',$1,$2,'{}') returning id`, [m0, who]))[0].id;
+    await su(`update ${T[kind]} set status=$2 where id=$1`, [id, state]); return id;
+  };
+  const pub = (kind, id, who) => suTry(`update ${T[kind]} set status='published', reviewer_id=$2 where id=$1`, [id, who]);
+  for (const kind of Object.keys(T)) {
+    const own = await make(kind, boss), r1 = await pub(kind, own, boss); ok(`0024: superadmin publishes own ${kind}`, !r1.error, r1.error);
+    for (const [name, who] of [["author", U.author], ["reviewer", U.reviewer]]) { const x = await make(kind, who), r2 = await pub(kind, x, who); ok(`${name} cannot publish own ${kind}`, /own content|different reviewer/.test(r2.error ?? ""), r2.error); }
+    ok(`${kind}: a draft of their own is not published without being sent first, and never without a reviewer`, kind === "edit" ? !!(await suTry(`update content_edits set status='published', reviewer_id=null where id=$1`, [await make(kind, boss)])).error : !!(await pub(kind, await make(kind, boss, "draft"), boss)).error && !!(await suTry(`update ${T[kind]} set status='published', reviewer_id=null where id=$1`, [await make(kind, boss)])).error);
+    if (kind !== "edit") { await su(`update ${T[kind]} set status='hidden' where id=$1`, [own]); ok(`own ${kind} can be hidden and shown again`, !(await suTry(`update ${T[kind]} set status='published' where id=$1`, [own])).error); }
+  }
+  const early = await make("note", U.author); await su(`update notes set status='hidden', reviewer_id=author_id where id=$1`, [early]); ok("hiding is no way round it: own work never published before stays refused", !!(await suTry(`update notes set status='published' where id=$1`, [early])).error);
+  const shut = await make("mcq", boss); await su(`update profiles set account_status='suspended' where id=$1`, [boss]); ok("a closed superadmin account publishes nothing", !!(await pub("mcq", shut, boss)).error);
+  await su(`update profiles set account_status='active', role='author' where id=$1`, [boss]); ok("a former superadmin is an author like any other", /own/.test((await pub("mcq", shut, boss)).error ?? ""));
+}
+
 // ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----
 if (process.argv.includes("--load")) {
   const N = 1200, PER = 100;

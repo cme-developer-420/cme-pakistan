@@ -95,7 +95,8 @@ database, less team work, and no silent data loss — designed to hold
 
 - Every delete = hide first, restore possible, purge later. Confirm
   destructive actions with the effect in one plain sentence.
-- Author ≠ reviewer: nobody publishes their own content.
+- Author ≠ reviewer: authors and reviewers never publish their own content;
+  a superadmin may (Faizan, 24 Dec 2026).
 - Backup location is **deferred until after the build** (Faizan,
   18 Dec 2026 night), like the email-sending service and error service
   (Sentry): placeholders only during the build, decide + demonstrated

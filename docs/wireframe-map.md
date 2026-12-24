@@ -128,7 +128,7 @@ Status: Real (needs migration 0020). Admin side: cards are written or AI-drafted
 **p11a Notes, subjects of a module**: `/notes?kind=…&module=…`. Title with three kind buttons at the right; breadcrumb; navy band (icon, module, "Block A, Revision notes"); Select a subject: 6 cards (icon, name, picture, arrow).
 
 ## Page 12
-**p12a Notes home**: `/notes`. Title; navy banner with picture and 3 points; two cards Master Notes / Revision Notes. "Expert reviewed" is kept as "Checked by a second person" (true: author is never the reviewer).
+**p12a Notes home**: `/notes`. Title; navy banner with picture and 3 points; two cards Master Notes / Revision Notes. "Expert reviewed" is kept as "Checked by our team" (true for everything published; a superadmin may check their own work since 24 Dec 2026).
 **p12b Notes, a block**: `/notes?kind=…&block=…`. Title; Block A/B/C tabs; breadcrumb; navy band with progress and counts; Select a module: cards with icon, counts, progress, arrow.
 
 ## Page 13

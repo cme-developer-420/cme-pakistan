@@ -40,7 +40,7 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
         {canEdit && <><Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 18px" }} href="/admin/content/mcqs/new">Add a question</Link>
           <Link className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href="/admin/content/mcqs/import">Import questions</Link></>}
       </GetForm>
-      {sp.imported && <p className="status-ok">{`${sp.imported} imported as drafts${Number(sp.skipped) ? `, ${sp.skipped} skipped` : ""}. Read them, then send them for checking. Someone else publishes them.`}</p>}
+      {sp.imported && <p className="status-ok">{`${sp.imported} imported as drafts${Number(sp.skipped) ? `, ${sp.skipped} skipped` : ""}. Read them, then send them for checking.`}</p>}
       {sp.sent && <p className="status-ok">{`${sp.sent} sent for checking.${Number(sp.left) ? ` ${sp.left} stayed drafts: they are not complete yet.` : ""}`}</p>}{sp.removed && <p className="status-ok">{`${sp.removed} removed.`}</p>}
       <form action={manyMcqs} className="stack">
       <div className="card table-wrap"><table className="t"><thead><tr>{drafts && <th><span className="sr-only">Choose</span></th>}<th>ID</th><th>Question</th><th>Topic</th><th>Status</th></tr></thead><tbody>

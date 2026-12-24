@@ -38,7 +38,8 @@ build it in the same clean style.
    Master Notes, Revision Notes, mock exams,
    free preview picker.
 3. **Check & Publish** — review queue. Author sends for checking;
-   a different person approves or sends back with a note.
+   a different person approves or sends back with a note. A superadmin may
+   also check and publish their own work (Faizan, 24 Dec 2026).
 4. **Students** — student list, plan/expiry, payments to verify,
    device reset, student reports (by MCQ ID), support notes.
 5. **Settings** — Talk number, bank/Easypaisa details, free preview
@@ -85,7 +86,7 @@ build it in the same clean style.
   Ready / Failed — try again" (retry button). "Failed" includes a PDF
   with no usable text layer: team re-uploads a text PDF.
 - **Edit, replace or move notes:** one form (kind, topic, title, new PDF).
-  For published notes the change waits for a second person; students keep
+  For published notes the change waits to be checked and published; students keep
   the old version until then. The replaced PDF is deleted. Search text and AI
   passages follow at once on publish, move, hide and delete.
 - **Mock exams:** Content → Mock exams → New mock: name, pick scope
@@ -108,10 +109,11 @@ build it in the same clean style.
 ### Check & Publish
 - Queue list: title, kind (MCQ/notes/chapter/mock), topic, author, date.
 - Open item → see it exactly as students will → **Publish** or
-  **Send back** with a short note. Author cannot publish own work —
-  their own items simply do not show a Publish button.
+  **Send back** with a short note. Authors and reviewers cannot publish
+  their own work: their own items simply do not show a Publish button. A
+  superadmin can (server and database check the role, migration 0024).
 - Bulk-imported drafts appear here grouped by import batch; reviewer can
-  approve a batch only after opening spot-checks (no blind bulk publish
+  approve a batch only after opening spot-checks (10%, at least 3; a superadmin too; no blind bulk publish
   of medical content without viewing — batch approve still records
   reviewer per item).
 
@@ -178,5 +180,5 @@ transaction ID, verifying admin) stays for audit/disputes. Replaced MCQ
 images delete the old file; removed notes purge R2 after grace; cleanup
 failures appear on Home. Bulk MCQ import reports bad rows and imports
 drafts only; a chapter is uploaded once and ticked to many topics.
-Delete always means hide first, purge later; author ≠ reviewer;
+Delete always means hide first, purge later; author ≠ reviewer (except a superadmin);
 Database/R2/AI connection status stays visible.

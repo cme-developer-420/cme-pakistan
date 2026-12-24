@@ -18,7 +18,7 @@ export function NoteForm({ topics, kinds, now }: { topics: TopicOption[]; kinds:
       <label>Title<input name="title" defaultValue={now.title} required maxLength={200} /></label>
       <label>{now.id ? "New PDF (leave empty to keep the current one)" : "PDF file (a text PDF, not pictures of pages)"}<input type="file" name="file" data-name="PDF file" accept="application/pdf" required={!now.id} /></label>
       <StillNeeded done={now.id ? "" : "Ready to be sent for checking."} />
-      {now.id ? <>{now.live && <p className="muted">Students keep seeing the current notes until someone else checks and publishes this change.</p>}<SubmitButton className="btn-primary" busy={now.live ? "Sending…" : "Saving…"} complete>{now.live ? "Send the change for checking" : "Save changes"}</SubmitButton></>
+      {now.id ? <>{now.live && <p className="muted">Students keep seeing the current notes until this change is checked and published.</p>}<SubmitButton className="btn-primary" busy={now.live ? "Sending…" : "Saving…"} complete>{now.live ? "Send the change for checking" : "Save changes"}</SubmitButton></>
         : <div className="inline-form"><SubmitButton className="btn-ghost" busy="Uploading…" name="intent" value="draft" complete>Save as draft</SubmitButton><SubmitButton className="btn-primary" busy="Uploading…" name="intent" value="submit" complete>Send for checking</SubmitButton></div>}
     </ActionForm>
   );

@@ -137,7 +137,7 @@ Settings in same clean style, no reference image):
     no decorative charts.
 21. Content: structure/topics/learning objectives, MCQs (+ID search,
     bulk import), Master and Revision Notes (one PDF, one topic), mock exams, free-preview picker, Removed list.
-22. Check & Publish: review queue, author cannot publish own work.
+22. Check & Publish: review queue, authors and reviewers cannot publish own work, a superadmin can.
 23. Students: payments to verify, student plan/expiry/usage, signup
     details (WhatsApp/college/university/year), device
     reset, manual plan grant/extend, suspend, reports by MCQ ID.

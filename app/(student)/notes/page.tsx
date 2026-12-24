@@ -24,7 +24,7 @@ export default async function Notes({ searchParams }: { searchParams: Promise<Sc
     <Fragment key="home">
       <PageHead icon="file" title="Notes" text="Read inside the website. Every note sits in its topic, next to its MCQs." />
       <div className="doors n2">{KINDS.map(([k, t, d]) => <DoorCard key={k} href={`/notes?kind=${k}`} card={k} title={t} text={<>{d}<span className="tags"><Tag icon="file">{out(k) ? plural(out(k), "note") : "None published yet"}</Tag></span></>} />)}</div>
-      <Strip items={[["layers", "Follows your curriculum", "Block, module, subject, topic"], ["shield", "Checked by a second person", "Before it opens here"], ["pen", "Highlight and write", "Your own notes beside the page"]]} />
+      <Strip items={[["layers", "Follows your curriculum", "Block, module, subject, topic"], ["shield", "Checked by our team", "Before it opens here"], ["pen", "Highlight and write", "Your own notes beside the page"]]} />
     </Fragment>);
 
   const [k, label, text, icon] = kind, { block, mod, subject } = scopeOf(cat, sp), items = cat.notes.filter((n) => n.kind === k), of = (ids: string[]) => items.filter((n) => ids.includes(n.topic_id));

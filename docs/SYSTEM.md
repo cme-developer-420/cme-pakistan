@@ -260,7 +260,7 @@ Summary:
   audit record.
 - Student list: plan, expiry, usage; wrong-content reports queue.
 - Orphan-content warnings; audit log; MFA for admins.
-- Author ≠ publisher enforced by role.
+- Author ≠ publisher enforced by role; only a superadmin may publish their own work.
 - Mock exam creation (scope/count/time, auto or hand-picked questions,
   publish/hide) — in Content.
 - Edit published = new version through review; old version stays live.
@@ -288,7 +288,7 @@ Summary:
 ## 6. Phase 2 — design-ready, do not build in Phase 1
 
 - **Flashcards:** written by the team, **no AI anywhere** (Faizan, 24 Dec
-  2026); a second person checks every card; no unreviewed card reaches
+  2026); every card is checked before it is published (a superadmin may check their own); no unreviewed card reaches
   students; **students never create cards/decks**. One fact per card;
   types: Q&A, cloze, image label, comparison; a picture is possible on each. A card needs only its topic; a
   link to its note or MCQ is optional, and editing that source flags the card; FSRS scheduling; Again/Hard/Good/Easy;
@@ -334,5 +334,5 @@ mobile speed (compression, prepared/lazy pages, dashboard cache), AI
 cost control (exact-match cache, published-only, short defaults, clear
 limit message), lean database rows and log pruning for 1,000–1,200
 users, team time savers (bulk import, chapter tick mapping, one-click
-verify), and safety defaults (hide-then-purge, author ≠ reviewer, daily
+verify), and safety defaults (hide-then-purge, author ≠ reviewer except a superadmin, daily
 backup, connection status on Admin Home).

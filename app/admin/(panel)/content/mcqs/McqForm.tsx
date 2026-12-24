@@ -53,7 +53,7 @@ export function McqForm({ topics, initial = {} }: { topics: string[]; initial?: 
           {initial.published ? "Send this change for checking" : "Send for checking"}
         </SubmitButton>
       </div>
-      {initial.published && <p className="muted">Students keep seeing the current version until someone else checks and publishes this change. The question ID stays the same.</p>}
+      {initial.published && <p className="muted">Students keep seeing the current version until this change is checked and published. The question ID stays the same.</p>}
     </ActionForm>
   );
 }

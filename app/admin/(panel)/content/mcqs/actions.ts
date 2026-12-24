@@ -98,7 +98,7 @@ export async function saveMcq(_: McqMsg, fd: FormData): Promise<McqMsg> {
   }
   if (cur.status === "published" || cur.status === "hidden") {
     if (!submit) return { error: "Changes to published questions must be sent for checking. Students keep seeing the current version until then." };
-    // Edit-as-new-version: students keep the old version live until a different person publishes this.
+    // Edit-as-new-version: students keep the old version live until this is checked and published.
     await db.from("content_edits").insert({
       target_kind: "mcq", target_id: id, author_id: me.id, status: "waiting_for_checking",
       payload: { ...fields, options: p.options, ...Object.fromEntries(MCQ_PICTURES.flatMap(([f]) => [[`new_${f}_key`, pics.keys[f] ?? null], [`remove_${f}`, fd.get(`remove_${f}`) === "on" && !pics.keys[f]]])) },

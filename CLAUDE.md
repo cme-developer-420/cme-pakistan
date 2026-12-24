@@ -277,6 +277,8 @@ compression, prepared/lazy note pages, dashboard caching; AI exact-match
 cache, published-only sources, short default answers, clear limit
 message; lean attempt rows (IDs + answers only) and log pruning so
 1,000–1,200 users hold; bulk MCQ import, 
-one-click payment verify; delete = hide then purge, author ≠ reviewer,
+one-click payment verify; delete = hide then purge, author ≠ reviewer
+(authors and reviewers never publish their own work; **a superadmin may
+check and publish their own**, Faizan 24 Dec 2026, migration 0024),
 daily backup (location decided after the build — see deferred
 services above), connection status on Admin Home.

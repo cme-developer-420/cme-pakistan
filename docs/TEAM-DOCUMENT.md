@@ -636,6 +636,7 @@ student's limit is reached. Student activity is stored leanly so the
 system holds 1,000–1,200 users. The team saves time with bulk MCQ
 import, uploading a chapter once and ticking it to many topics, and
 one-click payment verification. Nothing is deleted instantly — hide
-first, purge later — nobody publishes their own work, backups run
+first, purge later — authors and reviewers never publish their own work
+(a superadmin may), backups run
 daily, and Admin Home always shows whether database, storage and AI are
 connected. Detail: `OPTIMIZATION.md`.

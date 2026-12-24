@@ -10,7 +10,7 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
   const db = createAdminClient();
   const { data: e } = await db.from("content_edits").select("*").eq("id", editId).single();
   if (!e || e.status !== "waiting_for_checking") return "This change is no longer waiting.";
-  // Marking the edit published FIRST lets the database enforce reviewer != author.
+  // Marking the edit published FIRST lets the database enforce who may publish it (own work: superadmin only).
   const { error: pubErr } = await db.from("content_edits").update({ status: "published", reviewer_id: reviewerId }).eq("id", editId);
   if (pubErr) return pubErr.message.includes("different reviewer") ? "You wrote this change, so someone else must publish it." : "Could not publish.";
   const p = e.payload as Record<string, unknown>;
