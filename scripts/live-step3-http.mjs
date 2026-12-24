@@ -39,6 +39,7 @@ const L2 = new Jar(LAPTOP);
 r = await L2.login();
 ok("second laptop refused with clear message", /already signed in on another laptop/.test(r.text), r.status);
 ok("second laptop has no access", !(await loggedIn(L2)));
+ok("a refused login does not sign the first laptop out", await loggedIn(L1));
 const M1 = new Jar(PHONE);
 r = await M1.login();
 ok("one laptop + one mobile allowed (mobile login)", await loggedIn(M1));
@@ -48,6 +49,16 @@ ok("second mobile/iPad refused", /another mobile\/iPad/.test(r.text) && !(await 
 r = await L2.login({ replace: "on" });
 ok("sign-out-old-device flow: new laptop accepted", await loggedIn(L2));
 ok("old laptop is signed out server-side", !(await loggedIn(L1)));
+ok("the old laptop opening a page leaves the new laptop and the phone signed in", (await loggedIn(L2)) && (await loggedIn(M1)));
+// Log out by the real button in Settings: this device only, and its cookie is worth nothing afterwards.
+const copy = new Jar(PHONE); copy.c = { ...M1.c };
+const page = await (await M1.get("/settings")).text(), form = [...page.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => /Log out of this/.test(f)), out = new FormData();
+for (const m of form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)) out.set(m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+const left = await fetch(BASE + "/settings", { method: "POST", body: out, headers: { cookie: M1.hdr(), "user-agent": PHONE }, redirect: "manual" }); M1.eat(left);
+ok("Log out on the phone signs the phone out", /\/login/.test(left.headers.get("location") ?? "") && !(await loggedIn(M1)), left.status);
+ok("a copy of the phone's old cookie no longer works", !(await loggedIn(copy)));
+ok("the laptop stays signed in", await loggedIn(L2));
+await M1.login(); ok("the phone can log in again", (await loggedIn(M1)) && (await loggedIn(L2)));
 const { data: act } = await svc.from("devices").select("device_class").eq("student_id", uid).is("revoked_at", null);
 ok("exactly 1 laptop + 1 mobile active in DB", act.length === 2 && new Set(act.map((d) => d.device_class)).size === 2, JSON.stringify(act));
 

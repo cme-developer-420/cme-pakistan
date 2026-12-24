@@ -15,7 +15,7 @@ async function finishLogin(userId: string, replace: boolean, email: string): Pro
   const { data: profile, error } = await supabase.from("profiles").select("account_status, role")
     .eq("id", userId).maybeSingle();
   if (error) { // no answer from the database is not a suspension
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return { error: "We could not log you in just now. Please try again.", email };
   }
   if (!profile || profile.account_status !== "active") {
@@ -24,7 +24,7 @@ async function finishLogin(userId: string, replace: boolean, email: string): Pro
   }
   const dev = await registerDevice(userId, replace);
   if (!dev.ok) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" }); // this attempt only: the devices already signed in stay
     return {
       error: `This account is already signed in on another ${dev.deviceClass === "laptop" ? "laptop" : "mobile/iPad"}. Each account can use 1 laptop and 1 mobile/iPad.`,
       deviceClass: dev.deviceClass, email,
@@ -126,8 +126,9 @@ export async function warmUp(): Promise<void> {
   await createAdminClient().from("rate_hits").select("key", { head: true }).limit(1);
 }
 
+/** Ends the session of this device only. Supabase would otherwise sign the account out everywhere. */
 export async function logout() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }

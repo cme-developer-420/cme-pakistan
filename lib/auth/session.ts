@@ -43,7 +43,7 @@ export const requireViewer = cache(async function requireViewer(): Promise<Viewe
     redirect("/login?error=suspended");
   }
   if (!deviceOk) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" }); // the device that was replaced, not the one that took its place
     redirect("/login?error=device_signed_out");
   }
   return {
