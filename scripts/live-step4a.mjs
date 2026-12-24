@@ -90,7 +90,7 @@ try {
     `Nonexistent topic,TEST import notopic,a,b,c,d,A,ea,eb,ec,ed`,
     `"${topicLabel}",TEST import noexp,a,b,c,d,A,ea,,ec,ed`,
   ].join("\n");
-  const pv = await A2.submit("/admin/content/mcqs/import", 'name="file"', { file: new File([csv], "test.csv", { type: "text/csv" }) });
+  const pv = await A2.submit("/admin/content/mcqs/import", 'accept=".xlsx,.csv"', { file: new File([csv], "test.csv", { type: "text/csv" }) });
   ok("import preview flags duplicate, missing topic and missing explanation", /Duplicate question/.test(pv.text) && /Topic not found/.test(pv.text) && /Missing explanation/.test(pv.text) && /1 of 4 rows are fine/.test(pv.text.replace(/<!-- -->/g, "")), pv.text.match(/\d+ of \d+ rows[^<]*/)?.[0]);
 
   // team roles / settings

@@ -72,3 +72,31 @@ export class Session {
     this.eat(r); return { status: r.status, loc: r.headers.get("location"), text: await r.text() };
   }
 }
+
+/** The installed Chrome, driven without an extra dependency. `as(session)` signs the page in as that person. */
+export async function openBrowser() {
+  const { spawn } = await import("node:child_process"), { mkdtempSync, rmSync, writeFileSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), dir = mkdtempSync(join(tmpdir(), "cme-live-"));
+  const chrome = spawn(process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000).unref(); });
+  const ws = new WebSocket(url); await new Promise((x) => { ws.onopen = x; });
+  let n = 0; const wait = new Map(), errors = [];
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); else if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true }); };
+  let S;
+  const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n, t = setTimeout(() => rej(new Error(`no reply: ${method}`)), 30000); wait.set(id, (m) => { clearTimeout(t); m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result); }); ws.send(JSON.stringify({ id, method, params, sessionId: S })); });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" }); S = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+  await send("Page.enable"); await send("Runtime.enable"); await send("DOM.enable");
+  const size = (width = 1440, height = 900, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile }); await size();
+  const js = async (expression) => { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n in ${expression.slice(0, 160)}`); return r.result.value; };
+  const until = async (e, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await js(`!!(${e})`).catch(() => false)) return true; return false; };
+  return {
+    js, until, size, sleep, errors, send, text: () => js("document.querySelector('main').innerText"),
+    as: async (who) => { await send("Network.clearBrowserCookies"); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }); },
+    open: async (p) => { await send("Page.navigate", { url: BASE + p }); const r = await until("document.readyState === 'complete' && document.querySelector('main') && !document.querySelector('.sk')"); await sleep(900); return r; }, // the page is live once React has taken over
+    press: (t, root = "main") => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${root} button`)})].find((x) => x.innerText.trim().startsWith(${JSON.stringify(t)}) && !x.disabled); b?.click(); return !!b; })()`),
+    fill: (sel, v) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : e.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`),
+    file: async (sel, path) => { const { root } = await send("DOM.getDocument"), { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: sel }); await send("DOM.setFileInputFiles", { nodeId, files: [path] }); await sleep(200); },
+    shot: async (path, whole) => { const h = whole ? Math.min(6000, await js("document.documentElement.scrollHeight")) : 0; const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 74, ...(whole && { captureBeyondViewport: true, clip: { x: 0, y: 0, width: await js("innerWidth"), height: h, scale: 1 } }) }); writeFileSync(path, Buffer.from(data, "base64")); },
+    close: async () => { ws.close(); chrome.kill(); await sleep(700); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* Chrome still holds it */ } },
+  };
+}

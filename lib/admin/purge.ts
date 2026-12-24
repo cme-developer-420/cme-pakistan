@@ -1,6 +1,16 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Delete } from "@/lib/r2";
 
+/** Permanently remove a question: its text, options, explanations and pictures. The row and its public ID stay, so nothing dangles. */
+export async function purgeMcq(id: string) {
+  const db = createAdminClient(), { data: m } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key").eq("id", id).eq("status", "removed").is("purged_at", null).maybeSingle();
+  if (!m) return false;
+  for (const key of [m.image_r2_key, m.explanation_image_r2_key]) if (key) await r2Delete(key);
+  await db.from("mcq_options").delete().eq("mcq_id", id);
+  await db.from("mcqs").update({ stem: "[deleted]", key_point: null, image_r2_key: null, explanation_image_r2_key: null, purged_at: new Date().toISOString() }).eq("id", id);
+  return true;
+}
+
 /**
  * Permanently remove a note: its R2 file, extracted text and AI passages.
  * The row stays (marked purged) so history, audit and bookmarks never dangle. Idempotent.

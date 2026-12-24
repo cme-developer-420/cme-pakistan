@@ -12,13 +12,28 @@ const State = createContext<{ pending: boolean; pressed: string | null; missing:
 const nameOf = (el: Element) => (el.getAttribute("data-name") ?? el.closest("fieldset[data-name]")?.getAttribute("data-name") ?? el.closest("label")?.firstChild?.textContent ?? el.getAttribute("aria-label") ?? "").replace(/\s*\(.*?\)\s*$/, "").trim();
 const missingIn = (form: HTMLFormElement) => [...new Set([...form.elements].flatMap((el) => ("validity" in el && !(el as HTMLInputElement).validity.valid ? [(el as HTMLInputElement).validity.customError ? (el as HTMLInputElement).validationMessage : nameOf(el)] : [])))].filter(Boolean);
 
+const PART = 4 * 1024 * 1024;
+/** A file the host would refuse for its size goes up in parts first; the form then only names them. Sent once per file. */
+async function sendParts(fd: FormData, to: string, sent: Map<string, string>, progress: (pct: number) => void) {
+  for (const [name, f] of [...fd]) if (f instanceof File && f.size > PART / 2) {
+    const is = `${f.name}:${f.size}:${f.lastModified}`; let ref = sent.get(is);
+    if (!ref) {
+      const id = crypto.randomUUID(), n = Math.ceil(f.size / PART);
+      for (let i = 0; i < n; i++) { progress(Math.round((i / n) * 100)); const r = await fetch(`${to}?id=${id}&n=${i}`, { method: "POST", body: f.slice(i * PART, (i + 1) * PART) }); if (!r.ok) throw new Error(String(r.status)); }
+      sent.set(is, (ref = JSON.stringify({ id, n, name: f.name, type: f.type })));
+    }
+    fd.delete(name); fd.set(`${name}_parts`, ref);
+  }
+}
+
 /**
  * A form that answers. The pressed button turns at once and cannot be pressed twice, what was typed stays when the server
  * says no, and the answer appears next to the button. A SubmitButton with `complete` waits until every field is right.
  * `check` runs on every change for rules one field cannot know alone (it may call setCustomValidity).
+ * `bigFiles` is the address that takes the parts of a big file.
  */
-export function ActionForm<S extends FormMsg>({ action, children, check, foot = true, clear, ...rest }: { action: (s: S, fd: FormData) => Promise<S>; children: ReactNode | ((s: S) => ReactNode); check?: (form: HTMLFormElement) => void; foot?: boolean; clear?: boolean } & Omit<ComponentProps<"form">, "action" | "children">) {
-  const [msg, send, pending] = useActionState(action, {} as Awaited<S>), [pressed, setPressed] = useState<string | null>(null), [missing, setMissing] = useState<string[] | null>(null), box = useRef<HTMLFormElement>(null);
+export function ActionForm<S extends FormMsg>({ action, children, check, foot = true, clear, bigFiles, ...rest }: { action: (s: S, fd: FormData) => Promise<S>; children: ReactNode | ((s: S) => ReactNode); check?: (form: HTMLFormElement) => void; foot?: boolean; clear?: boolean; bigFiles?: string } & Omit<ComponentProps<"form">, "action" | "children">) {
+  const [msg, send, sending] = useActionState(action, {} as Awaited<S>), sent = useRef(new Map<string, string>()), [up, setUp] = useState<number | "failed" | null>(null), pending = sending || typeof up === "number", [pressed, setPressed] = useState<string | null>(null), [missing, setMissing] = useState<string[] | null>(null), box = useRef<HTMLFormElement>(null);
   const look = () => { const f = box.current; if (!f) return; check?.(f); const now = missingIn(f); setMissing((was) => (was && was.join() === now.join() ? was : now)); };
   // After the server has answered: a form for adding things empties itself, and the fields are looked at again.
   useEffect(() => { if (clear && msg.ok) box.current?.reset(); look(); }, [msg]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -26,11 +41,14 @@ export function ActionForm<S extends FormMsg>({ action, children, check, foot = 
     <form {...rest} ref={box} action={send} onInput={look} onChange={look} onSubmit={(e) => {
       e.preventDefault(); if (pending) return;
       const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null, fd = new FormData(e.currentTarget, by);
-      setPressed(by?.value || null); startTransition(() => send(fd));
+      setPressed(by?.value || null);
+      if (!bigFiles) return startTransition(() => send(fd));
+      setUp(0); sendParts(fd, bigFiles, sent.current, setUp).then(() => { startTransition(() => send(fd)); setUp(null); }, () => setUp("failed"));
     }}>
       <State value={{ pending, pressed, missing }}>
         {typeof children === "function" ? children(msg as S) : children}
-        {foot && <FormAnswer msg={msg} />}
+        {typeof up === "number" && up > 0 && <p className="needs" role="status">{`Uploading the file: ${up}%`}</p>}
+        {foot && <FormAnswer msg={up === "failed" ? { error: "The file did not arrive. Check your connection and press the button again." } : msg} />}
       </State>
     </form>);
 }

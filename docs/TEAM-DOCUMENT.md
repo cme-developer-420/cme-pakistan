@@ -377,8 +377,9 @@ Check & Publish, Students, Settings)
 - Enter and manage the full structure: years, blocks, modules, subjects,
   topics and KMU learning objectives.
 - Upload textbook-note chapters and tick the topics each chapter covers.
-- Bulk-import MCQs from a spreadsheet with a topic column, with duplicate
-  and missing-topic checks before publishing.
+- Import MCQs from a Word document, one for each topic, written like the
+  template in the panel, with pictures. A preview names every mistake before
+  anything is saved. A spreadsheet with a topic column works too.
 - Tag content by structure and by plan (free preview vs paid).
 - Verify payments and activate plans from a payment queue.
 - See student plan, expiry and usage; handle wrong-content reports.
@@ -407,9 +408,8 @@ marketing happen only after Phase 2.
 
 Flashcards are premium, team-made content:
 
-- The AI drafts cards in batch inside the admin panel from a note or MCQ
-  explanation. The team reviews **every** card — approve, edit or reject.
-  No unreviewed card ever reaches students.
+- The team writes every card in the admin panel. No AI is used. A second
+  person checks **every** card. No unchecked card ever reaches students.
 - **Students never create their own flashcards.** The benefit is in
   reviewing cards, not making them, and student-made cards can carry errors.
   There is no "create custom deck" anywhere in CME.
@@ -417,7 +417,7 @@ Flashcards are premium, team-made content:
   answer with a short reason on the back. Card types: question-answer,
   cloze deletion (fill the blank), image label for anatomy/OSPE, and
   comparison cards.
-- Every card links to its source note or MCQ; editing a note flags its
+- A card can link to its source note or MCQ; editing that note flags its
   cards for review.
 - Review scheduling uses FSRS, the open-source scheduler behind Anki: hard
   cards return sooner, easy cards later, with a daily new-card cap so

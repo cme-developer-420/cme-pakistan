@@ -10,14 +10,14 @@ export function ImportForm() {
   const good = pv.rows?.filter((r) => r.problems.length === 0).length ?? 0;
   return (
     <div className="stack">
-      <form action={pvAction} className="card form">
-        <p>Columns needed: <code>topic, question, option_a, option_b, option_c, option_d, (option_e), correct, explanation_a … explanation_d, (explanation_e), (difficulty), (source)</code>. Use the topic’s full path or its exact name. <b>Nothing is published automatically</b> — good rows become drafts.</p>
+      <form action={pvAction} className="form">
+        <p>Columns needed: <code>topic, question, option_a, option_b, option_c, option_d, (option_e), correct, explanation_a … explanation_d, (explanation_e), (key_point), (difficulty), (source)</code>. Use the topic’s full path or its exact name. <b>Nothing is published automatically</b> — good rows become drafts.</p>
         <label>Excel (.xlsx) or CSV file<input type="file" name="file" accept=".xlsx,.csv" required /></label>
         <SubmitButton className="btn-primary" busy="Checking…">Check the file</SubmitButton>
         {pv.error && <p className="error" role="alert">{pv.error}</p>}
       </form>
       {pv.rows && (
-        <section className="card">
+        <section>
           <h2>{`${good} of ${pv.rows.length} rows are fine`}</h2>
           <div className="table-wrap"><table className="t"><thead><tr><th>Row</th><th>Question</th><th>Problem</th></tr></thead><tbody>
             {pv.rows.map((r) => <tr key={r.line}><td>{r.line}</td><td>{r.stem.slice(0, 80)}</td><td className={r.problems.length ? "error" : "status-ok"}>{r.problems.join("; ") || "OK"}</td></tr>)}

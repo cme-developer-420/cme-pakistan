@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { indexSource } from "@/lib/ai/chunks";
 import { applyNote, type NoteChange } from "@/lib/admin/publish";
+import { fileFrom } from "@/lib/admin/parts";
 import { readPdf } from "@/lib/pdf";
 import { purgeFile } from "@/lib/admin/purge";
 import { r2Configured, r2Delete, r2Get, r2Put } from "@/lib/r2";
@@ -24,9 +25,9 @@ async function detailsFrom(fd: FormData): Promise<{ error: string } | { title: s
   return data ? { title, kind, topic_id: data.id } : { error: "Choose the topic these notes belong to." };
 }
 
-async function pdfFrom(fd: FormData) {
-  const f = fd.get("file");
-  if (!(f instanceof File) || f.size === 0) return null;
+async function pdfFrom(fd: FormData, owner: string) {
+  const f = await fileFrom(fd, "file", owner);
+  if (!f) return null;
   const bytes = new Uint8Array(await f.arrayBuffer());
   return { bytes, info: await readPdf(bytes) };
 }
@@ -37,7 +38,7 @@ export async function createNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   if (!r2Configured()) return { error: NOT_SET };
   const d = await detailsFrom(fd);
   if ("error" in d) return d;
-  const up = await pdfFrom(fd);
+  const up = await pdfFrom(fd, me.id);
   if (!up) return { error: "Please choose a PDF file." };
   const id = randomUUID(), key = `notes/${id}.pdf`;
   await r2Put(key, up.bytes, "application/pdf");
@@ -62,7 +63,7 @@ export async function saveNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   const d = await detailsFrom(fd);
   if ("error" in d) return d;
   const change: NoteChange = { ...(d.title !== cur.title && { title: d.title }), ...(d.kind !== cur.kind && { kind: d.kind }), ...(d.topic_id !== cur.topic_id && { topic_id: d.topic_id }) };
-  const up = await pdfFrom(fd);
+  const up = await pdfFrom(fd, me.id);
   if (up) {
     if (!r2Configured()) return { error: NOT_SET };
     if (!up.info.ok) return { error: up.info.error ?? "Unreadable PDF." };

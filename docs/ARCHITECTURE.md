@@ -85,7 +85,9 @@ every table, default deny. Indicative tables — keep names clear, add
 - `mcqs` — topic_id, **public_id** (unique, visible, format `CME-1042`;
   assigned on first publish, never changed, never reused; student error
   reports and admin search use it; separate from internal UUID), stem,
-  image R2 key (nullable), difficulty/source tags
+  image R2 key (nullable), key point and explanation diagram R2 key (nullable,
+  0023; not granted to students, sent by the server after the answer),
+  difficulty/source tags
   (nullable, team-supplied), status, plan_tag, author_id, reviewer_id,
   content_version.
 - `mcq_options` — mcq_id, label, text, is_correct, explanation, order.
@@ -122,7 +124,7 @@ every table, default deny. Indicative tables — keep names clear, add
   answer, sources, model name used. Never store secrets.
 
 ### Phase 2-ready (tables or reserved design, no UI in Phase 1)
-- `flashcards` (topic_id, source note/mcq, type, front, back, status,
+- `flashcards` (topic_id, optional source note or mcq, type, front, back, status,
   author/reviewer), `flashcard_reviews` (student, card, FSRS state, due).
 - `own_notes`, `study_plans`/`study_plan_days`, `ospe_stations`,
   `past_papers`, `gamification_points`. Create only when Phase 2 starts;

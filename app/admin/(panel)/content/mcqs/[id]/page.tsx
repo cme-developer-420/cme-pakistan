@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mcqPreview } from "@/lib/admin/preview";
+import { McqPreview } from "../McqPreview";
 import { topicOptions } from "@/lib/admin/hierarchy";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { McqForm } from "../McqForm";
@@ -17,7 +19,7 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
   if (!m) notFound();
   const topics = await topicOptions();
   const topic = topics.find((t) => t.id === m.topic_id)?.label ?? "";
-  const canEdit = viewer.role === "author" || viewer.role === "superadmin";
+  const shown = await mcqPreview(m, m.mcq_options ?? []), canEdit = viewer.role === "author" || viewer.role === "superadmin";
   const options = [...(m.mcq_options ?? [])].sort((a: { position: number }, b: { position: number }) => a.position - b.position);
   const life = (op: string, label: string, danger = false) => (
     <form action={mcqLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} />
@@ -34,8 +36,8 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
       {sp.edit && <p className="status-ok">Your change was sent for checking. Students still see the current version.</p>}
       {m.review_note && <p className="notice">{`Reviewer’s note: ${m.review_note ?? ""}`}</p>}
       {canEdit && (m.status === "draft" || m.status === "published" || m.status === "hidden")
-        ? <McqForm topics={topics.map((t) => t.label)} initial={{ id, topic, stem: m.stem, difficulty: m.difficulty, source_tag: m.source_tag, has_image: m.has_image, options, published: m.status !== "draft" }} />
-        : <div className="card"><p>{m.stem}</p><ul className="list">{options.map((o: { id: string; label: string; text: string }) => <li key={o.id}>{`${o.label}. ${o.text}`}</li>)}</ul></div>}
+        ? <McqForm topics={topics.map((t) => t.label)} initial={{ id, topic, stem: m.stem, difficulty: m.difficulty, source_tag: m.source_tag, key_point: m.key_point, image: shown.image?.url, explanation_image: shown.answer.image?.url, options, published: m.status !== "draft" }} />
+        : <div className="card"><McqPreview {...shown} /></div>}
       {canEdit && (
         <div className="inline-form" style={{ marginTop: 16 }}>
           {m.status === "published" && life("hide", "Hide from students")}

@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Icon } from "@/components/Icon";
 import { CARD_KINDS, sourceOptions } from "@/lib/admin/cards";
+import { topicOptions } from "@/lib/admin/hierarchy";
 import { requireAdmin } from "@/lib/auth/admin";
+import { r2Configured, r2SignedUrl } from "@/lib/r2";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cardLifecycle } from "../actions";
 import { CardForm } from "../CardForms";
@@ -21,7 +23,7 @@ export default async function EditCard({ params, searchParams }: { params: Promi
       <div className="stack">{sp.saved && <p className="status-ok">Saved.</p>}{c.review_note && <p className="notice">{`Reviewer’s note: ${c.review_note}`}</p>}
         {c.needs_check && <div className="notice"><p>The source of this card changed after it was checked. Compare the card with the source, then change it or confirm it.</p>{v.role !== "author" && (c.author_id !== v.id ? life("confirm", "The card is still right", "You compared this card with its changed source?") : <p>You wrote this card, so someone else has to confirm it.</p>)}</div>}
         <CardView card={c} />
-        {editable && <CardForm key={c.status} sources={await sourceOptions()} kinds={CARD_KINDS} initial={{ id, kind: c.kind, front: c.front, back: c.back, source: c.note_id ? `note:${c.note_id}` : "", mcq: c.mcqs?.public_id ?? "", hasImage: !!c.image_r2_key, live: c.status !== "draft" }} />}
+        {editable && <CardForm key={c.status} topics={await topicOptions()} sources={await sourceOptions()} kinds={CARD_KINDS} initial={{ id, kind: c.kind, front: c.front, back: c.back, topic: c.topic_id, source: c.note_id ? `note:${c.note_id}` : "", mcq: c.mcqs?.public_id ?? "", image: c.image_r2_key && r2Configured() ? await r2SignedUrl(c.image_r2_key, 600) : undefined, live: c.status !== "draft" }} />}
         {canEdit && <div className="inline-form">{c.status === "published" && life("hide", "Hide from students")}{c.status === "hidden" && life("unhide", "Show to students again")}{c.status === "waiting_for_checking" && life("recall", "Take back to draft")}{c.status === "removed" ? life("restore", "Restore") : life("remove", "Remove", "Remove this card? Students stop seeing it at once. You can restore it for a few days before it is deleted for good.")}</div>}
       </div></>);
 }

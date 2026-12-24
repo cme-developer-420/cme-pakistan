@@ -31,7 +31,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
   const edit = (level: string, n: Node, i: number, all: Node[], canDelete: boolean) => canEdit && <NodeEditor key={n.id + n.title + n.status} level={level} id={n.id} title={n.title} status={n.status} first={i === 0} last={i === all.length - 1} canDelete={canDelete} />;
   return (
     <div className="stack">
-      <p className="muted">Open a subject to add a topic. Open a topic to rename, move, hide or delete it, and to add its notes. When something already has content, hide it instead of deleting it.</p>
+      <p className="muted">Open a subject to add a topic. Open a topic to rename, move, hide or delete it, and to add its notes, MCQs and flashcards. When something already has content, hide it instead of deleting it.</p>
       {byPos((data ?? []) as unknown as Year[]).map((y) => (
         <section key={y.id} className="card nodes">
           <h2>{y.title}</h2>
@@ -53,7 +53,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
                           <summary><span>{t.title}</span> {hidden(t)} {KINDS.map((k) => badge(t, k))}</summary>
                           {edit("topic", t, ti, ts, true)}
                           <ul className="node-notes">{of(t).map((n) => <li key={n.id}><Link href={`/admin/content/notes/${n.id}`}><b>{n.title}</b></Link><span className="muted">{NOTE_KIND[n.kind]}</span><span className={`status-pill ${n.status}`}>{n.status.replaceAll("_", " ")}</span></li>)}</ul>
-                          {canEdit && <div className="inline-form">{KINDS.map(([k, l]) => <Link key={k} className="btn-ghost" href={`/admin/content/notes/new?topic=${t.id}&kind=${k}`}>{`Add ${l}`}</Link>)}</div>}
+                          {canEdit && <div className="inline-form">{KINDS.map(([k, l]) => <Link key={k} className="btn-ghost" href={`/admin/content/notes/new?topic=${t.id}&kind=${k}`}>{`Add ${l}`}</Link>)}<Link className="btn-ghost" href={`/admin/content/mcqs/import?topic=${t.id}`}>Import MCQs from Word</Link><Link className="btn-ghost" href={`/admin/content/flashcards/new?topic=${t.id}`}>Add a flashcard</Link></div>}
                           {canEdit ? <ObjectivesEditor id={t.id} objectives={t.learning_objectives ?? []} /> : <ul>{(t.learning_objectives ?? []).map((o) => <li key={o}>{o}</li>)}</ul>}
                         </details>
                       ))}

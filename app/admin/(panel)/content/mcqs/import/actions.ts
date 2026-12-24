@@ -32,7 +32,7 @@ export async function commitImport(_: PreviewState, fd: FormData): Promise<Previ
   let imported = 0;
   for (const r of good) {
     const { data: m, error } = await db.from("mcqs").insert({
-      topic_id: r.topicId, stem: r.stem, difficulty: r.difficulty, source_tag: r.sourceTag, author_id: me.id, status: "draft", import_batch_id: batch?.id,
+      topic_id: r.topicId, stem: r.stem, difficulty: r.difficulty, source_tag: r.sourceTag, key_point: r.keyPoint, author_id: me.id, status: "draft", import_batch_id: batch?.id,
     }).select("id").single();
     if (error || !m) continue;
     await db.from("mcq_options").insert(r.options.map((o, i) => ({ ...o, mcq_id: m.id, position: i })));

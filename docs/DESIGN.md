@@ -178,7 +178,12 @@ Removed); phone-usable for payments and publishing.
   wrong, current, bookmarked, unanswered); tapping a number jumps to
   that question without losing answers.
 - MCQ answering: in Tutor the explanation appears only after the
-  student selects an option, and notes stay hidden behind the
+  student selects an option. Then (24 Dec 2026, `components/McqOptions.tsx`)
+  the right option turns green, a wrong pick red, the explanation opens under
+  each option one after the other, the right one with its diagram, and the key
+  point stands below in its own card. Each can be closed and opened. No shake;
+  still with reduced motion. Practice and Mock reviews and the admin preview
+  use the same component. Notes: they stay hidden behind the
   "Open notes" button until clicked (opening them before answering =
   assisted attempt); none until end in Practice/Mock. Flag/bookmark/confidence controls reachable one-handed
   on mobile.

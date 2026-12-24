@@ -1,12 +1,11 @@
 import { requireAdmin } from "@/lib/auth/admin";
 import { CARD_KINDS, sourceOptions } from "@/lib/admin/cards";
-import { aiConfigured } from "@/lib/ai/provider";
-import { CardForm, DraftForm } from "../CardForms";
+import { topicOptions } from "@/lib/admin/hierarchy";
+import { CardForm } from "../CardForms";
 
-export const maxDuration = 120; // drafting waits for the AI
-
-export default async function NewCard() {
+/** Opened from a topic, the topic is already chosen. */
+export default async function NewCard({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
   await requireAdmin(["author", "superadmin"]);
-  const sources = await sourceOptions();
-  return <div className="stack"><h2>Add flashcards</h2>{aiConfigured() ? <DraftForm sources={sources} /> : <p className="notice">AI is not set up, so cards can only be written by hand.</p>}<h2>Write one card</h2><CardForm sources={sources} kinds={CARD_KINDS} /></div>;
+  const [topics, sources] = await Promise.all([topicOptions(), sourceOptions()]), at = (await searchParams).topic;
+  return <div className="stack"><h2>Add a flashcard</h2><CardForm topics={topics} topic={topics.find((t) => t.id === at)?.id} sources={sources} kinds={CARD_KINDS} /></div>;
 }

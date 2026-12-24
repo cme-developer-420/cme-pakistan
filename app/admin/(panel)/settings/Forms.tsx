@@ -24,16 +24,6 @@ export function ContactForm({ s }: { s: S }) {
     </ActionForm>);
 }
 
-export function FlashcardForm({ s }: { s: S }) {
-  return (
-    <ActionForm action={saveSettings} className="card form" aria-label="Flashcards">
-      <h2>Flashcards</h2>
-      <p className="muted">How many cards a student may start for the first time each day. Cards that come back for review are not limited. While this is empty, no card can be published.</p>
-      <label>New flashcards a day<input name="flashcard_new_per_day" type="number" min={1} max={999} defaultValue={s.flashcard_new_per_day} /></label>
-      <div className="code-row"><Code /><SubmitButton className="btn-primary" busy="Saving…" complete>Save</SubmitButton></div>
-    </ActionForm>);
-}
-
 /** The team: who, which role, and which devices may skip the code. */
 export function TeamForms({ team, roles }: { team: Member[]; roles: [string, string, string][] }) {
   const options = (out: string) => <>{roles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}{out && <option value="student">{out}</option>}</>;

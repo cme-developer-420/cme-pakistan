@@ -72,5 +72,5 @@ export default async function Flashcards({ searchParams }: { searchParams: Promi
       {locked}
       <Tabs label="Flashcards" at={tab[0]} items={TABS.map(([key, icon, label]) => ({ key, icon, label, href: key ? `/flashcards?show=${key}` : "/flashcards" }))} />
       <Fragment key={tab[0]}>{body}</Fragment>
-      <Strip items={[["target", "Active recall", "Answer first, then turn the card"], ["refresh", "Hard cards return sooner", "Easy ones wait longer"], ["layers", "Follows your curriculum", "Block, module, subject, topic"], ["shield", "Checked by a second person", "Every card has its source"]]} /></Fragment>);
+      <Strip items={[["target", "Active recall", "Answer first, then turn the card"], ["refresh", "Hard cards return sooner", "Easy ones wait longer"], ["layers", "Follows your curriculum", "Block, module, subject, topic"], ["shield", "Checked by a second person", "Written by the CME team"]]} /></Fragment>);
 }

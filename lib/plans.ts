@@ -1,11 +1,12 @@
-/** Locked plan limits (CLAUDE.md). Enforced server-side; the browser never decides. */
+/** Locked plan limits (CLAUDE.md). Enforced server-side; the browser never decides.
+ *  newCardsDaily: flashcards started for the first time in a day. Due reviews have no limit. Not named to students as a number. */
 export type Plan = "free" | "monthly" | "yearly";
 
 export const PLAN_CONFIG = {
-  free: { label: "Free", pricePkr: 0, aiDaily: 0, aiMonthly: 0 },
-  monthly: { label: "Monthly", pricePkr: 500, aiDaily: 10, aiMonthly: 200 },
-  yearly: { label: "Yearly", pricePkr: 1500, aiDaily: 30, aiMonthly: 600 },
-} as const satisfies Record<Plan, { label: string; pricePkr: number; aiDaily: number; aiMonthly: number }>;
+  free: { label: "Free", pricePkr: 0, aiDaily: 0, aiMonthly: 0, newCardsDaily: 0 },
+  monthly: { label: "Monthly", pricePkr: 500, aiDaily: 10, aiMonthly: 200, newCardsDaily: 15 },
+  yearly: { label: "Yearly", pricePkr: 1500, aiDaily: 30, aiMonthly: 600, newCardsDaily: 30 },
+} as const satisfies Record<Plan, { label: string; pricePkr: number; aiDaily: number; aiMonthly: number; newCardsDaily: number }>;
 
 /** Student-facing AI wording: sell the benefit, never show the limit numbers (they stay enforced above). */
 export const AI_PITCH = {

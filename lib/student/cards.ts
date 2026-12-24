@@ -1,6 +1,5 @@
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { AGAIN_MINUTES, outcomes, type Memory, type Rating, type Step } from "@/lib/student/fsrs";
 import type { Catalog } from "@/lib/student/catalog";
 import { idsIn, scopeOf, type ScopeParams } from "@/lib/student/scope";
@@ -33,13 +32,6 @@ export const myReviews = cache(async (studentId: string): Promise<Review[]> => {
     if ((data?.length ?? 0) < 1000) return out;
   }
 });
-
-/** New cards a student may start each day: an admin setting. null = the team has not decided it, so no new card is started. */
-export async function newPerDay(): Promise<number | null> {
-  const { data } = await (await createClient()).from("site_settings").select("value").eq("key", "flashcard_new_per_day").maybeSingle();
-  const n = parseInt(data?.value ?? "", 10);
-  return Number.isInteger(n) && n >= 0 ? n : null;
-}
 
 export type CardTally = { cards: number; seen: number; due: number; fresh: number };
 export function tally(counts: Map<string, number>, reviews: Review[], topics: string[], now = nowMs()): CardTally {

@@ -24,7 +24,6 @@ export async function publishItem(fd: FormData) {
   else if (kind in TABLE) {
     const { data: row } = await db.from(TABLE[kind]).select("author_id").eq("id", id).single();
     if (row?.author_id === me.id) err = "You wrote this, so someone else must publish it.";
-    else if (kind === "card" && !(await db.from("site_settings").select("value").eq("key", "flashcard_new_per_day").maybeSingle()).data?.value) err = "Set the number of new flashcards a day in Settings first. Without it no student can start a card.";
     else {
       const { error } = await db.from(TABLE[kind]).update({ status: "published", reviewer_id: me.id, review_note: null, ...(kind === "card" && { needs_check: false }) }).eq("id", id).eq("status", "waiting_for_checking");
       if (error) err = error.message.replace(/^.*?: /, "");
@@ -43,8 +42,7 @@ export async function sendBack(fd: FormData) {
   const db = createAdminClient();
   if (kind === "edit") {
     const { data: e } = await db.from("content_edits").update({ status: "sent_back", review_note: note, reviewer_id: me.id }).eq("id", id).eq("status", "waiting_for_checking").select("payload").maybeSingle();
-    const file = e?.payload.r2_key ?? e?.payload.new_image_key; // the upload of a change that is not used
-    if (file && r2Configured()) await r2Delete(file);
+    for (const file of [e?.payload.r2_key, e?.payload.new_image_key, e?.payload.new_explanation_image_key]) if (file && r2Configured()) await r2Delete(file); // the uploads of a change that is not used
   }
   else if (kind in TABLE) await db.from(TABLE[kind]).update({ status: "draft", review_note: note }).eq("id", id).eq("status", "waiting_for_checking");
   await audit(me.id, "review.sent_back", kind, id, { note });

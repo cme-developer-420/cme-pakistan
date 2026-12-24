@@ -2,7 +2,7 @@ import { pktDayTime } from "@/lib/time";
 import { requireAdmin, ROLE_NAME, type AdminRole } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { connectionStatus, connLabel } from "@/lib/admin/status";
-import { ContactForm, FlashcardForm, TeamForms, type Member } from "./Forms";
+import { ContactForm, TeamForms, type Member } from "./Forms";
 
 const SENTENCES: Record<string, string> = {
   "content.published": "published", "content.hidden": "hid", "content.removed": "removed",
@@ -40,7 +40,6 @@ export default async function SettingsPage() {
       <div className="page-head"><h1>Settings</h1></div>
       <div className="stack">
         <ContactForm s={s} />
-        <FlashcardForm s={s} />
         <section className="card" aria-label="Team members and roles">
           <h2>Team members and roles</h2>
           <TeamForms team={team} roles={(["superadmin", "author", "reviewer", "operations"] as AdminRole[]).map((r) => [r, ROLE_NAME[r], GUIDE[r]])} />

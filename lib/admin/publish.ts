@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MCQ_PICTURES } from "@/lib/admin/images";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { indexSource } from "@/lib/ai/chunks";
 
@@ -15,18 +16,17 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
   const p = e.payload as Record<string, unknown>;
 
   if (e.target_kind === "mcq") {
-    const { data: cur } = await db.from("mcqs").select("image_r2_key, content_version").eq("id", e.target_id).single();
-    const newKey = (p.new_image_key as string | null) ?? null;
-    const image = newKey ?? (p.remove_image ? null : cur?.image_r2_key ?? null);
+    const { data: cur } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key, content_version").eq("id", e.target_id).single();
+    const picture = Object.fromEntries(MCQ_PICTURES.map(([f, col]) => [col, (p[`new_${f}_key`] as string | null) ?? (p[`remove_${f}`] ? null : cur?.[col] ?? null)]));
     await db.from("mcqs").update({
-      topic_id: p.topic_id, stem: p.stem, difficulty: p.difficulty, source_tag: p.source_tag, image_r2_key: image,
+      topic_id: p.topic_id, stem: p.stem, difficulty: p.difficulty, source_tag: p.source_tag, key_point: p.key_point, ...picture,
       content_version: (cur?.content_version ?? 1) + 1, reviewer_id: reviewerId,
     }).eq("id", e.target_id);
     const opts = p.options as Opt[];
     await db.from("mcq_options").delete().eq("mcq_id", e.target_id).not("label", "in", `(${opts.map((o) => o.label).join(",")})`);
     await db.from("mcq_options").update({ is_correct: false }).eq("mcq_id", e.target_id);
     await db.from("mcq_options").upsert(opts.map((o, i) => ({ ...o, mcq_id: e.target_id, position: i })), { onConflict: "mcq_id,label" });
-    if (cur?.image_r2_key && cur.image_r2_key !== image && r2Configured()) await r2Delete(cur.image_r2_key); // replaced image: old object deleted
+    for (const [, col] of MCQ_PICTURES) if (cur?.[col] && cur[col] !== picture[col] && r2Configured()) await r2Delete(cur[col]); // replaced picture: old object deleted
   } else if (e.target_kind === "note") return applyNote(e.target_id, p as NoteChange, reviewerId);
   return null;
 }

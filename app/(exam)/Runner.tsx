@@ -6,6 +6,7 @@ import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
 import { Icon } from "@/components/Icon";
+import { McqOptions, McqPicture } from "@/components/McqOptions";
 import { openTutor } from "@/components/TutorPanel";
 
 type Mode = "tutor" | "practice" | "mock";
@@ -77,7 +78,7 @@ export function Runner(p: RunnerProps) {
     });
   };
   const choose = (optionId: string) => {
-    if (isTutor && revealed[q.id]) return;
+    if (isTutor && answers[q.id]?.o) return; // one answer in Tutor Mode, also when an option is pressed twice
     setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], o: optionId, c: conf ?? a[q.id]?.c } }));
     setSaving("saving");
     start(async () => {
@@ -162,24 +163,10 @@ export function Runner(p: RunnerProps) {
           <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); sendReport(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
             <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}
         <p className="q-stem">{q.stem}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {q.imageUrl && <img className="q-img" src={q.imageUrl} alt="Figure for this question" loading="lazy" />}
-        <div role="radiogroup" aria-label="Options" className="opts">
-          {q.options.map((o) => {
-            const k = rev?.key, isChosen = chosen === o.id;
-            return (
-              <div key={o.id} data-wait={(isTutor && !k && isChosen && saving === "saving") || undefined} className={`opt-box${k ? (o.id === k.correctId ? " correct" : isChosen ? " wrong" : " seen") : isChosen ? " chosen" : ""}`}>
-                <button role="radio" aria-checked={isChosen} className="opt" disabled={isTutor && !!rev} onClick={() => choose(o.id)}
-                  onKeyDown={(e) => { if (e.key >= "1" && e.key <= "5") { const t = q.options[Number(e.key) - 1]; if (t) choose(t.id); } }}>
-                  <i className="dot" /><b>{`${o.label}.`}</b><span className="grow">{o.text}</span>
-                  {k && o.id === k.correctId && <Icon name="check" size={20} />}{k && isChosen && o.id !== k.correctId && <Icon name="x" size={20} />}
-                </button>
-                {k && <p className="why">{isChosen && <b>Your answer. </b>}{k.explanations[o.id]}</p>}
-              </div>);
-          })}
-        </div>
+        {q.image && <McqPicture className="q-img" pic={q.image} alt="Figure for this question" />}
+        <McqOptions key={q.id} options={q.options} chosen={chosen} answer={rev?.key} waiting={isTutor && saving === "saving"} onChoose={choose} />
         {isTutor && !rev && saving === "saving" && answers[q.id]?.o && <p className="muted small" role="status">Checking your answer</p>}
-        {rev && <p className={`verdict${rev.chosen === rev.key.correctId ? " ok" : ""}`} role="status"><Icon name={rev.chosen === rev.key.correctId ? "check" : "alert"} size={20} /><span><b>{`Correct answer: ${(() => { const o = q.options.find((x) => x.id === rev.key.correctId); return o ? `${o.label}. ${o.text}` : "marked above"; })()}`}</b>{rev.chosen === rev.key.correctId && " You chose it."}</span></p>}
+        {rev && <p className="sr-only" role="status">{`${rev.chosen === rev.key.correctId ? "Correct." : "Wrong."} The correct answer is ${q.options.find((x) => x.id === rev.key.correctId)?.label ?? "marked"}.`}</p>}
         {isTutor && rev && rev.chosen !== rev.key.correctId && (
           p.aiLocked
             ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} />AI explanation is on paid plans</a>

@@ -347,3 +347,12 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Checks, live site: design 61; outsider 37; roles 28; 3-http 24; 4a 35; 4b 31; 56 35; 7 12; 9 27; promo 56; phase 2 cards 37, plan 19, gates 24 (426, none failed). Motion runs and stops with reduced motion; the first choice stands above the fold on 1366x650 and 390x844.
 - Pictures: `docs/flaws-2026-12-24/before` and `/after` (after = the live site). Contact, payment, admin students and admin settings are not saved as pictures.
 - Not checked: a physical phone, Safari, Firefox, and the real AI model in this run (its code did not change).
+
+## 24 Dec 2026, evening: content system run
+- Migration 0023 (Faizan runs it BEFORE this version goes live): `mcqs.key_point`, `mcqs.explanation_image_r2_key`, a flashcard needs only its topic, the setting "New flashcards a day" is deleted. The explanation of every option was already stored (`mcq_options.explanation`); the rule that every option needs one before publishing stays.
+- One answer reveal everywhere (`components/McqOptions.tsx`): Tutor Mode, Practice and Mock reviews, the admin preview and the check screen.
+- Word import (`lib/admin/docx.ts` reads the file, `lib/admin/word.ts` the format, `content/mcqs/import/word.ts` saves): preview, errors per question, drafts only, all or nothing. Template: `lib/admin/mcq-template.docx`, made by `scripts/make-mcq-template.py` with an example that is not medical.
+- Found and closed: the host refuses a request over 4.5 MB (measured: 4.0 MB accepted, 5.2 MB refused), so larger PDFs and Word files could not be uploaded. They now go up in parts (`lib/admin/parts.ts`); leftovers are deleted after a day.
+- Flashcards: 15 (Monthly) and 30 (Yearly) new cards a day in `lib/plans.ts`, due reviews without limit, AI drafting removed. The column `ai_drafted` stays unused.
+- `fflate` is now named in package.json: it reads the Word file (a zip) and was already installed through read-excel-file.
+- New suite: `scripts/live-content.mjs preview | import | form | big`.

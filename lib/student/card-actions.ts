@@ -4,7 +4,8 @@ import { requireViewer } from "@/lib/auth/session";
 import { r2Configured, r2SignedUrl } from "@/lib/r2";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCatalog, placeOf, type Catalog } from "@/lib/student/catalog";
-import { dueAt, loadCard, newPerDay, pickCard, topicsOf, type CardKind, type CardSet, type Picked } from "@/lib/student/cards";
+import { dueAt, loadCard, pickCard, topicsOf, type CardKind, type CardSet, type Picked } from "@/lib/student/cards";
+import { PLAN_CONFIG } from "@/lib/plans";
 import { AGAIN_MINUTES, type Rating } from "@/lib/student/fsrs";
 import type { ScopeParams } from "@/lib/student/scope";
 import { nowMs, pktDate } from "@/lib/time";
@@ -30,14 +31,13 @@ async function show(cat: Catalog, p: Picked | null): Promise<StudyCard | null> {
   };
 }
 
-const pick = async (student: string, cat: Catalog, limit: number | null, scope: StudyScope, skip: string[]) => show(cat, await pickCard(student, topicsOf(cat, scope), scope.set, limit ?? 0, skip.filter((x) => UUID.test(x)).slice(0, 50)));
+const pick = async (student: string, cat: Catalog, limit: number, scope: StudyScope, skip: string[]) => show(cat, await pickCard(student, topicsOf(cat, scope), scope.set, limit, skip.filter((x) => UUID.test(x)).slice(0, 50)));
 
 /** One card at a time: the deck itself is never sent, so it cannot be exported. Paid only. */
 export async function nextCard(scope: StudyScope, skip: string[] = []): Promise<Next> {
   const v = await requireViewer();
   if (v.plan === "free") return { card: null, error: "Flashcards are part of the paid plans." };
-  const [cat, limit] = await Promise.all([getCatalog(), newPerDay()]);
-  return { card: await pick(v.id, cat, limit, scope, skip) };
+  return { card: await pick(v.id, await getCatalog(), PLAN_CONFIG[v.plan].newCardsDaily, scope, skip) };
 }
 
 /** Saves one rating and returns the next card. The database refuses a second copy of the same rating and new cards over the daily limit. */
@@ -45,13 +45,13 @@ export async function rateCard(id: string, rating: number, last: string | null, 
   const v = await requireViewer();
   if (v.plan === "free") return { ok: false, error: "Flashcards are part of the paid plans." };
   if (!UUID.test(id) || ![1, 2, 3, 4].includes(rating)) return { ok: false, error: "That rating was not saved." };
-  const [p, cat, limit] = await Promise.all([loadCard(v.id, id), getCatalog(), newPerDay()]);
+  const [p, cat] = await Promise.all([loadCard(v.id, id), getCatalog()]), limit = PLAN_CONFIG[v.plan].newCardsDaily;
   if (!p || !placeOf(cat, p.row.topic_id)) return { ok: false, error: "This card is not available any more." };
   if (p.state.last_at !== last) return { ok: true, next: await pick(v.id, cat, limit, scope, skip) }; // the first of two clicks already counted
   const step = p.steps[rating as Rating];
   const { data, error } = await createAdminClient().rpc("save_card_review", {
     p_student: v.id, p_card: id, p_expected: p.state.last_at, p_stability: step.stability, p_difficulty: step.difficulty, p_lapse: rating === 1,
-    p_due: dueAt(step), p_now: new Date(nowMs()).toISOString(), p_day: pktDate(), p_new_limit: limit ?? 0,
+    p_due: dueAt(step), p_now: new Date(nowMs()).toISOString(), p_day: pktDate(), p_new_limit: limit,
   });
   if (error) return { ok: false, error: "Not saved. Check your connection and rate it again." };
   if (data === "limit") return { ok: false, error: "You have started all the new cards for today. The rest wait until tomorrow." };

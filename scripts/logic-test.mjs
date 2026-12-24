@@ -203,3 +203,49 @@ test("planner: one subject a day, and it says no when there are fewer days than 
   for (const d of ["d1", "d2", "d3", "d4"]) assert.ok(new Set(items.filter((i) => i.day === d).map((i) => subj(i.topic_id))).size <= 1);
   assert.equal(PL.spread(topics, ["d1", "d2"], "single"), null);
 });
+
+// ---- Word import ----
+const { readDocx } = await import(root + "lib/admin/docx.ts"), { parseMcqs } = await import(root + "lib/admin/word.ts"), { makeDocx, question, drawing } = await import(root + "scripts/make-docx.mjs");
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const word = (lines, numbering) => parseMcqs(readDocx(new Uint8Array(makeDocx(lines, numbering)))), one = (stem, o) => word(question(1, stem, o))[0], run = (xml) => ({ xml: `<w:p>${xml}</w:p>` }), t = (s) => `<w:r><w:t xml:space="preserve">${s}</w:t></w:r>`;
+test("Word: every part of the template lands in its field", () => {
+  const [q, second] = word(["Notes above are ignored", ...question(1, "First?", { picture: PNG, diagram: PNG }), "", ...question(2, "Second?", { answer: "D", why: { A: "a", B: "b", C: "c" } })]);
+  assert.deepEqual([q.name, q.stem, q.correct, q.keyPoint, q.problems], ["Q1", "First?", "B", "the key point", []]);
+  assert.deepEqual(q.options.map((o) => [o.label, o.text, o.explanation, o.is_correct]), [["A", "one", "why not A", false], ["B", "two", "why B is right", true], ["C", "three", "why not C", false], ["D", "four", "why not D", false]]);
+  assert.ok(q.stemPicture && q.picture && !second.stemPicture && !second.picture); assert.equal(second.correct, "D"); assert.deepEqual(second.problems, []);
+});
+test("Word: what is missing is named", () => {
+  const says = (o, re) => assert.ok(one("S?", o).problems.some((p) => re.test(p)), `${re} in ${one("S?", o).problems}`);
+  says({ answer: "" }, /answer is missing/); says({ answer: "B and C" }, /one letter/); says({ answer: "E" }, /no option E/); says({ options: ["one", "two"] }, /Option C, D is missing/); says({ options: [] }, /options A to D are missing/);
+  says({ explanation: "" }, /explanation is missing/); says({ why: { A: "a" } }, /Why C, D are wrong is missing/); says({ why: { A: "a", B: "b", C: "c", D: "d" } }, /B is the answer, but/); says({ key: "x".repeat(501) }, /longer than 500/);
+  assert.deepEqual(one("S?", { key: "" }).problems, []); // a key point is optional
+});
+test("Word: a picture in the wrong place, two pictures, shapes and equations are never dropped in silence", () => {
+  const q = question(1, "S?"), at = (i, x) => word([...q.slice(0, i), ...x, ...q.slice(i)])[0].problems.join();
+  assert.match(at(3, [{ png: PNG }]), /outside the question and the explanation/); assert.match(at(1, [{ png: PNG }, { png: PNG }]), /more than one picture/);
+  assert.match(at(7, [run("<w:r><w:drawing><wps:wsp></wps:wsp></w:drawing></w:r>")]), /made of shapes/); assert.match(at(7, [run("<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>")]), /equation/); assert.match(at(7, [run(`<w:r>${drawing("gone")}</w:r>`)]), /only linked/);
+});
+test("Word: letters that Word itself puts in front (automatic lists) are read", () => {
+  const li = (s) => run(`<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${t(s)}`), q = question(1, "S?");
+  const r = word([q[0], ...["one", "two", "three", "four"].map(li), ...q.slice(5)], '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>')[0];
+  assert.deepEqual([r.options.map((o) => o.text), r.problems], [["one", "two", "three", "four"], []]);
+});
+test("Word: raised characters keep their meaning, deleted text stays out, lines and symbols are read", () => {
+  const up = (s) => `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>${s}</w:t></w:r>`, q = question(1, "S?");
+  const r = word([run(`${t("Q1. 10")}${up("6")}${t(" Ca")}${up("2+")}<w:del><w:r><w:delText>gone</w:delText></w:r></w:del>${t(" &lt; 5 ")}<w:r><w:sym w:font="Symbol" w:char="F061"/></w:r>`), ...q.slice(1, 6), run(`${t("Explanation: first")}<w:r><w:br/><w:t>second</w:t></w:r>`), ...q.slice(7)])[0];
+  assert.equal(r.stem, "10⁶ Ca²⁺ < 5 α"); assert.equal(r.options[1].explanation, "first\nsecond"); assert.deepEqual(r.problems, []);
+});
+test("Word: a question whose number lost its dot is still its own question, and text that looks like a part stays text", () => {
+  const two = question(2, "Second?"); two[0] = "Q2 Second?"; const r = word([...question(1, "First?", { explanation: "see below" }).flatMap((l) => (typeof l === "string" && l.startsWith("Explanation") ? [l, "Answer: B is what the graph shows", "A. fumigatus is a fungus"] : [l])), ...two]);
+  assert.equal(r.length, 2); assert.equal(r[1].stem, "Second?"); assert.deepEqual(r[0].problems, []); assert.match(r[0].options[1].explanation, /Answer: B is what the graph shows\nA\. fumigatus/);
+});
+test("Word: an old .doc or another file is refused in words", () => {
+  assert.throws(() => readDocx(new Uint8Array([0xd0, 0xcf, 1, 2])), /old \.doc/); assert.throws(() => readDocx(new Uint8Array([1, 2, 3])), /not a Word document/);
+});
+test("Word: the template people download is read without a problem", async () => {
+  const [q, ...more] = parseMcqs(readDocx(new Uint8Array((await import("node:fs")).readFileSync("lib/admin/mcq-template.docx"))));
+  assert.deepEqual([more.length, q.problems, !!q.picture, q.correct, q.options.length, !!q.keyPoint], [0, [], true, "B", 4, true]);
+});
+test("flashcards: new cards a day by plan", async () => {
+  const { PLAN_CONFIG } = await import(root + "lib/plans.ts"); assert.deepEqual([PLAN_CONFIG.free, PLAN_CONFIG.monthly, PLAN_CONFIG.yearly].map((p) => p.newCardsDaily), [0, 15, 30]);
+});

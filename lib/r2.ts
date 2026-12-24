@@ -1,5 +1,5 @@
 import {
-  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client,
+  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -51,6 +51,21 @@ export async function r2SignedUrl(key: string, seconds = 300): Promise<string> {
   return getSignedUrl(client, new GetObjectCommand({
     Bucket: bucket, Key: key, ResponseContentDisposition: "inline", ResponseCacheControl: "private, max-age=300",
   }), { expiresIn: seconds });
+}
+
+export type Picture = { url: string; w?: number; h?: number };
+/** A stored picture with its shown size, which is part of its name (lib/admin/images.ts). A question stays open for a long
+ *  time (a mock, a review), so the address lasts two hours. The same rule holds: check the plan first. */
+export async function r2Picture(key: string, seconds = 7200): Promise<Picture> {
+  const size = key.match(/-(\d+)x(\d+)\.webp$/);
+  return { url: await r2SignedUrl(key, seconds), ...(size && { w: Number(size[1]), h: Number(size[2]) }) };
+}
+
+/** Everything under a prefix that was stored before `before`. */
+export async function r2OlderThan(prefix: string, before: Date): Promise<string[]> {
+  const { client, bucket } = need();
+  const res = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix }));
+  return (res.Contents ?? []).filter((o) => o.Key && o.LastModified && o.LastModified < before).map((o) => o.Key!);
 }
 
 /** Connection probe for Admin Home. */

@@ -57,14 +57,26 @@ build it in the same clean style.
 - **Topic:** add topic under a subject; learning objectives typed on the
   topic itself (no separate screen).
 - **Add MCQ:** pick topic first (search by name), then question, options
-  A–D (allow E), mark correct, explanation for EVERY option, optional
-  image, Save as draft / Send for checking. Public ID `CME-1042` is
+  A–D (allow E), mark correct, explanation for EVERY option (detailed for the
+  correct one, one or two lines for the others), optional picture in the
+  question, optional diagram in the explanation, optional key point, Save as draft / Send for checking. Public ID `CME-1042` is
   assigned automatically on first publish — team never types it.
   Search box at top of Content finds any MCQ by ID, word, or topic.
-- **Bulk MCQs:** "Import from Excel/CSV" button in Content → upload →
+- **MCQs from Word (24 Dec 2026):** open the topic → Import MCQs from Word →
+  download the template once → choose the document → Check the document → read
+  the preview (each question as students will see it, errors named per
+  question) → Import as drafts → send the drafts for checking. Error
+  questions are skipped; correct them in Word and import the same document
+  again, what is already in the topic is recognised as a duplicate.
+- **Bulk MCQs from Excel/CSV** stay on the same page: upload →
   preview table with problems marked (duplicate, missing topic, missing
   explanation) → fix or skip rows → import as drafts. Nothing imports
   straight to published.
+- **Flashcards:** open the topic → Add a flashcard → front, back, optional
+  picture, optional link to its notes or question → draft / send for checking.
+  No AI and no daily-number setting: the limits are fixed in code.
+- **Files over 4 MB** (Word, PDF, pictures) go up in parts by themselves,
+  because the host refuses larger requests.
 - **Notes:** open the topic → Add Master Notes or Add Revision Notes →
   title → upload the PDF (one note, one topic) → draft / send for checking. Notes are
   **text/document PDFs, not pictures of text** (diagrams, reference

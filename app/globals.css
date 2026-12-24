@@ -104,7 +104,7 @@ button, input, select, textarea { font-family: inherit; }
 .page-head p, .content > h1 + p { max-width: 65ch; }
 
 .link { color: var(--blue-600); font-weight: 600; font-size: 14px; }
-.link:hover { text-decoration: underline; }
+.link:hover { text-decoration: underline; } .link.with-icon { display: inline-flex; align-items: center; gap: 7px; }
 .muted { color: var(--text-muted); }
 .small { font-size: 13px; }
 

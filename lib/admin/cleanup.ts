@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { r2Configured, r2Delete } from "@/lib/r2";
-import { purgeFile } from "@/lib/admin/purge";
+import { r2Configured, r2Delete, r2OlderThan } from "@/lib/r2";
+import { PARTS } from "@/lib/admin/parts";
+import { purgeFile, purgeMcq } from "@/lib/admin/purge";
 import { embedMissing, indexMissing } from "@/lib/ai/chunks";
 import { addDays, pktDate } from "@/lib/time";
 
@@ -20,20 +21,17 @@ export async function runCleanup(): Promise<CleanupReport> {
   } else {
     const { data: notes } = await db.from("notes").select("id").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
     for (const r of notes ?? []) { try { if (await purgeFile(r.id)) rep.purgedNotes++; } catch (e) { rep.failures.push(`note ${r.id}: ${(e as Error).message}`); } }
-    const { data: mcqs } = await db.from("mcqs").select("id, image_r2_key").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
+    const { data: mcqs } = await db.from("mcqs").select("id").eq("status", "removed").is("purged_at", null).lte("purge_after", now).limit(200);
     for (const m of mcqs ?? []) {
-      try {
-        if (m.image_r2_key) await r2Delete(m.image_r2_key);
-        await db.from("mcq_options").delete().eq("mcq_id", m.id);
-        await db.from("mcqs").update({ stem: "[deleted]", image_r2_key: null, purged_at: now }).eq("id", m.id);
-        rep.purgedMcqs++;
-      } catch (e) { rep.failures.push(`mcq ${m.id}: ${(e as Error).message}`); }
+      try { if (await purgeMcq(m.id)) rep.purgedMcqs++; } catch (e) { rep.failures.push(`mcq ${m.id}: ${(e as Error).message}`); }
     }
     // Flashcards removed 7 days ago (the same grace as notes): picture and row go; students' review rows go with the card.
     const { data: cards } = await db.from("flashcards").select("id, image_r2_key").eq("status", "removed").lte("removed_at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(200);
     for (const c of cards ?? []) {
       try { if (c.image_r2_key) await r2Delete(c.image_r2_key); await db.from("flashcards").delete().eq("id", c.id); } catch (e) { rep.failures.push(`card ${c.id}: ${(e as Error).message}`); }
     }
+    // Parts of big uploads: the form that named them has long been saved.
+    try { for (const key of await r2OlderThan(PARTS, new Date(Date.now() - 864e5))) await r2Delete(key); } catch (e) { rep.failures.push(`upload parts: ${(e as Error).message}`); }
     // Payment screenshots: object + key removed after retention; the payment row stays permanently.
     const { data: shots } = await db.from("payments").select("id, screenshot_r2_key").not("screenshot_r2_key", "is", null).lte("screenshot_purge_after", now).limit(200);
     for (const p of shots ?? []) {

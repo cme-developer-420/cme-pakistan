@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { topicOptions } from "@/lib/admin/hierarchy";
 
 export type ImportRow = {
-  line: number; topicId: string | null; topicText: string; stem: string; difficulty: string | null; sourceTag: string | null;
+  line: number; topicId: string | null; topicText: string; stem: string; difficulty: string | null; sourceTag: string | null; keyPoint: string | null;
   options: { label: string; text: string; explanation: string; is_correct: boolean }[];
   problems: string[];
 };
@@ -62,10 +62,12 @@ export async function validateRows(sheet: string[][]): Promise<ImportRow[]> {
     if (options.length < 4) problems.push("Needs options A to D");
     if (!options.some((o) => o.is_correct)) problems.push("Correct answer not marked");
     if (options.some((o) => !o.explanation)) problems.push("Missing explanation");
+    const keyPoint = col(r, "key_point") || null;
+    if (keyPoint && keyPoint.length > 500) problems.push("Key point is longer than 500 characters");
     if (topicId && stem) {
       const key = `${topicId}:${stemHash(stem)}`;
       if (seen.has(key)) problems.push("Duplicate question"); else seen.add(key);
     }
-    return { line: i + 2, topicId, topicText, stem, difficulty: col(r, "difficulty") || null, sourceTag: col(r, "source") || null, options, problems };
+    return { line: i + 2, topicId, topicText, stem, difficulty: col(r, "difficulty") || null, sourceTag: col(r, "source") || null, keyPoint, options, problems };
   });
 }

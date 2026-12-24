@@ -251,8 +251,9 @@ Summary:
 
 - CRUD hierarchy (years/blocks/modules/subjects/topics), learning
   objectives, MCQs, Master and Revision Notes; draft/publish states.
-- Bulk MCQ import from spreadsheet with topic column; duplicate and
-  missing-topic checks before publish.
+- MCQ import from a Word document, one per topic, in the exact format of the
+  downloadable template (24 Dec 2026): preview, clear errors, pictures, drafts
+  only. The spreadsheet import with a topic column stays for text-only sets.
 - Tag content by plan (free preview vs paid); choose the fixed free
   preview set (10 MCQs + 2 notes) explicitly in admin.
 - Payment queue: screenshot + transaction ID, verify, activate/reject,
@@ -286,12 +287,13 @@ Summary:
 
 ## 6. Phase 2 — design-ready, do not build in Phase 1
 
-- **Flashcards:** AI drafts in batch in admin from notes/MCQ explanations;
-  team reviews every card (approve/edit/reject); no unreviewed card reaches
+- **Flashcards:** written by the team, **no AI anywhere** (Faizan, 24 Dec
+  2026); a second person checks every card; no unreviewed card reaches
   students; **students never create cards/decks**. One fact per card;
-  types: Q&A, cloze, image label, comparison; linked to source note/MCQ;
-  editing a note flags its cards; FSRS scheduling; Again/Hard/Good/Easy;
-  daily new-card cap; no deck export; start high-yield topics.
+  types: Q&A, cloze, image label, comparison; a picture is possible on each. A card needs only its topic; a
+  link to its note or MCQ is optional, and editing that source flags the card; FSRS scheduling; Again/Hard/Good/Easy;
+  new cards a day fixed in code (`lib/plans.ts`): Monthly 15, Yearly 30, due
+  reviews without limit, never named in student copy; no deck export; start high-yield topics.
 - **Study planner:** calendar inside website only; student picks scope,
   finish date, minutes/day; uses exam weight, weakness, due revision, time
   left; buffer + mock days; missed days rescheduled within capacity or

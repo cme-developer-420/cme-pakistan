@@ -9,6 +9,8 @@ const config: NextConfig = {
     { source: "/tutor", destination: "/quiz-builder", permanent: false },
     { source: "/read/chapter/:id", destination: "/notes", permanent: false },
   ],
+  // The Word template is read from disk by its download route.
+  outputFileTracingIncludes: { "/admin/content/mcqs/import/template": ["./lib/admin/mcq-template.docx"] },
   images: { qualities: [75, 85, 92], imageSizes: [32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 480] },
   // Admin PDF uploads go through server actions (limit enforced again in lib/pdf.ts).
   // A page fetched while the pointer rests on its link is still good when the click comes.

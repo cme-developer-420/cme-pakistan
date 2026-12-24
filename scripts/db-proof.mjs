@@ -388,7 +388,7 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
 {
   const note = (await su(`insert into notes (topic_id, kind, title, r2_key, text_status, extracted_text, author_id) values ($1,'master','TEST card source','k','ready','t',$2) returning id`, [topic, U.author]))[0].id;
   const add = (cols, vals) => suTry(`insert into flashcards (topic_id, kind, front, back, author_id${cols}) values ($1,'qa','TEST front','TEST back',$2${vals})`, [topic, U.author]);
-  ok("card without a source is refused", !!(await add("", "")).error);
+  ok("0023: a card needs only its topic", !(await add("", "")).error);
   ok("card with two sources is refused", !!(await add(", note_id, mcq_id", `,'${note}','${m0}'`)).error);
   ok("card cannot be created published", !!(await add(", note_id, status", `,'${note}','published'`)).error);
   const card = (await su(`insert into flashcards (topic_id, kind, front, back, author_id, note_id) values ($1,'qa','TEST front','TEST back',$2,$3) returning id`, [topic, U.author, note]))[0].id;
@@ -471,7 +471,18 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   await remember(); await su(`update profiles set account_status='suspended' where id=$1`, [roles.operations]); ok("a suspended account forgets it", !(await kept()));
   ok("a student with a second factor is still a student", (await as(U.paid, "authenticated", "select id from profiles", undefined, "aal2")).rows.length === 1);
   const keys = (await as(U.paid, "authenticated", "select key from site_settings")).rows.map((x) => x.key);
-  ok("students read only the settings their screens show", keys.includes("bank_details") && !keys.some((k) => /retention|purge|mock_default|bookmark/.test(k)) && !!(await as(U.paid, "authenticated", "select updated_by from site_settings")).error, keys.join());
+  ok("students read only the settings their screens show", keys.includes("bank_details") && !keys.includes("flashcard_new_per_day") && !keys.some((k) => /retention|purge|mock_default|bookmark/.test(k)) && !!(await as(U.paid, "authenticated", "select updated_by from site_settings")).error, keys.join());
+}
+
+// ---- key point and explanation diagram (0023) ----
+{
+  const q = await mkMcq("key point"); await su(`update mcqs set status='waiting_for_checking', key_point='TEST key', explanation_image_r2_key='mcq-images/x-10x10.webp' where id=$1`, [q]);
+  ok("0023: a question with key point and diagram is published by another person", !(await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [q, U.reviewer])).error);
+  for (const c of ["key_point", "explanation_image_r2_key"]) { const x = await as(U.paid, "authenticated", `select ${c} from public.mcqs`); ok(`a paid student cannot read ${c} from the database`, !!x.error, x.error); }
+  ok("the same question without them can be read", (await as(U.paid, "authenticated", `select id, stem from public.mcqs where id='${q}'`)).rows?.length === 1);
+  ok("an empty or endless key point is refused", !!(await suTry(`update mcqs set key_point=' ' where id=$1`, [q])).error && !!(await suTry(`update mcqs set key_point=repeat('x', 501) where id=$1`, [q])).error);
+  ok("questions without a key point stay as they are", (await su(`select count(*)::int n from mcqs where key_point is null`))[0].n > 10);
+  const again = readFileSync("supabase/migrations/0023_mcq_key_point_diagram_topic_cards.sql", "utf8"); let e = null; try { await db.exec(again); } catch (x) { e = x.message; } ok("0023 can be run twice", !e, e ?? "");
 }
 
 // ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----

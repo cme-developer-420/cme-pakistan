@@ -9,22 +9,11 @@ import { topicOptions } from "@/lib/admin/hierarchy";
 import { NOTE_KIND, plural, type NoteKind } from "@/lib/student/catalog";
 import { audit } from "@/lib/audit";
 import { CARD_SELECT, CardView, type CardRow } from "../../../content/flashcards/CardView";
+import { mcqPreview } from "@/lib/admin/preview";
+import { McqPreview } from "../../../content/mcqs/McqPreview";
 import { publishItem, sendBack } from "../../actions";
 
 type Opt = { label: string; text: string; explanation: string | null; is_correct: boolean };
-
-function McqView({ stem, options, imageUrl }: { stem: string; options: Opt[]; imageUrl?: string }) {
-  return (
-    <div className="card">
-      <p style={{ fontSize: 18 }}>{stem}</p>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {imageUrl && <img src={imageUrl} alt="Question" style={{ maxWidth: "100%" }} />}
-      <ul className="list">{options.map((o) => (
-        <li key={o.label}><b>{`${o.label}.`}</b>{` ${o.text} `}{o.is_correct && <span className="status-ok">correct</span>}<br /><span className="muted">{o.explanation}</span></li>
-      ))}</ul>
-    </div>
-  );
-}
 
 /** Link to a private PDF, for the person checking it only (10 minutes). */
 async function openPdf(key?: string | null, pages?: number | null) {
@@ -42,16 +31,18 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     const { data: m } = await db.from("mcqs").select("*, mcq_options(*), topics(title)").eq("id", id).maybeSingle();
     if (!m) notFound();
     authorId = m.author_id; status = m.status;
-    const img = m.image_r2_key && r2Configured() ? await r2SignedUrl(m.image_r2_key, 300) : undefined;
-    body = <><p className="muted">{`Topic: ${(m.topics as { title: string }).title}`}</p><McqView stem={m.stem} imageUrl={img} options={[...m.mcq_options].sort((a: { position: number }, b: { position: number }) => a.position - b.position)} /></>;
+    body = <><p className="muted">{`Topic: ${(m.topics as { title: string }).title}`}</p><div className="card"><McqPreview {...(await mcqPreview(m, m.mcq_options))} /></div></>;
     await audit(me.id, "review.opened", "mcqs", id);
   } else if (kind === "edit") {
     const { data: e } = await db.from("content_edits").select("*").eq("id", id).maybeSingle();
     if (!e) notFound();
     authorId = e.author_id; status = e.status === "waiting_for_checking" ? "waiting_for_checking" : e.status;
-    const p = e.payload as { stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number };
-    if (p.options) body = <McqView stem={p.stem ?? ""} options={p.options} />;
-    else {
+    const p = e.payload as { key_point?: string | null; new_image_key?: string | null; remove_image?: boolean; new_explanation_image_key?: string | null; remove_explanation_image?: boolean; stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number };
+    if (p.options) { // the changed question with the pictures it will have
+      const { data: m } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key").eq("id", e.target_id).maybeSingle();
+      const row = { stem: p.stem ?? "", key_point: p.key_point, image_r2_key: p.new_image_key ?? (p.remove_image ? null : m?.image_r2_key), explanation_image_r2_key: p.new_explanation_image_key ?? (p.remove_explanation_image ? null : m?.explanation_image_r2_key) };
+      body = <div className="card"><McqPreview {...(await mcqPreview(row, p.options))} /></div>;
+    } else {
       const [{ data: n }, topics] = await Promise.all([db.from("notes").select("title,kind,topic_id,page_count,r2_key").eq("id", e.target_id).maybeSingle(), topicOptions()]);
       const path = (t?: string) => topics.find((x) => x.id === t)?.label ?? "", kindOf = (k?: string) => NOTE_KIND[k as NoteKind];
       const rows = [["Title", n?.title, p.title], ["Kind", kindOf(n?.kind), kindOf(p.kind)], ["Topic", path(n?.topic_id), p.topic_id && path(p.topic_id)], ["PDF", await openPdf(n?.r2_key, n?.page_count), p.r2_key && (await openPdf(p.r2_key, p.page_count))]] as const;
