@@ -219,7 +219,7 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
         : <button type="button" onClick={() => { openTutor({ highlight: { text: ask.text, from: source } }); setAsk(null); }}><Icon name="bot" size={16} />Ask AI</button>}
       {onNote && <button type="button" aria-label="Copy the selected text" title="Copy" onClick={() => { navigator.clipboard?.writeText(ask.text); setAsk(null); }}><Icon name="copy" size={16} /></button>}
   </div>;
-  const place = doc && (at.page > 1 || at.part >= 0.05) && <div className="read-place"><span role="status">{resumed && <b>You stopped here.</b>}{` Page ${at.page} of ${doc.numPages}`}</span><button type="button" onClick={toStart}><Icon name="up" size={16} />Back to start</button></div>;
+  const place = doc && (at.page > 1 || at.part >= 0.05) && <div className="read-place"><span role="status">{resumed && <b>You stopped here.</b>}<i> Page </i>{`${at.page} of ${doc.numPages}`}</span><button type="button" aria-label="Back to start" onClick={toStart}><Icon name="up" size={16} /><span><i>Back to </i>start</span></button></div>;
   if (compact) {
     const base = print && room ? readable(print, room) : 0, scale = base * zoom;
     /** From the whole page in view up to five times the readable size. */
