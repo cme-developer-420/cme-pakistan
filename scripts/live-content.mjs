@@ -1,5 +1,5 @@
 // Live proof of the content system (24 Dec 2026): Word import, the question form, pictures, author/reviewer, the answer reveal.
-//   node scripts/live-content.mjs preview | import | form | big      BASE=https://... checks the live site
+//   node scripts/live-content.mjs preview | import | form | big | mock      BASE=https://... checks the live site
 // "preview" saves nothing and needs no migration; the others need 0023. "big" sends about 11 MB and takes some minutes on a slow line.
 // TEST content and TEST accounts only, all removed again with their files. Pictures go to docs/content-2026-12-24.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -100,7 +100,7 @@ try {
     // ---- Practice: the same reveal, only at the end ----
     await b.open(`/qbank/start?topic=${topic}&mode=practice`); await b.until("document.querySelector('.opts .opt')"); const pr = await b.js("location.pathname + location.search");
     for (const n of [0, 1, 2]) { await go(n); await pick(pickAt(n !== 0)); await b.until("!document.querySelector('.submit[aria-busy]')"); await b.sleep(500); } html = T(await S.get(pr)); ok("Practice: with all answers given, still no key or explanation in the page", !SECRET.test(html) && !(await b.js("document.querySelector('.opt-box.correct, .why-in')")), html.match(SECRET)?.[0]);
-    await b.js("[...document.querySelectorAll('.finish')].find((x) => x.offsetParent).click()"); ok("Practice review: the same options, explanations, diagram and key points", await b.until("document.querySelectorAll('.review-q').length === 3", 40000) && await b.js("document.querySelectorAll('.review-q .opt-box.correct').length === 3 && document.querySelectorAll('.review-q .opt-box.wrong').length === 1 && document.querySelectorAll('.review-q .why-pic').length === 1 && document.querySelectorAll('.review-q .key-point').length === 2 && document.querySelectorAll('.review-q .q-img').length === 1")); await b.shot(join(OUT, `review-${HOST}.webp`), true);
+    await b.js("[...document.querySelectorAll('.finish')].find((x) => x.offsetParent).click()"); ok("Practice review: the same options, explanations, diagram and key points", await b.until("document.querySelectorAll('.review-q').length === 3", 40000) && await b.js("document.querySelectorAll('.review-q .opt-box.correct').length === 3 && document.querySelectorAll('.review-q .opt-box.wrong').length === 1 && document.querySelectorAll('.review-q .why-pic').length === 1 && document.querySelectorAll('.review-q .key-point').length === 2 && document.querySelectorAll('.review-q .q-img').length === 1")); for (const s of [".why-pic", ".q-img"]) { await b.js(`document.querySelector('.review-q ${s}').scrollIntoView({ block: 'center' })`); ok(`Practice review: the picture ${s} loads`, await b.until(`(() => { const i = document.querySelector('.review-q ${s}'); return i.complete && i.naturalWidth > 0; })()`)); } await b.js("scrollTo(0, 0)"); await b.sleep(1200); await b.shot(join(OUT, `review-${HOST}.webp`), true);
     const sb = createClient(URL_, ANON, { auth: { persistSession: false } }); await sb.auth.signInWithPassword({ email: st.email, password: PASS }); ok("straight to the database a student reads no key point, diagram name or explanation", (await Promise.all([sb.from("mcqs").select("key_point").limit(1), sb.from("mcqs").select("explanation_image_r2_key").limit(1), sb.from("mcq_options").select("explanation,is_correct").limit(1)])).every((r) => r.error));
   }
 
@@ -123,6 +123,16 @@ try {
     await b.as(R); await b.open(`/admin/check/card/${c.id}`); await b.press("Publish"); await b.until("!location.pathname.includes('/card/')"); c = await card(); ok("the reviewer publishes it, no setting stands in the way", c.status === "published");
   }
 
+  if (part === "mock") {
+    // ---- a mock exam: nothing before the end, the same reveal after it ----
+    await svc.from("subscriptions").insert({ student_id: st.id, plan: "monthly", ends_at: new Date(Date.now() + 864e5).toISOString(), reason: "TEST live-content" }); await b.as(S); await b.open("/mocks");
+    await b.js("[...document.querySelectorAll('main form')].find((f) => f.closest('.mock-card, article, li, section')?.innerText.includes('TEST Mock')).querySelector('button').click()"); ok("the mock starts", await b.until("document.querySelector('.opts .opt')", 40000)); const at = await b.js("location.pathname + location.search"), n = await b.js("document.querySelectorAll('.palette-grid button').length");
+    for (let i = 0; i < n; i++) { await b.js(`document.querySelectorAll('.palette-grid button')[${i}].click()`); await b.sleep(200); await b.js("document.querySelector('.opts .opt').click()"); await b.until("/All answers saved/.test(document.body.innerText)"); }
+    ok("during the exam: no key or explanation in the page, nothing opens", !/keyed answer|TEST: |is_correct|correctId":"/.test(T(await S.get(at))) && !(await b.js("document.querySelector('.opt-box.correct, .opt-box.wrong, .why-in')")));
+    await b.js("[...document.querySelectorAll('.finish')].find((x) => x.offsetParent).click()"); ok("after it: every question shows the right option in green and every explanation", await b.until(`document.querySelectorAll('.review-q').length === ${n}`, 40000) && await b.js(`document.querySelectorAll('.review-q .opt-box.correct').length === ${n} && document.querySelectorAll('.review-q .why-in').length === ${n * 4}`), `${n} questions`);
+    await b.js("document.querySelector('.review-q .opt').click()"); await b.sleep(600); ok("and each one can be closed", (await b.js("document.querySelector('.review-q .why').offsetHeight")) === 0); await b.shot(join(OUT, `mock-review-${HOST}.webp`));
+  }
+
   if (part === "big") {
     // ---- files over the host's 4.5 MB limit ----
     const noise = await sharp(randomBytes(1300 * 1000 * 3), { raw: { width: 1300, height: 1000, channels: 3 } }).png().toBuffer(), doc = makeDocx([...question(1, "TEST content big one", { picture: noise }), ...question(2, "TEST content big two", { diagram: noise })].map((l) => l)); console.log(`      Word document ${(doc.length / 1048576).toFixed(1)} MB`);
@@ -138,10 +148,11 @@ try {
   ok("no script error in the browser", !b.errors.length, b.errors[0]);
 } catch (e) { ok("the run reached its end", false, e.stack?.slice(0, 700)); if (b) await b.shot(join(tmpdir(), "live-content-stop.webp")).catch(() => {}); } finally {
   await b?.close(); rmSync(dir, { recursive: true, force: true });
+  topic ??= (await svc.from("topics").select("id").eq("title", TITLE).maybeSingle()).data?.id; // made, but the answer got lost on the way
   if (topic) {
     const list = keep(await (async () => (await svc.from("mcqs").select(part === "preview" ? "id" : "id,import_batch_id,image_r2_key,explanation_image_r2_key").eq("topic_id", topic)).data ?? [])()), ids = list.map((m) => m.id);
     for (const c of (await svc.from("flashcards").select("id,image_r2_key").eq("topic_id", topic)).data ?? []) { if (c.image_r2_key) files.add(c.image_r2_key); await svc.from("flashcards").delete().eq("id", c.id); }
-    if (users[0]) for (const u of users) { await svc.from("attempts").delete().eq("student_id", u.id); await svc.from("quiz_sessions").delete().eq("student_id", u.id); }
+    if (users[0]) for (const u of users) { await svc.from("attempts").delete().eq("student_id", u.id); await svc.from("quiz_sessions").delete().eq("student_id", u.id); await svc.from("mock_sessions").delete().eq("student_id", u.id); }
     if (ids.length) { await svc.from("content_edits").delete().in("target_id", ids); await svc.from("mcqs").delete().in("id", ids); }
     await svc.from("notes").delete().eq("topic_id", topic); await svc.from("topic_progress").delete().eq("topic_id", topic); const r = await svc.from("topics").delete().eq("id", topic); if (r.error) console.log("topic kept:", r.error.message);
     const batches = [...new Set(list.map((m) => m.import_batch_id).filter(Boolean))]; if (batches.length) await svc.from("import_batches").delete().in("id", batches);

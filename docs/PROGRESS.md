@@ -355,4 +355,9 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - Found and closed: the host refuses a request over 4.5 MB (measured: 4.0 MB accepted, 5.2 MB refused), so larger PDFs and Word files could not be uploaded. They now go up in parts (`lib/admin/parts.ts`); leftovers are deleted after a day.
 - Flashcards: 15 (Monthly) and 30 (Yearly) new cards a day in `lib/plans.ts`, due reviews without limit, AI drafting removed. The column `ai_drafted` stays unused.
 - `fflate` is now named in package.json: it reads the Word file (a zip) and was already installed through read-excel-file.
-- New suite: `scripts/live-content.mjs preview | import | form | big`.
+- New suite: `scripts/live-content.mjs preview | import | form | big | mock`. Run "big" alone: it fills a slow line. Suites 56 and 7 share the seed students, so one after the other.
+- Migration 0023 run by Faizan 24 Dec. Live (commit 2b936c4), none failed: content import 35, form 13, big 5, mock 6; phase 2 cards 41; design (student) 22; 4a 35; 4b 31; 56 35; 7 12; 9 27; roles 28; outsider 37. Local: logic 33, db-proof 208.
+- Found by the live proof and fixed: the page jumped when a diagram arrived, because no room was kept for it.
+- Pictures: `docs/content-2026-12-24` (live site, TEST content). All TEST content of this run is deleted. The test questions used up public IDs to about CME-1105, and an ID is never used twice, so the first real question gets a higher number.
+- Windows with animation effects off (Faizan's computer) asks for reduced motion, so the reveal opens without movement there.
+- Not checked: a physical phone, Safari, Firefox, a Word document with real content of the team.
