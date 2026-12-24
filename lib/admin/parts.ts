@@ -6,7 +6,7 @@ import { r2Get, r2Put } from "@/lib/r2";
  * the nightly clean-up removes them after a day.
  */
 export const PARTS = "uploads/";
-export const MAX_PART = 4 * 1024 * 1024, MAX_PARTS = 12;
+export const MAX_PART = 2 * 1024 * 1024, MAX_PARTS = 24;
 const UUID = /^[0-9a-f-]{36}$/;
 const keyOf = (owner: string, id: string, n: number) => `${PARTS}${owner}/${id}/${n}`;
 

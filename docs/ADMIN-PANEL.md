@@ -75,7 +75,7 @@ build it in the same clean style.
 - **Flashcards:** open the topic → Add a flashcard → front, back, optional
   picture, optional link to its notes or question → draft / send for checking.
   No AI and no daily-number setting: the limits are fixed in code.
-- **Files over 4 MB** (Word, PDF, pictures) go up in parts by themselves,
+- **Files over 2 MB** (Word, PDF, pictures) go up in parts by themselves,
   because the host refuses larger requests.
 - **Notes:** open the topic → Add Master Notes or Add Revision Notes →
   title → upload the PDF (one note, one topic) → draft / send for checking. Notes are

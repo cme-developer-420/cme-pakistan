@@ -12,14 +12,14 @@ const State = createContext<{ pending: boolean; pressed: string | null; missing:
 const nameOf = (el: Element) => (el.getAttribute("data-name") ?? el.closest("fieldset[data-name]")?.getAttribute("data-name") ?? el.closest("label")?.firstChild?.textContent ?? el.getAttribute("aria-label") ?? "").replace(/\s*\(.*?\)\s*$/, "").trim();
 const missingIn = (form: HTMLFormElement) => [...new Set([...form.elements].flatMap((el) => ("validity" in el && !(el as HTMLInputElement).validity.valid ? [(el as HTMLInputElement).validity.customError ? (el as HTMLInputElement).validationMessage : nameOf(el)] : [])))].filter(Boolean);
 
-const PART = 4 * 1024 * 1024;
+const PART = 2 * 1024 * 1024; // small enough that a slow line sees it move
 /** A file the host would refuse for its size goes up in parts first; the form then only names them. Sent once per file. */
 async function sendParts(fd: FormData, to: string, sent: Map<string, string>, progress: (pct: number) => void) {
-  for (const [name, f] of [...fd]) if (f instanceof File && f.size > PART / 2) {
+  for (const [name, f] of [...fd]) if (f instanceof File && f.size > PART) {
     const is = `${f.name}:${f.size}:${f.lastModified}`; let ref = sent.get(is);
     if (!ref) {
       const id = crypto.randomUUID(), n = Math.ceil(f.size / PART);
-      for (let i = 0; i < n; i++) { progress(Math.round((i / n) * 100)); const r = await fetch(`${to}?id=${id}&n=${i}`, { method: "POST", body: f.slice(i * PART, (i + 1) * PART) }); if (!r.ok) throw new Error(String(r.status)); }
+      for (let i = 0; i < n; i++) { progress(Math.round((i / n) * 100)); const go = () => fetch(`${to}?id=${id}&n=${i}`, { method: "POST", body: f.slice(i * PART, (i + 1) * PART) }).then((r) => r.ok, () => false); if (!(await go()) && !(await go())) throw new Error("part"); }
       sent.set(is, (ref = JSON.stringify({ id, n, name: f.name, type: f.type })));
     }
     fd.delete(name); fd.set(`${name}_parts`, ref);
@@ -43,11 +43,11 @@ export function ActionForm<S extends FormMsg>({ action, children, check, foot = 
       const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null, fd = new FormData(e.currentTarget, by);
       setPressed(by?.value || null);
       if (!bigFiles) return startTransition(() => send(fd));
-      setUp(0); sendParts(fd, bigFiles, sent.current, setUp).then(() => { startTransition(() => send(fd)); setUp(null); }, () => setUp("failed"));
+      setUp(-1); sendParts(fd, bigFiles, sent.current, setUp).then(() => { startTransition(() => send(fd)); setUp(null); }, () => setUp("failed"));
     }}>
       <State value={{ pending, pressed, missing }}>
         {typeof children === "function" ? children(msg as S) : children}
-        {typeof up === "number" && up > 0 && <p className="needs" role="status">{`Uploading the file: ${up}%`}</p>}
+        {typeof up === "number" && up >= 0 && <p className="needs" role="status">{`Uploading the file: ${up}%`}</p>}
         {foot && <FormAnswer msg={up === "failed" ? { error: "The file did not arrive. Check your connection and press the button again." } : msg} />}
       </State>
     </form>);
