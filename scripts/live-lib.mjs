@@ -50,7 +50,7 @@ export class Session {
   hdr() { return Object.entries(this.jar).map(([k, v]) => `${k}=${v}`).join("; "); }
   eat(res) { for (const s of res.headers.getSetCookie()) { const [kv] = s.split(";"); const i = kv.indexOf("="); const k = kv.slice(0, i), v = kv.slice(i + 1); if (v === "" || /Max-Age=0/i.test(s)) delete this.jar[k]; else this.jar[k] = v; } }
   /** Sign in like the browser would (password, then TOTP when mfa=true) and register this device. */
-  async signIn({ mfa = false, keep = false } = {}) { // keep: the same device logs in again
+  async signIn({ mfa = false, keep = false, phone = false } = {}) { // keep: the same device logs in again; phone: takes the phone place, the laptop stays signed in
     const store = {};
     const sb = createServerClient(URL_, ANON, { cookies: { getAll: () => Object.entries(store).map(([name, value]) => ({ name, value })), setAll: (l) => l.forEach(({ name, value }) => { store[name] = value; }) } });
     const { error } = await sb.auth.signInWithPassword({ email: this.user.email, password: PASS });
@@ -63,8 +63,8 @@ export class Session {
     }
     Object.assign(this.jar, store, { cme_did: this.did });
     if (keep) return this;
-    await svc.from("devices").update({ revoked_at: new Date().toISOString() }).eq("student_id", this.user.id).is("revoked_at", null);
-    await svc.from("devices").insert({ student_id: this.user.id, device_class: "laptop", fingerprint_hash: createHash("sha256").update(this.did).digest("hex") });
+    await svc.from("devices").update({ revoked_at: new Date().toISOString() }).eq("student_id", this.user.id).eq("device_class", phone ? "mobile" : "laptop").is("revoked_at", null);
+    await svc.from("devices").insert({ student_id: this.user.id, device_class: phone ? "mobile" : "laptop", fingerprint_hash: createHash("sha256").update(this.did).digest("hex") });
     return this;
   }
   async get(path) { const r = await fetch(BASE + path, { headers: { cookie: this.hdr(), "user-agent": UA }, redirect: "manual" }); this.eat(r); return { status: r.status, loc: r.headers.get("location"), text: await r.text() }; }

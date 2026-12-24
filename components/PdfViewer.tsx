@@ -54,6 +54,10 @@ function paint(box: HTMLElement, saved: string[]) {
 
 /** The newest place per note in this tab: going back inside the website shows a page that was made before the last save. */
 const newest = new Map<string, Place>();
+/** Places this tab was given or has sent. The server names another one: it was read further on another device, and that place counts. */
+const known = new Set<string>(), keyOf = (id: string, p: Place) => `${id} ${p.page} ${p.part.toFixed(3)}`;
+/** The save on its way. The next one waits for it, so a slow old place never arrives after a newer one. */
+const saves = { last: Promise.resolve() };
 
 /** Opens the note where the student stopped, and keeps the place while they read. Works in the window, in full screen and in the Tutor Mode panel. */
 function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy | null, source: string, start: Place | null, compact?: boolean) {
@@ -68,22 +72,24 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
 
   useEffect(() => {
     if (!doc) return;
-    let wait = 0, sent = "";
-    const from = newest.get(id) ?? first.current;
-    const send = () => {
-      clearTimeout(wait); wait = 0; const p = newest.get(id), body = p && JSON.stringify({ note: id, ...p }); if (!body || body === sent) return;
-      sent = body; fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).then((r) => { if (!r.ok) sent = ""; }, () => { sent = ""; });
+    let wait = 0, kept = first.current;
+    const given = first.current, from = given && !known.has(keyOf(id, given)) ? given : newest.get(id) ?? given;
+    if (given) known.add(keyOf(id, given)); if (from) newest.set(id, from);
+    const send = (now = false) => { // now: the page is closing and cannot wait
+      clearTimeout(wait); wait = 0; const p = newest.get(id); if (!p || (kept && p.page === kept.page && Math.abs(p.part - kept.part) < 0.003)) return;
+      kept = p; known.add(keyOf(id, p)); const post = () => fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: id, ...p }), keepalive: true }).then((r) => { if (!r.ok) kept = null; }, () => { kept = null; });
+      saves.last = now ? post() : saves.last.then(post);
     };
     const read = () => {
       const pages = [...(box.current?.querySelectorAll(".pdf-page") ?? [])].map((x) => x.getBoundingClientRect()); if (!pages[0]?.height) return; // the page is on its way out
       const i = pages.findLastIndex((r) => r.top <= line() + 1), r = pages[i], p = r ? { page: i + 1, part: Math.round(Math.min(1, Math.max(0, (line() - r.top) / r.height)) * 1000) / 1000 } : { page: 1, part: 0 };
-      newest.set(id, p); setAt(p); clearTimeout(wait); wait = window.setTimeout(send, 800);
+      newest.set(id, p); setAt(p); clearTimeout(wait); wait = window.setTimeout(() => send(), 800);
     };
-    const hidden = () => { if (document.visibilityState === "hidden" && wait) send(); }, leave = () => { if (wait) send(); };
+    const hidden = () => { if (document.visibilityState === "hidden" && wait) send(true); }, close = () => { if (wait) send(true); };
     const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
     if (from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); setResumed(from); });
-    document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", leave);
-    return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", leave); leave(); };
+    document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", close);
+    return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", close); if (wait) send(); };
   }, [box, doc, id, go, line]);
 
   return { at, resumed: resumed?.page === at.page && Math.abs(resumed.part - at.part) < 0.03, toStart: () => go({ page: 1, part: 0 }) };
