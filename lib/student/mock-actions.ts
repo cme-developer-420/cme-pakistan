@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -74,5 +74,5 @@ export async function gradeMock(sessionId: string): Promise<void> {
 
 export async function submitMock(sessionId: string) {
   await gradeMock(sessionId);
-  redirect(`/mock/${sessionId}/result`);
+  redirect(`/mock/${sessionId}/result`, RedirectType.replace);
 }

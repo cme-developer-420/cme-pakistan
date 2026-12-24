@@ -83,6 +83,8 @@ const paths: Record<string, ReactNode> = {
   target: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>),
   calendar: (<><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),
   bell: <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />,
+  panel: (<><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9.5 4v16" /></>),
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   cards: (<><rect x="7" y="7" width="13.5" height="12.5" rx="2" /><path d="M4 16V6a2 2 0 0 1 2-2h11" /></>),
   play: (<><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M10 9l5 3-5 3z" /></>),

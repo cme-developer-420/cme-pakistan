@@ -20,6 +20,7 @@ const MODE_LABEL: [Mode, string][] = [["normal", "Normal"], ["short", "Short"], 
 const H_LABEL: [HighlightMode, string][] = [["simple", "Explain simply"], ["exam", "Exam points"], ["example", "Give an example"]];
 const TODAY = { plenty: "Plenty left today", low: "Running low today", done: "Done for today" } as const;
 const STARTERS = ["Explain ", "What is the difference between ", "Exam points on "]; // fill the box, never send
+const PHONE = "(max-width: 900px)", BESIDE = "(max-width: 1280px)"; // up to here the page needs the room of the past chats
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** Opens the one AI Tutor panel: the floating doctor, Highlight Ask AI (also inside the Tutor-mode notes frame), Explain my mistake. */
@@ -97,7 +98,7 @@ export function TutorPanel({ locked = false }: { locked?: boolean }) {
       if (e.origin !== window.location.origin || e.data?.type !== "cme:tutor") return;
       setOpen(true);
       if (locked) return;
-      setSide(false); // asked from the page: the answer stands beside it
+      if (window.matchMedia(BESIDE).matches) setSide(false); // asked from the page: the page stays in view beside the answer
       const h = e.data.highlight, x = e.data.explain;
       if (h && typeof h.text === "string" && typeof h.from === "string") setHl({ text: h.text.slice(0, 1500), from: h.from.slice(0, 120) });
       else if (x && UUID.test(String(x.sessionId)) && UUID.test(String(x.mcqId))) explain({ sessionId: x.sessionId, mcqId: x.mcqId, publicId: String(x.publicId ?? "MCQ").slice(0, 20) });
@@ -115,7 +116,7 @@ export function TutorPanel({ locked = false }: { locked?: boolean }) {
   useEffect(() => { if (open && !locked && past === null) historyAction().then(setPast); }, [open, locked, past]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length, pending, open]);
 
-  const roomForChat = () => { if (window.matchMedia("(max-width: 900px)").matches) setSide(false); }; // phones: the list makes way for the conversation
+  const roomForChat = () => { if (window.matchMedia(PHONE).matches) setSide(false); }; // phones: the list makes way for the conversation
   const send = (q: string, h?: { mode: HighlightMode }) => {
     roomForChat();
     const shown = h && hl ? `${H_LABEL.find(([k]) => k === h.mode)?.[1] ?? "Ask"}: “${hl.text.slice(0, 140)}${hl.text.length > 140 ? "…" : ""}”${q ? " — " + q : ""}` : q;
@@ -133,26 +134,26 @@ export function TutorPanel({ locked = false }: { locked?: boolean }) {
 
   return (
     <>
-      {!open && <button type="button" className="doctor" onClick={() => { setOpen(true); if (!msgs.length) setSide(true); }} aria-label={locked ? "Ask the doctor, AI Tutor, part of the paid plans" : "Ask the doctor, AI Tutor"} title="AI Tutor"><AiMark size={62} />{locked && <span className="lock-badge"><Icon name="lock" size={11} /></span>}</button>}
+      {!open && <button type="button" className="doctor" onClick={() => { setOpen(true); setSide(true); }} aria-label={locked ? "Ask the doctor, AI Tutor, part of the paid plans" : "Ask the doctor, AI Tutor"} title="AI Tutor"><AiMark size={62} />{locked && <span className="lock-badge"><Icon name="lock" size={11} /></span>}</button>}
       <AnimatePresence>{open && (
         <m.aside initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="tutor-panel" data-side={side ? "1" : "0"} role="dialog" aria-label="AI Tutor">
           <header className="drawer-head">
-            <span className="drawer-bot"><AiMark size={40} /></span>
+            <button type="button" className="icon-btn" aria-label={side ? "Hide past chats" : "Show past chats"} title={side ? "Hide past chats" : "Show past chats"} aria-expanded={side} aria-controls="past-chats" onClick={() => setSide(!side)}><Icon name="panel" size={21} /></button>
+            <span className="drawer-bot"><AiMark size={36} /></span>
             <div><b>AI Tutor</b><span>Only from CME material</span></div>
-            <button type="button" className="icon-btn" aria-label={side ? "Hide past conversations" : "Show past conversations"} title="Past conversations" aria-expanded={side} onClick={() => setSide(!side)}><Icon name="clock" size={19} /></button>
             <button type="button" className="icon-btn" aria-label="Close AI Tutor" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
           </header>
           {usage && <UsageNote u={usage} />}
           <div className="tutor-body">
-            {side && <nav className="chat-side" aria-label="Past conversations">
+            <nav id="past-chats" className="chat-side" aria-label="Past chats" inert={!side}><div>
               <button type="button" className="btn-ghost" onClick={newChat} disabled={locked || pending}><Icon name="plus" size={17} />New chat</button>
               <h3>Past chats</h3>
-              {locked ? <p>Your conversations are kept here.</p> : past === null ? <p>Loading…</p> : past.length === 0 ? <p>Your conversations are kept here.</p> : (
+              {locked ? <p>Your conversations are kept here.</p> : past === null ? <p role="status"><i className="spin" />Loading…</p> : past.length === 0 ? <p>Your conversations are kept here.</p> : (
                 <ul className="past-list">{past.map((c) => (
                   <li key={c.id}><button type="button" onClick={() => openPast(c.id)} disabled={pending} aria-current={c.id === conv ? "true" : undefined}>
                     <span>{c.title}</span><small>{new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Karachi" })}</small></button></li>))}
                 </ul>)}
-            </nav>}
+            </div></nav>
             {locked ? <>
               <div className="chat-log locked-tutor">
                 <h3>Ask about anything in your notes</h3>

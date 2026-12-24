@@ -512,6 +512,16 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   await su(`update profiles set account_status='active', role='author' where id=$1`, [boss]); ok("a former superadmin is an author like any other", /own/.test((await pub("mcq", shut, boss)).error ?? ""));
 }
 
+// ---- 0025: where a student stopped reading ----
+{
+  await db.exec(readFileSync("supabase/migrations/0025_note_reading_position.sql", "utf8")); ok("0025 can run twice", true);
+  const [a, b] = (await su(`select id from profiles order by created_at, id limit 2`)).map((x) => x.id), n = (await su(`select id from notes limit 1`))[0].id, put = (who, page, part) => suTry(`insert into note_positions (student_id, note_id, page, part) values ($1,$2,$3,$4) on conflict (student_id, note_id) do update set page=excluded.page, part=excluded.part`, [who, n, page, part]);
+  await put(a, 2, 0.5); await put(a, 3, 0.25); await put(b, 1, 0); ok("0025: one place per student and note, the newest one", JSON.stringify(await su(`select page, part from note_positions where student_id=$1`, [a])) === '[{"page":3,"part":0.25}]');
+  ok("0025: page 0 and a share over 1 are refused", !!(await put(a, 0, 0)).error && !!(await put(a, 1, 1.5)).error);
+  const mine = await as(a, "authenticated", `select student_id from note_positions`); ok("0025: a student reads only their own place", mine.rows?.length === 1 && mine.rows[0].student_id === a, mine.error);
+  ok("0025: a student cannot write it directly, a visitor cannot read it", !!(await as(a, "authenticated", `update note_positions set page=9`)).error && !!(await as(a, "authenticated", `insert into note_positions (student_id, note_id, page) values ('${b}','${n}',1)`)).error && !!(await as(null, "anon", `select * from note_positions`)).error);
+}
+
 // ---- load sanity (Step 10): `node scripts/db-proof.mjs --load` — 1,200 students, 100 attempts each ----
 if (process.argv.includes("--load")) {
   const N = 1200, PER = 100;

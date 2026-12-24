@@ -77,6 +77,16 @@ async function firstNew(db: ReturnType<typeof createAdminClient>, topics: string
   }
 }
 
+/** The n-th published card of a topic (from 0), in the order new cards are given out, and how many there are. */
+export async function cardAt(topicId: string, n: number): Promise<{ row: Row | null; total: number }> {
+  const db = createAdminClient(), of = () => db.from("flashcards");
+  const [{ data }, { count }] = await Promise.all([
+    of().select(FIELDS).eq("topic_id", topicId).eq("status", "published").order("published_at").order("id").range(n, n),
+    of().select("id", { count: "exact", head: true }).eq("topic_id", topicId).eq("status", "published"),
+  ]);
+  return { row: (data?.[0] as Row | undefined) ?? null, total: count ?? 0 };
+}
+
 /** One published card with this student's memory of it. The caller has checked the plan. */
 export async function loadCard(studentId: string, id: string): Promise<Picked | null> {
   const db = createAdminClient();

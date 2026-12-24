@@ -6,7 +6,7 @@ import { Tabs } from "@/components/Tabs";
 import { Crumbs, Empty, subjectStyle } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCatalog, getOpenTopics, NOTE_KIND as KIND, placeOf, plural, type NoteItem, type NoteKind } from "@/lib/student/catalog";
-import type { Readable } from "@/lib/student/reader";
+import { stoppedAt, type Readable } from "@/lib/student/reader";
 import { inOrder } from "@/lib/student/scope";
 
 const hrefOf = (n: NoteItem) => `/read/note/${n.id}`;
@@ -16,10 +16,11 @@ export async function ReaderShell({ r, aiLocked, source }: { r: Exclude<Readable
   if (r.state === "locked") return (
     <><Crumbs items={[["Notes", "/notes"]]} /><Empty icon="lock" title={r.title} href="/plans" action="See plans">{`${KIND[r.kind]} are part of the paid plans.`}</Empty></>);
   const sb = await createClient();
-  const [cat, open, { data: own }, { data: marks }, { data: mark }] = await Promise.all([getCatalog(), getOpenTopics(), // RLS: this student's own rows only
+  const [cat, open, { data: own }, { data: marks }, { data: mark }, start] = await Promise.all([getCatalog(), getOpenTopics(), // RLS: this student's own rows only
     r.topicId ? sb.from("own_notes").select("id,body,quote,updated_at").eq("topic_id", r.topicId).order("updated_at", { ascending: false }).limit(200) : { data: [] },
     sb.from("highlights").select("id,selected_text,created_at").eq("note_id", r.id).order("created_at", { ascending: false }).limit(200),
     sb.from("bookmarks").select("id").eq("target_type", "note").eq("target_id", r.id).maybeSingle(),
+    stoppedAt(r.id),
   ]);
   const place = placeOf(cat, r.topicId), here = place ? cat.notes.filter((n) => n.topic_id === place.topic.id) : [], mcqs = place ? cat.countOf(place.topic.id).mcqs : 0, goals = place?.topic.learning_objectives ?? [];
   // Previous and next: the same kind of notes, in curriculum order.
@@ -31,7 +32,7 @@ export async function ReaderShell({ r, aiLocked, source }: { r: Exclude<Readable
   return (
     <>
       <Crumbs items={place ? [["Notes", "/notes"], [place.block.title, `/notes?kind=${r.kind}&block=${place.block.id}`], [place.mod.title, `/notes?kind=${r.kind}&module=${place.mod.id}`], [place.subject.title, `/notes?kind=${r.kind}&subject=${place.subject.id}`]] : [["Notes", "/notes"]]} />
-      <Reader key={r.kind + r.id + r.topicId} url={r.url} source={source} topicId={place?.topic.id ?? null} paid={!aiLocked}
+      <Reader key={r.kind + r.id + r.topicId} url={r.url} source={source} start={start} topicId={place?.topic.id ?? null} paid={!aiLocked}
         notes={(own ?? []).map((n) => ({ id: n.id, body: n.body, quote: n.quote, at: n.updated_at }))} highlights={(marks ?? []).map((h) => ({ id: h.id, text: h.selected_text, at: h.created_at }))}
         prev={i > 0 ? hrefOf(line[i - 1]) : null} next={i >= 0 && line[i + 1] ? hrefOf(line[i + 1]) : null} tabs={tabs}
         title={<><span className="mini big" style={{ background: st.tint, color: st.color }}><Icon name={st.icon} size={28} /></span><div className="grow"><h1>{place?.topic.title ?? r.title}</h1><p>{`${r.title}${r.pages ? `, ${plural(r.pages, "page")}` : ""}`}</p></div></>}

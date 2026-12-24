@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Crumbs, Ring, subjectStyle } from "@/components/ui";
+import { Crumbs, subjectStyle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { requireViewer } from "@/lib/auth/session";
 import { nextCard, type StudyScope } from "@/lib/student/card-actions";
@@ -23,7 +23,6 @@ export default async function StudyPage({ searchParams }: { searchParams: Promis
   const back = subject ? `/flashcards?subject=${subject.id}` : mod ? `/flashcards?module=${mod.id}` : block ? `/flashcards?block=${block.id}` : `/flashcards${set ? `?show=${set}` : ""}`;
   return (
     <><Crumbs items={[["Flashcards", "/flashcards"], ...(block && mod ? [[block.title, `/flashcards?block=${block.id}`] as [string, string]] : []), ...(mod && subject ? [[mod.title, `/flashcards?module=${mod.id}`] as [string, string]] : []), ...(subject && topic ? [[subject.title, `/flashcards?subject=${subject.id}`] as [string, string]] : [])]} />
-      <section className="card study-strip" aria-label="This set"><span className="mini big" style={st ? { background: st.tint, color: st.color } : undefined}><Icon name={st?.icon ?? "cards"} size={26} /></span><div className="grow"><h1>{title}</h1><p>{[block?.title, mod?.title, subject?.title].filter(Boolean).join(", ") || "From every block"}</p></div>
-        <dl><div><dd>{x.cards}</dd><dt>Total cards</dt></div><div><dd>{x.due}</dd><dt>Due today</dt></div></dl><Ring size={64} total={x.cards} parts={[[x.seen, "var(--done)"]]} big={<Icon name="check" size={18} />} /><small>{`${x.seen} of ${x.cards} studied`}</small></section>
-      <Study scope={scope} first={first.card} total={Math.max(queue, first.card ? 1 : 0)} back={back} newLeft={x.fresh > 0 && set !== "due" && left === 0} /></>);
+      <Study scope={scope} first={first.card} total={Math.max(queue, first.card ? 1 : 0)} back={back} newLeft={x.fresh > 0 && set !== "due" && left === 0} tally={x}
+        head={<><span className="mini big" style={st ? { background: st.tint, color: st.color } : undefined}><Icon name={st?.icon ?? "cards"} size={26} /></span><div className="grow"><h1>{title}</h1><p>{[block?.title, mod?.title, subject?.title].filter(Boolean).join(", ") || "From every block"}</p></div></>} /></>);
 }

@@ -29,6 +29,12 @@ export async function openNote(noteId: string): Promise<Readable> {
   return { state: "open", kind: row.kind, id: row.id, title: row.title, topicId: row.topic_id, url: await r2SignedUrl(row.r2_key, URL_SECONDS), pages: row.page_count };
 }
 
+/** Where this student stopped in a note, on whichever device (RLS: own rows only). */
+export async function stoppedAt(noteId: string): Promise<{ page: number; part: number } | null> {
+  const { data } = await (await createClient()).from("note_positions").select("page, part").eq("note_id", noteId).maybeSingle();
+  return data;
+}
+
 /** "3 pages" per listed note. Page counts only: titles are already public in the catalogue, content never is. */
 export async function notesMeta(items: NoteItem[]): Promise<Map<NoteItem, string>> {
   if (!items.length) return new Map();

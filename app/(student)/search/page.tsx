@@ -6,7 +6,6 @@ import { countLine, getCatalog, NOTE_KIND, placeOf, plural } from "@/lib/student
 
 type Hit = { kind: string; id: string; title: string; topic_id: string | null; locked: boolean; snippet: string | null };
 type Row = { key: string; href: string | null; title: string; where: string; snippet?: string | null };
-const KIND: Record<string, string> = { ...NOTE_KIND, text: "Inside notes" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const raw = (await searchParams).q;
@@ -23,7 +22,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     ...cat.subjects.filter((s) => has(s.title)).map((s) => { const m = cat.modules.find((x) => x.id === s.module_id)!; return { key: s.id, href: `/browse/${m.block_id}?module=${m.id}&subject=${s.id}`, title: s.title, where: `Subject in ${m.title}` }; }),
   ];
   const topics: Row[] = hits.filter((h) => h.kind === "topic").map((h) => { const p = placeOf(cat, h.id)!; return { key: h.id, href: `/topic/${h.id}`, title: h.title, where: [`${p.subject.title}, ${p.mod.title}`, countLine(cat.countOf(h.id))].filter(Boolean).join(", ") }; });
-  const notes: Row[] = hits.filter((h) => h.kind !== "topic").map((h) => ({ key: h.kind + h.id, href: h.locked ? null : `/read/note/${h.id}`, title: h.title, where: [KIND[h.kind], line(h.topic_id)].filter(Boolean).join(", "), snippet: h.snippet }));
+  // A note found by its title and by its text is one note: one row, with the line of text that was found.
+  const found = hits.filter((h) => h.kind !== "topic");
+  const notes: Row[] = [...new Set(found.map((h) => h.id))].map((id) => {
+    const n = cat.notes.find((x) => x.id === id)!, text = found.find((h) => h.id === id && h.snippet);
+    return { key: id, href: n.locked ? null : `/read/note/${id}`, title: n.title, where: [NOTE_KIND[n.kind], line(n.topic_id)].filter(Boolean).join(", "), snippet: text?.snippet };
+  });
   const groups = [["Modules and subjects", curriculum], ["Topics", topics], ["Notes", notes]] as const;
   const total = curriculum.length + topics.length + notes.length;
   return (

@@ -37,7 +37,7 @@ export default async function Flashcards({ searchParams }: { searchParams: Promi
           {topics.map((t) => { const c = of([t.id]), pct = c.cards ? Math.round((c.seen / c.cards) * 100) : 0; return (
             <article key={t.id} className="topic-row"><Thumb of={subject.title} /><span className="grow"><b>{t.title}</b><small>{`${cards(c.cards)}${c.due > 0 ? `, ${c.due} due` : ""}`}</small></span>
               {c.cards > 0 && <><span className="row-prog"><Bar pct={pct} /><small>{c.seen ? `${c.seen} of ${c.cards} studied` : "Not started"}</small></span>
-                {c.seen === c.cards ? study(`topic=${t.id}`, "Review", t.title, false, "refresh") : study(`topic=${t.id}`, "Study", t.title, false)}</>}
+                <div className="title-side">{study(`topic=${t.id}`, "Study", t.title, false)}{!free && <Link className="btn-ghost" href={`/flashcards/review?topic=${t.id}`}><Icon name="cards" size={16} />Review all<span className="sr-only">{` ${t.title}`}</span></Link>}</div></>}
             </article>); })}</div></Fragment>);
   }
 

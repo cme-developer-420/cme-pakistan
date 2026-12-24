@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { BASE, PASS, Session, done, ok, openBrowser, rmUser, svc } from "./live-lib.mjs";
 
-const TITLE = process.argv[2] ?? "TEST Cell Membrane", OUT = join("docs", "flip-2026-12-24"); mkdirSync(OUT, { recursive: true }); let b, u;
+const TITLE = process.argv[2] ?? "TEST Cell Membrane", OUT = join("docs", "run-2026-12-24"); mkdirSync(OUT, { recursive: true }); let b, u;
 try {
   const { data, error } = await svc.auth.admin.createUser({ email: `cme.shot.${randomBytes(3).toString("hex")}@gmail.com`, password: PASS, email_confirm: true, user_metadata: { name: "Sample Student", whatsapp: "03001234567", college: "Sample College", university: "Sample University", year: "1st Year" } });
   if (error) throw error; u = { id: data.user.id, email: data.user.email };

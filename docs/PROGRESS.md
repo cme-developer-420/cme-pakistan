@@ -391,3 +391,12 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Flashcards turn over in 3D** (`Study.tsx`, `.flip` in `student.css`): click, tap or Space, as often as wanted; the grading buttons come after the first turn; hover lifts the card; with reduced motion the answer is there at once. The next card is a new element, so its answer never shows while turning. Limits and scheduling were not touched.
 - **Proof:** `live-structure.mjs` (controls, forged requests by superadmin and author, topic add to delete) and `live-flip.mjs` (mouse, Space, reduced motion, phone touch, four grades against the date on the button).
 - **Live (commit 38efa45), none failed:** structure 18, flip 27, phase 2 cards 41 (Monthly 15 and Yearly 30 new cards, reviews without a limit), visible 19, 4a 35, 4b 31, outsider 37.
+
+## 24 Dec 2026, late: attempts, Review all, AI Tutor panel, notes that remember the place
+- **Attempts** (`Runner.tsx`, `useLeaveGuard.ts`): no Skip button; going on without an answer counts as skipped, in the navigator and in the reminder before submitting. The site menu is hidden. Leaving by a link, search, log out or the Back button asks first, and the words say what really happens to the answers (saved, session ends, lost, or the mock's clock goes on). Closing or reloading the tab can only show the browser's own question. The navigator is 184 px wide; Tutor notes stand at the right.
+- **Review all** (`flashcards/review`): every card of a topic, Previous and Next, no grading. `reviewCard` only reads, so no date, interval or limit can change. A card fetched ahead is asked for once, and "busy" is its own state: with `useTransition` a quick press of Next was lost while the following card was loading.
+- **Study header** counts at once: `rateCard` returns the new figures.
+- **AI Tutor panel** opens in full with the past chats; one panel icon in the header hides and shows them.
+- **Notes** open where the student stopped, on any device: table `note_positions` (migration 0025, Faizan runs it), `POST /api/reading`, a share of the page and not pixels. Without the table the notes work as before. Text at the right edge came from the PDF itself; the viewer adds a white margin only when the file has none.
+- **Search** lists a note once, with the text that was found.
+- **Proof:** `live-attempt.mjs desk|phone|mock`, `live-review-all.mjs`, `live-reading.mjs panel|notes`; `db-proof` checks 0025.

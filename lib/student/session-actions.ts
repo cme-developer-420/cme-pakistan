@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireViewer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -74,7 +74,7 @@ export async function finishSession(sessionId: string) {
     }
     await db.from("quiz_sessions").update({ finished_at: new Date().toISOString() }).eq("id", sessionId).is("finished_at", null);
   }
-  redirect(`/session/${sessionId}/result`);
+  redirect(`/session/${sessionId}/result`, RedirectType.replace); // Back goes to where the session was started, not into the finished one
 }
 
 export async function reportMcq(mcqId: string, reason: string): Promise<{ ok: boolean; error?: string }> {

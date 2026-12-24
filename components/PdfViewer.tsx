@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Icon } from "./Icon";
 import { openTutor } from "./TutorPanel";
 
+/** A place in a note: the page, and how far down it (0 to 1). The same line on a laptop and on a phone. */
+export type Place = { page: number; part: number };
+
 type Props = {
   url: string;           // short-lived signed URL issued by the server after the plan check
   aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use; paid: opens the AI Tutor panel
   source: string;        // "note:<id>", sent with Highlight Ask AI
+  start: Place | null;   // where this student stopped last time, from the server
   compact?: boolean;     // notes panel inside Tutor mode
   saved?: string[];      // this student's highlights, marked on the page
   onHighlight?: (text: string) => void;
@@ -48,8 +52,54 @@ function paint(box: HTMLElement, saved: string[]) {
   CSS.highlights.set("saved", new Highlight(...ranges));
 }
 
+/** The newest place per note in this tab: going back inside the website shows a page that was made before the last save. */
+const newest = new Map<string, Place>();
+
+/** Opens the note where the student stopped, and keeps the place while they read. Works in the window, in full screen and in the Tutor Mode panel. */
+function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy | null, source: string, start: Place | null, compact?: boolean) {
+  const [at, setAt] = useState<Place>({ page: 1, part: 0 }), [resumed, setResumed] = useState<Place | null>(null), first = useRef(start), id = source.split(":")[1];
+  const line = useCallback(() => (compact || document.fullscreenElement ? 12 : 84), [compact]); // the line under the top bar where reading happens
+  const go = useCallback((p: Place) => {
+    const pages = box.current?.querySelectorAll(".pdf-page"), scroller = document.fullscreenElement ?? window; if (!pages?.length) return;
+    if (p.page === 1 && p.part < 0.01) return scroller.scrollTo({ top: 0, behavior: "instant" });
+    const r = pages[Math.min(p.page, pages.length) - 1].getBoundingClientRect();
+    scroller.scrollBy({ top: r.top + r.height * p.part - line(), behavior: "instant" });
+  }, [box, line]);
+
+  useEffect(() => {
+    if (!doc) return;
+    let wait = 0, sent = "";
+    const from = newest.get(id) ?? first.current;
+    const send = () => {
+      clearTimeout(wait); wait = 0; const p = newest.get(id), body = p && JSON.stringify({ note: id, ...p }); if (!body || body === sent) return;
+      sent = body; fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).then((r) => { if (!r.ok) sent = ""; }, () => { sent = ""; });
+    };
+    const read = () => {
+      const pages = [...(box.current?.querySelectorAll(".pdf-page") ?? [])].map((x) => x.getBoundingClientRect()); if (!pages[0]?.height) return; // the page is on its way out
+      const i = pages.findLastIndex((r) => r.top <= line() + 1), r = pages[i], p = r ? { page: i + 1, part: Math.round(Math.min(1, Math.max(0, (line() - r.top) / r.height)) * 1000) / 1000 } : { page: 1, part: 0 };
+      newest.set(id, p); setAt(p); clearTimeout(wait); wait = window.setTimeout(send, 800);
+    };
+    const hidden = () => { if (document.visibilityState === "hidden" && wait) send(); }, leave = () => { if (wait) send(); };
+    const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
+    if (from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); setResumed(from); });
+    document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", leave);
+    return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", leave); leave(); };
+  }, [box, doc, id, go, line]);
+
+  return { at, resumed: resumed?.page === at.page && Math.abs(resumed.part - at.part) < 0.03, toStart: () => go({ page: 1, part: 0 }) };
+}
+
+const EDGE = 0.07; // a printed page keeps about this much of its width free beside the text
+/** How much white to add at the right of a page whose text runs up to its edge, as a share of the width. 0 for a page with a margin of its own. */
+function missingMargin(items: readonly unknown[], width: number) {
+  let right = 0, left = width;
+  for (const t of items as { str?: string; width: number; transform: number[] }[]) if (t.str?.trim() && !t.transform[1]) { right = Math.max(right, t.transform[4] + t.width); left = Math.min(left, t.transform[4]); }
+  const want = Math.min(EDGE, Math.max(0.04, left / width)), has = (width - right) / width;
+  return right && has < want - 0.005 ? Math.min(0.12, (want - has) / (1 - has)) : 0;
+}
+
 /** In-site PDF reader: pages rendered on demand, selectable text, no download control. */
-export function PdfViewer({ url, aiLocked, source, compact, saved, onHighlight, onNote }: Props) {
+export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHighlight, onNote }: Props) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -58,6 +108,7 @@ export function PdfViewer({ url, aiLocked, source, compact, saved, onHighlight, 
   const [contents, setContents] = useState<Entry[]>([]);
   const [rail, setRail] = useState<HTMLElement | null>(null);
   const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
+  const { at, resumed, toStart } = usePlace(box, doc, source, start, compact);
 
   useEffect(() => {
     let live = true, task: { destroy: () => Promise<void> } | null = null;
@@ -106,8 +157,9 @@ export function PdfViewer({ url, aiLocked, source, compact, saved, onHighlight, 
   return (
     <div ref={box} className={`pdf${compact ? " compact" : ""}`} onContextMenu={(e) => e.preventDefault()}>
       {rail && createPortal(contents.map((c, i) => <button key={i} type="button" className="rail-link" onClick={() => box.current?.querySelectorAll(".pdf-wrap")[c.page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{c.title}</button>), rail)}
-      {!doc && <div className="pdf-page skeleton" style={{ aspectRatio: `1 / ${ratio}` }} aria-busy="true" />}
+      {!doc && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
       {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onExpired={() => setError("expired")} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+      {doc && (at.page > 1 || at.part >= 0.05) && <div className="read-place"><span role="status">{resumed && <b>You stopped here.</b>}{` Page ${at.page} of ${doc.numPages}`}</span><button type="button" onClick={toStart}><Icon name="up" size={16} />Back to start</button></div>}
       {ask && <div className="ask-bar" role="toolbar" aria-label="Selected text" style={{ left: ask.x, top: Math.max(ask.y, 0) }} onMouseDown={(e) => e.preventDefault()}>
         {onHighlight && <button type="button" onClick={() => { onHighlight(ask.text); setAsk(null); }}><Icon name="pen" size={16} />Highlight</button>}
         {onNote && <button type="button" onClick={() => { onNote(ask.text); setAsk(null); }}><Icon name="file" size={16} />Add note</button>}
@@ -135,19 +187,19 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
       try {
         const { TextLayer } = await import("pdfjs-dist");
         const page = await doc.getPage(n);
-        const width = el.clientWidth, base = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: width / base.width });
+        const base = page.getViewport({ scale: 1 }), words = await page.getTextContent(), share = 1 - missingMargin(words.items, base.width);
+        const vp = page.getViewport({ scale: (el.clientWidth * share) / base.width });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
-        canvas.style.width = "100%"; canvas.style.height = "100%";
+        canvas.style.width = "100%"; canvas.style.height = "auto";
         await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
         if (!el.isConnected) return;
-        const text = document.createElement("div"); text.className = "textLayer";
+        const text = document.createElement("div"), sheet = document.createElement("div"); text.className = "textLayer"; sheet.className = "pdf-sheet"; sheet.style.width = `${share * 100}%`; sheet.append(canvas, text);
         el.style.setProperty("--total-scale-factor", String(vp.scale));
-        el.replaceChildren(canvas, text);
-        fit = new ResizeObserver(() => el.style.setProperty("--total-scale-factor", String(el.clientWidth / base.width))); fit.observe(el); // the AI side panel narrows the page
-        await new TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
+        el.replaceChildren(sheet);
+        fit = new ResizeObserver(() => el.style.setProperty("--total-scale-factor", String((el.clientWidth * share) / base.width))); fit.observe(el); // the AI side panel narrows the page
+        await new TextLayer({ textContentSource: words, container: text, viewport: vp }).render();
         el.dataset.state = "done"; ready.current();
       } catch (e) {
         delete el.dataset.state;

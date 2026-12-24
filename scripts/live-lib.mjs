@@ -36,6 +36,13 @@ export async function lockUser(id) {
   const a = await svc.auth.admin.updateUserById(id, { password: randomBytes(24).toString("base64url"), ban_duration: "876000h" }), b = await svc.from("profiles").update({ account_status: "suspended" }).eq("id", id);
   if (a.error || b.error) throw a.error ?? b.error;
 }
+/** An ordinary student (not a test address), as real students are: used where a check must see what they see. Removed by rmUser. */
+export async function mkStudent(plan = "free") {
+  const { data, error } = await svc.auth.admin.createUser({ email: `cme.shot.${randomBytes(3).toString("hex")}@gmail.com`, password: PASS, email_confirm: true, user_metadata: { name: "Sample Student", whatsapp: "03001234567", college: "Sample College", university: "Sample University", year: "1st Year" } });
+  if (error) throw error; const u = { id: data.user.id, email: data.user.email };
+  if (plan !== "free") { const s = await svc.from("subscriptions").insert({ student_id: u.id, plan, ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "live check" }); if (s.error) throw s.error; }
+  return u;
+}
 export const rmUser = async (u) => { const r = await svc.auth.admin.deleteUser(u.id); if (r.error) { await lockUser(u.id); console.log("note: test user kept because of the activity log, and locked:", u.email); } };
 
 export class Session {
@@ -85,10 +92,10 @@ export async function openBrowser() {
   const chrome = spawn(process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000).unref(); });
   const ws = new WebSocket(url); await new Promise((x) => { ws.onopen = x; });
-  let n = 0; const wait = new Map(), errors = [];
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); else if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true }); };
+  let n = 0; const wait = new Map(), errors = [], dialogs = [];
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); else if (m.method === "Page.javascriptDialogOpening") { dialogs.push(m.params.type); send("Page.handleJavaScriptDialog", { accept: true }); } };
   let S;
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n, t = setTimeout(() => rej(new Error(`no reply: ${method}`)), 30000); wait.set(id, (m) => { clearTimeout(t); m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result); }); ws.send(JSON.stringify({ id, method, params, sessionId: S })); });
+  const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n, t = setTimeout(() => rej(new Error(`no reply: ${method}`)), 60000); wait.set(id, (m) => { clearTimeout(t); m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result); }); ws.send(JSON.stringify({ id, method, params, sessionId: S })); });
   const { targetId } = await send("Target.createTarget", { url: "about:blank" }); S = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
   await send("Page.enable"); await send("Runtime.enable"); await send("DOM.enable");
   const size = (width = 1440, height = 900, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile }); await size();
@@ -96,9 +103,11 @@ export async function openBrowser() {
   const js = async (expression) => { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n in ${expression.slice(0, 160)}`); return r.result.value; };
   const until = async (e, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await js(`!!(${e})`).catch(() => false)) return true; return false; };
   return {
-    js, until, size, motion, sleep, errors, send, text: () => js("document.querySelector('main').innerText"),
+    js, until, size, motion, sleep, errors, dialogs, send, text: () => js("document.querySelector('main').innerText"),
     as: async (who) => { await send("Network.clearBrowserCookies"); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }); },
     open: async (p) => { await send("Page.navigate", { url: BASE + p }); const r = await until("document.readyState === 'complete' && document.querySelector('main') && !document.querySelector('.sk')"); await sleep(900); return r; }, // the page is live once React has taken over
+    /** A real mouse click in the middle of an element, as a person does it (the page counts it as one). */
+    click: async (sel) => { const p = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.getClientRects().length); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); if (!p) return false; for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 }); return true; },
     press: (t, root = "main") => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${root} button`)})].find((x) => x.innerText.trim().startsWith(${JSON.stringify(t)}) && !x.disabled); b?.click(); return !!b; })()`),
     fill: (sel, v) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : e.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`),
     file: async (sel, path) => { const { root } = await send("DOM.getDocument"), { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: sel }); await send("DOM.setFileInputFiles", { nodeId, files: [path] }); await sleep(200); },

@@ -52,7 +52,7 @@ try {
   ok("all student pages answer 200", !bad((x) => x.status !== 200), bad((x) => x.status !== 200));
   ok("no admin entry anywhere for a student", !bad((x) => /href="\/admin/.test(x.text)), bad((x) => /href="\/admin/.test(x.text)));
   ok("no TEST content on any student page", !bad((x) => /TEST (Topic|Mock|seed|(Master|Revision) Notes (—|from))/.test(x.text)), bad((x) => /TEST (Topic|Mock|seed|(Master|Revision) Notes (—|from))/.test(x.text)));
-  const nums = (x) => /\b(10|ten) (free )?MCQs|\b(2|two) (free )?notes/i.test(body(x));
+  const nums = (x) => /\b(10|ten|2|two) free (MCQs|notes)|\b(free (preview|plan)|preview)\b[^.]{0,40}\b(10|ten|2|two) (MCQs|notes)/i.test(body(x)); // a topic may really have 10 MCQs and 2 notes; only the size of the preview is not advertised
   ok("free preview size is never a number", !bad(nums), bad(nums));
   const zero = Object.entries(pages).filter(([p]) => ["/", "/browse", "/analytics"].includes(p)); // zero is a value and is shown (brief of 23 Dec 2026)
   ok("a student who has not started sees a real 0% on dashboard, curriculum and analytics", zero.length === 3 && zero.every(([, x]) => />0%</.test(body(x))), zero.map(([p, x]) => `${p} ${/>0%</.test(body(x))}`).join(", "));

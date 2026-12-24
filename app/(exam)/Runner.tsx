@@ -1,18 +1,19 @@
 "use client";
 
 import { SubmitButton } from "@/components/Form";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
 import { Icon } from "@/components/Icon";
 import { McqOptions, McqPicture } from "@/components/McqOptions";
 import { openTutor } from "@/components/TutorPanel";
+import { useLeaveGuard } from "./useLeaveGuard";
 
 type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
 export type RunnerProps = {
-  sessionId: string; mode: Mode; items: QItem[]; initial: Record<string, AnswerState>; revealed: Revealed;
+  sessionId: string; mode: Mode; area: "mock" | "qbank" | "quiz_builder"; items: QItem[]; initial: Record<string, AnswerState>; revealed: Revealed;
   bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; aiLocked?: boolean; places: Record<string, { mod: string; topic: string }>;
 };
 
@@ -20,6 +21,33 @@ const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); cons
 
 const CONFIDENCE = ["Not sure", "Fairly sure", "Sure"];
 const NOT_SAVED = "That was not saved. Check your connection and choose it again.";
+
+const HOME = { mock: "/mocks", qbank: "/qbank", quiz_builder: "/quiz-builder" } as const;
+const many = (n: number, one = "question") => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** What really happens to the answers when this attempt is left now. */
+function leaving(area: RunnerProps["area"], mode: Mode, answered: number, unsaved: boolean): string {
+  const lost = unsaved ? " Your last answer was not saved." : "";
+  if (area === "mock") return `Your answers are saved, but the time keeps running. You can come back from Mock Exams until it is over.${lost}`;
+  if (area === "quiz_builder") return `Your answers are saved. You can continue from Quiz Builder, under My quizzes.${lost}`;
+  if (!answered) return `You have not answered anything yet, so nothing is lost.${lost}`;
+  return mode === "tutor" ? `The ${many(answered)} you answered ${answered === 1 ? "is" : "are"} saved in your progress. This session itself ends here: the next one starts from the first question.${lost}`
+    : `Your ${answered === 1 ? "answer" : many(answered, "answer")} will be lost. Practice Mode is marked only when you press Finish session.`;
+}
+
+/** One question with two answers, in the middle of the screen. Escape and the first button change nothing. */
+function Ask({ title, children, no, yes, danger, onNo, onYes }: { title: string; children: ReactNode; no: string; yes: string; danger?: boolean; onNo: () => void; onYes: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = box.current!, keep = (e: Event) => e.stopPropagation(); d.showModal();
+    d.addEventListener("pointerdown", keep); return () => { d.removeEventListener("pointerdown", keep); d.close(); }; // an open menu behind it stays as it is
+  }, []);
+  return (
+    <dialog ref={box} className="gate ask" aria-labelledby="ask-title" aria-describedby="ask-text" onCancel={(e) => { e.preventDefault(); onNo(); }}>
+      <h2 id="ask-title">{title}</h2><p id="ask-text">{children}</p>
+      <div><button type="button" className="btn" autoFocus onClick={onNo}>{no}</button><button type="button" className={danger ? "btn-danger" : "btn-ghost"} onClick={onYes}>{yes}</button></div>
+    </dialog>);
+}
 
 const secondsSince = (t: number) => Math.round((performance.now() - t) / 1000);
 
@@ -47,19 +75,14 @@ export function Runner(p: RunnerProps) {
 
   useEffect(() => { t0.current = performance.now(); const t = setInterval(() => setNow(performance.now() - t0.current), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { qStart.current = performance.now(); }, [idx]);
+  const kept = `cme:skipped:${p.sessionId}`; // a reload shows the same skipped questions; answers live on the server
+  useEffect(() => { const was = sessionStorage.getItem(kept); if (was) startTransition(() => setSkipped((x) => new Set([...x, ...was.split(",")]))); }, [kept]);
+  useEffect(() => { if (skipped.size) sessionStorage.setItem(kept, [...skipped].join(",")); }, [kept, skipped]);
   const go = (i: number) => { setIdx(i); setConf(undefined); setReporting(false); setMsg(""); };
-  const skip = () => { if (!answers[q.id]?.o) setSkipped((x) => new Set(x).add(q.id)); go(idx + 1); };
-  useEffect(() => { // the sidebar and top bar stay on screen: leaving by one of their links is asked first
-    if (isTutor) return;
-    const h = (e: MouseEvent) => { const a = (e.target as Element).closest?.("a[href]"); if (a && !confirm(isMock ? "Leave this exam? Your answers are saved and the timer keeps running." : "Leave this session? Your answers are saved.")) { e.preventDefault(); e.stopPropagation(); } };
-    document.addEventListener("click", h, true); return () => document.removeEventListener("click", h, true);
-  }, [isMock, isTutor]);
-  useEffect(() => { // leaving/refresh warning in a mock; the server keeps answers and the deadline
-    if (!isMock) return; const h = (e: BeforeUnloadEvent) => { e.preventDefault(); }; window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
-  }, [isMock]);
-
+  /** Moving on without an answer is a skip, with Next or with a later number of the navigator. Going back is not. */
+  const move = (i: number) => { if (i > idx && !answers[q.id]?.o) setSkipped((x) => new Set(x).add(q.id)); go(i); };
   const remaining = p.remainingMs !== null ? p.remainingMs - now : null;
-  const submitting = useRef(false), [ending, setEnding] = useState(false), [reported, sendReport] = useTransition();
+  const submitting = useRef(false), guard = useLeaveGuard(submitting, HOME[p.area]), [ending, setEnding] = useState(false), [handIn, setHandIn] = useState(false), [reported, sendReport] = useTransition();
   const finish = useCallback(() => { if (submitting.current) return; submitting.current = true; setEnding(true); start(() => { (isMock ? submitMock(p.sessionId) : finishSession(p.sessionId)); }); }, [isMock, p.sessionId]);
   useEffect(() => { if (isMock && remaining !== null && remaining <= 0) finish(); }, [isMock, remaining, finish]);
 
@@ -118,7 +141,9 @@ export function Runner(p: RunnerProps) {
   const chosen = rev?.chosen ?? answers[q?.id]?.o;
   if (!q) return <p className="none boxed">There are no questions in this session.</p>;
   const place = p.places[q.topicId], last = idx === p.items.length - 1;
-  const end = () => { if (confirm(isMock ? `Submit the exam? ${p.items.length - answeredCount} questions have no answer.` : "Finish this session and see your results?")) finish(); };
+  const end = () => setHandIn(true);
+  const blank = p.items.length - answeredCount, skips = p.items.filter((i) => !answers[i.id]?.o && (skipped.has(i.id) || i.id === q.id)).length; // the open question counts: handing in is moving on
+  const reminder = !blank ? "Every question has an answer." : `${skips ? `You skipped ${many(skips)}.` : ""}${blank > skips ? ` ${skips ? `${blank - skips} more` : many(blank)} ${blank - skips === 1 ? "has" : "have"} no answer yet.` : ""} ${isTutor ? "You can still go back and answer." : `${blank === 1 ? "It counts" : "They count"} as not answered.`}`.trim();
   /** Practice and Mock keep the choice the moment it is made; this moves on to the next question without an answer. */
   const submit = () => { const n = p.items.length, next = Array.from({ length: n - 1 }, (_, i) => (idx + 1 + i) % n).find((i) => !answers[p.items[i].id]?.o); if (next === undefined) end(); else go(next); };
   const clock = <span className={`clock${isMock && remaining !== null && remaining < 60000 ? " low" : ""}`} aria-live="off"><Icon name="timer" size={22} /><span><small>{isMock ? "Time remaining" : "Time used"}</small><b>{fmt(isMock && remaining !== null ? remaining : p.startedAgoMs + now)}</b></span></span>;
@@ -140,17 +165,14 @@ export function Runner(p: RunnerProps) {
       </div>
 
       <aside className="runner-palette" aria-label="MCQ Navigator">
-        <div className="nav-head"><Icon name="target" size={22} /><div><h2>MCQ Navigator</h2>{place && <small>{place.mod}</small>}</div>{isTutor && clock}</div>
+        <div className="nav-head"><h2>Questions</h2>{isTutor && clock}</div>
         {isTutor && <div className="nav-prog"><div className="bar"><i style={{ width: `${(answeredCount / p.items.length) * 100}%` }} /></div><small>{`${answeredCount} of ${p.items.length}`}</small></div>}
         <div className="palette-grid">{p.items.map((it, i) => { const s = status(it.id), f = flags.has(it.id), b = marks.has(it.id); return (
-          <button key={it.id} className={`pal ${s}${i === idx ? " current" : ""}`} onClick={() => { go(i); setView("q"); }} aria-label={`Question ${i + 1}, ${STATE[s][0].toLowerCase()}${f ? ", flagged" : ""}${b ? ", bookmarked" : ""}`} aria-current={i === idx}>
-            {i + 1}{STATE[s][1] && <Icon name={STATE[s][1]!} size={14} />}{f && <i className="corner f"><Icon name="flag" size={11} /></i>}{b && <i className="corner b"><Icon name="bookmark" size={11} /></i>}</button>); })}</div>
+          <button key={it.id} className={`pal ${s}${i === idx ? " current" : ""}`} onClick={() => { move(i); setView("q"); }} aria-label={`Question ${i + 1}, ${STATE[s][0].toLowerCase()}${f ? ", flagged" : ""}${b ? ", bookmarked" : ""}`} aria-current={i === idx}>
+            {i + 1}{STATE[s][1] && <Icon name={STATE[s][1]!} size={12} />}{f && <i className="corner f"><Icon name="flag" size={11} /></i>}{b && <i className="corner b"><Icon name="bookmark" size={11} /></i>}</button>); })}</div>
         <ul className="legend">
           {(isTutor ? ["correct", "wrong", "skipped", "todo"] as const : ["answered", "skipped", "todo"] as const).map((s) => <li key={s}><i className={`pal ${s}`}>{STATE[s][1] && <Icon name={STATE[s][1]!} size={12} />}</i>{`${STATE[s][0]} (${tally(s)})`}</li>)}
-          <li><i className="pal todo current" />{`Current question (${idx + 1})`}</li>
         </ul>
-        <div className="nav-foot"><button type="button" className="icon-btn" aria-pressed={flags.has(q.id)} aria-label={flags.has(q.id) ? "Remove the flag" : "Flag this question"} onClick={toggleFlag}><Icon name="flag" size={19} /></button><b className="grow">{`${idx + 1} of ${p.items.length}`}</b>
-          <button type="button" className="icon-btn boxed" disabled={idx === 0} aria-label="Previous question" onClick={() => go(idx - 1)}><Icon name="back" size={18} /></button><button type="button" className="icon-btn boxed" disabled={last} aria-label="Next question" onClick={() => skip()}><Icon name="chev" size={18} /></button></div>
         {isTutor && finishBtn}
       </aside>
 
@@ -186,9 +208,8 @@ export function Runner(p: RunnerProps) {
       <div className="q-actions">
         <button className="btn-ghost" disabled={idx === 0} onClick={() => go(idx - 1)}><Icon name="back" size={17} />Previous</button>
         <span className="grow" />
-        {!isTutor && <><button className="btn-ghost" disabled={last || !!answers[q.id]?.o} onClick={skip}>Skip<Icon name="skip" size={17} /></button>
-          <SubmitButton type="button" className="btn submit" busy="Saving…" waiting={saving === "saving"} disabled={!answers[q.id]?.o} onClick={submit}><Icon name="check" size={18} />Submit answer</SubmitButton></>}
-        <button className={isTutor ? "btn" : "btn-ghost"} disabled={last} onClick={skip}>Next<Icon name="arrow" size={17} /></button>
+        {!isTutor && <SubmitButton type="button" className="btn submit" busy="Saving…" waiting={saving === "saving"} disabled={!answers[q.id]?.o} onClick={submit}><Icon name="check" size={18} />Submit answer</SubmitButton>}
+        <button className={isTutor ? "btn" : "btn-ghost"} disabled={last} onClick={() => move(idx + 1)}>Next<Icon name="arrow" size={17} /></button>
       </div></div>
 
       {isTutor && (
@@ -202,9 +223,12 @@ export function Runner(p: RunnerProps) {
           ) : (
             <div className="notes-open">
               <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
-              <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" />
+              <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" onLoad={(e) => e.currentTarget.setAttribute("data-ready", "")} />
+              <p className="notes-wait" role="status"><i className="spin" />Opening the notes…</p>
             </div>)}
         </aside>)}
+      {guard.asking && <Ask title="Are you sure you want to leave?" no="Stay" yes="Leave" danger onNo={guard.stay} onYes={guard.leave}>{leaving(p.area, p.mode, answeredCount, saving === "error")}</Ask>}
+      {handIn && !guard.asking && <Ask title={isMock ? "Submit the exam?" : "Finish this session?"} no="Go back" yes={isMock ? "Submit exam" : "Finish session"} onNo={() => setHandIn(false)} onYes={() => { setHandIn(false); finish(); }}>{reminder}</Ask>}
       <div className="toast-area" role="status">{note && <span key={note.n} className={`toast${note.bad ? " bad" : ""}`}><Icon name={note.bad ? "alert" : "check"} size={16} />{note.text}</span>}</div>
     </div>
   );

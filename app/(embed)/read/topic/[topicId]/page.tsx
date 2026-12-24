@@ -5,7 +5,7 @@ import { PdfViewer } from "@/components/PdfViewer";
 import { LockedLink } from "@/components/ui";
 import { requireViewer } from "@/lib/auth/session";
 import { getCatalog, NOTE_KIND } from "@/lib/student/catalog";
-import { openNote } from "@/lib/student/reader";
+import { openNote, stoppedAt } from "@/lib/student/reader";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export default async function TopicNotesPanel({ params, searchParams }: { params
   const items = (await getCatalog()).notes.filter((n) => n.topic_id === topicId && n.kind === kind);
   if (!items.length) return <p className="empty">{`No ${NOTE_KIND[kind]} are published for this topic.`}</p>;
   const pick = items.find((i) => i.id === sp.item) ?? items.find((i) => !i.locked) ?? items[0];
-  const r = pick.locked ? null : await openNote(pick.id);
+  const [r, start] = pick.locked ? [null, null] : await Promise.all([openNote(pick.id), stoppedAt(pick.id)]);
   return (
     <>
       {items.length > 1 && (
@@ -26,7 +26,7 @@ export default async function TopicNotesPanel({ params, searchParams }: { params
           <Link key={i.id} href={`?kind=${kind}&embed=1&item=${i.id}`} className="chip" aria-selected={i.id === pick.id}>{i.title}{i.locked && <Icon name="lock" size={13} />}</Link>))}</nav>)}
       {!r || r.state !== "open"
         ? <div className="empty"><p><b>{pick.title}</b></p><p>{`${NOTE_KIND[kind]} are part of the paid plans.`}</p><LockedLink label="See plans" /></div>
-        : <PdfViewer key={r.url} url={r.url} aiLocked={viewer.plan === "free"} source={`note:${pick.id}`} compact />}
+        : <PdfViewer key={r.url} url={r.url} aiLocked={viewer.plan === "free"} source={`note:${pick.id}`} start={start} compact />}
     </>
   );
 }
