@@ -80,14 +80,17 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
       kept = p; known.add(keyOf(id, p)); const post = () => fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: id, ...p }), keepalive: true }).then((r) => { if (!r.ok) kept = null; }, () => { kept = null; });
       saves.last = now ? post() : saves.last.then(post);
     };
-    const read = () => {
-      const pages = [...(box.current?.querySelectorAll(".pdf-page") ?? [])].map((x) => x.getBoundingClientRect()); if (!pages[0]?.height) return; // the page is on its way out
-      const i = pages.findLastIndex((r) => r.top <= line() + 1), r = pages[i], p = r ? { page: i + 1, part: Math.round(Math.min(1, Math.max(0, (line() - r.top) / r.height)) * 1000) / 1000 } : { page: 1, part: 0 };
+    const here = (): Place | null => {
+      const pages = [...(box.current?.querySelectorAll(".pdf-page") ?? [])].map((x) => x.getBoundingClientRect()); if (!pages[0]?.height) return null; // the page is on its way out
+      const i = pages.findLastIndex((r) => r.top <= line() + 1), r = pages[i];
+      return r ? { page: i + 1, part: Math.round(Math.min(1, Math.max(0, (line() - r.top) / r.height)) * 1000) / 1000 } : { page: 1, part: 0 };
+    };
+    const read = () => { const p = here(); if (!p) return;
       newest.set(id, p); setAt(p); clearTimeout(wait); wait = window.setTimeout(() => send(), 800);
     };
     const hidden = () => { if (document.visibilityState === "hidden" && wait) send(true); }, close = () => { if (wait) send(true); };
     const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
-    if (from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); setResumed(from); });
+    if (from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); const p = here() ?? from; kept = p; setAt(p); setResumed(p); }); // a big screen may show the end of a short note before reaching the line: opening it is not reading, so the saved place stays
     document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", close);
     return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", close); if (wait) send(); };
   }, [box, doc, id, go, line]);
