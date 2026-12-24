@@ -8,7 +8,7 @@ import type { Key, QOption } from "@/lib/student/quiz";
 /** Keeps its place free while it loads, so an open explanation does not jump. */
 export function McqPicture({ pic, alt, className }: { pic: Picture; alt: string; className: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={className} src={pic.url} width={pic.w} height={pic.h} alt={alt} loading="lazy" />;
+  return <img className={className} src={pic.url} width={pic.w} height={pic.h} style={pic.w ? { width: pic.w } : undefined} alt={alt} loading="lazy" />;
 }
 
 /**

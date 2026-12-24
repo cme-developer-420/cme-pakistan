@@ -87,10 +87,11 @@ export async function openBrowser() {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" }); S = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
   await send("Page.enable"); await send("Runtime.enable"); await send("DOM.enable");
   const size = (width = 1440, height = 900, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile }); await size();
+  const motion = (value) => send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] }); await motion("no-preference"); // not what this computer happens to be set to
   const js = async (expression) => { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n in ${expression.slice(0, 160)}`); return r.result.value; };
   const until = async (e, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await js(`!!(${e})`).catch(() => false)) return true; return false; };
   return {
-    js, until, size, sleep, errors, send, text: () => js("document.querySelector('main').innerText"),
+    js, until, size, motion, sleep, errors, send, text: () => js("document.querySelector('main').innerText"),
     as: async (who) => { await send("Network.clearBrowserCookies"); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }); },
     open: async (p) => { await send("Page.navigate", { url: BASE + p }); const r = await until("document.readyState === 'complete' && document.querySelector('main') && !document.querySelector('.sk')"); await sleep(900); return r; }, // the page is live once React has taken over
     press: (t, root = "main") => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${root} button`)})].find((x) => x.innerText.trim().startsWith(${JSON.stringify(t)}) && !x.disabled); b?.click(); return !!b; })()`),

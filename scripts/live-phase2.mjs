@@ -93,7 +93,7 @@ try {
 
   // ---- a changed source, hiding, editing ----
   await svc.from("notes").update({ content_version: note.content_version + 1 }).eq("id", note.id); await svc.from("notes").update({ content_version: note.content_version }).eq("id", note.id);
-  ok("a changed note flags its cards", (await svc.from("flashcards").select("needs_check").in("id", ids)).data.every((c) => c.needs_check));
+  ok("a changed note flags its own cards and no other", (await svc.from("flashcards").select("id,needs_check").in("id", ids)).data.every((c) => c.needs_check === (c.id !== ids[2])));
   await R.submit(`${L}/${ids[0]}`, "still right"); ok("a reviewer confirms one card", (await svc.from("flashcards").select("needs_check").eq("id", ids[0]).single()).data.needs_check === false);
   await A.submit(`${L}/${ids[1]}`, "Send for checking", { ...fields(2), back: "TEST card back changed", intent: "submit" }); ok("an edited card leaves the site until it is checked again", (await svc.from("flashcards").select("status,reviewer_id").eq("id", ids[1]).single()).data.status === "waiting_for_checking");
   await A.submit(`${L}/${ids[2]}`, "Hide from students"); ok("author hides a card", (await svc.from("flashcards").select("status").eq("id", ids[2]).single()).data.status === "hidden");
