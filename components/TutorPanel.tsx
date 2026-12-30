@@ -40,7 +40,7 @@ function Answer({ m }: { m: Msg }) {
   );
   return (
     <div className="bubble-a">
-      <div className="answer-text">{m.a}</div>
+      <div className="answer-text">{m.a?.split(/\*\*([^*\n]+)\*\*/).map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</div>{/* the model marks bold as **words** */}
       {!!m.sources?.length && (
         <div className="answer-src"><Icon name="book" size={14} /><div>{m.sources.map((s) => <div key={s.label}>Source: {s.href ? <Link href={s.href}>{s.label}</Link> : s.label}</div>)}</div></div>
       )}
