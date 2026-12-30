@@ -417,5 +417,5 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Freeze found on the way:** the invisible words were made inside the page, so the browser went through all styles for each word (10 s for three full pages). They are made outside now.
 - **Confirm boxes:** no browser pop-up is left in admin or the reader; every one says what happens and names the item (`components/Ask.tsx`, `ConfirmButton ask={...}`).
 - **Report a problem** has its name above the question; it was a bare warning sign.
-- **Explain my mistake** answers from the team's explanations of the question also without notes; notes of the same topic only add to it. Prompt `v5-to-confirm` (only this request changed).
+- **Explain my mistake** answers from the team's explanations of the question also without notes; notes of the same topic only add to it. Prompt `v6-to-confirm` (only this request changed).
 - Proof: `live-upload.mjs files|ask|explain`. `live-reading` takes the notes that are in the free preview now.

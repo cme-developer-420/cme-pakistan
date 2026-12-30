@@ -156,6 +156,9 @@ test("prompt carries the material-only rule, refusal sentence and mode line", ()
   assert.ok(m[0].content.includes("same language and script") && m[0].content.includes("medical terms in English"));
   assert.ok(m[1].content.includes("[1] Passage text") && m[1].content.includes("2 sentences maximum"));
 });
+test("a SOURCES line that names the question itself is taken off the answer too", () => {
+  for (const [raw, used] of [["C is correct. SOURCES: CME-1165", []], ["C is correct.\nSOURCES: MCQ CME-1165, 2", [2]], ["C is correct.\nSOURCES: [1], [3]", [1, 3]]]) assert.deepEqual(A.parseAnswer(raw, 3), { answer: "C is correct.", used, refused: false });
+});
 test("explain my mistake: the team's explanations are CME material by themselves, and notes only add to them", () => {
   const mcq = "CME-1: Stem\nA. One — correct. Team explanation: Because.\nStudent chose: B", ask = (passages) => A.buildMessages({ question: "Why is A correct?", mode: "normal", passages, mcq })[1].content;
   for (const text of [ask([]), ask([{ n: 1, text: "A note." }])]) { const [material, rule] = text.split("\n\nThe team's explanations"); assert.ok(material.startsWith("CME material:") && material.includes("Team explanation: Because.")); assert.match(rule, /enough to answer/); }

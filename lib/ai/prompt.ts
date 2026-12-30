@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
  * starting proposal — TO CONFIRM after the test answers are seen (open item: exact answer-length rule).
  * Changing anything here must bump PROMPT_VERSION (old cache entries then never match).
  */
-export const PROMPT_VERSION = "v5-to-confirm";
+export const PROMPT_VERSION = "v6-to-confirm";
 
 /** Reply language follows the student's question (Faizan, 19 Dec 2026). Medical terms stay in English in every language. */
 export type Lang = "en" | "roman-urdu" | "urdu";
@@ -81,10 +81,10 @@ export function buildMessages(opts: { question: string; mode: Mode; passages: Pa
 
 /** Split the model output into the shown answer and the passage numbers it says it used. */
 export function parseAnswer(raw: string, passageCount: number): { answer: string; used: number[] | null; refused: boolean } {
-  // The SOURCES marker ends the output — on its own line or, as seen from Luna, at the end of the last line.
+  // The SOURCES marker ends the output — on its own line or, as seen from Luna, at the end of the last line. It may name the question itself (CME-12) instead of a passage.
   const text = raw.trim();
-  const m = /(?:^|\s)\**sources?\**\s*:\s*((?:none|[\d,\s]+))\**\s*$/i.exec(text);
-  const used = m ? [...new Set((m[1].match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= passageCount))] : null;
+  const m = /(?:^|\s)\**sources?\**\s*:\s*((?:none|(?:[\d,\s]|\[|\]|MCQ|CME-\d+)+))\**\s*\.?$/i.exec(text);
+  const used = m ? [...new Set((m[1].replace(/CME-\d+/gi, "").match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= passageCount))] : null;
   const answer = (m ? text.slice(0, m.index) : text).trim();
   const lang = LANGS.find((l) => normalizeQuestion(answer).includes(normalizeQuestion(REFUSALS[l])) && answer.length < REFUSALS[l].length + 120);
   if (!lang) return { answer, used, refused: false };
