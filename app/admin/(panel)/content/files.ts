@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { indexSource } from "@/lib/ai/chunks";
-import { applyNote, storeNote, type NoteChange } from "@/lib/admin/publish";
+import { applyNote, replaceChange, storeNote, type NoteChange } from "@/lib/admin/publish";
 import { dropParts, fileFrom, joinParts, partsIn, refFrom, type Ref } from "@/lib/admin/parts";
 import { readPdf } from "@/lib/pdf";
 import { purgeFile } from "@/lib/admin/purge";
@@ -79,7 +79,7 @@ export async function saveNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   }
   if (!ref && !Object.keys(change).length) return { error: "Nothing was changed." };
   const failed = cur.status === "draft" ? (Object.keys(change).length ? await applyNote(id, change) : null) ?? (ref && (await db.from("notes").update({ text_status: "preparing", text_error: null }).eq("id", id).eq("status", "draft")).error ? "Could not save the change." : null)
-    : (await db.from("content_edits").insert({ target_kind: "note", target_id: id, author_id: me.id, payload: change })).error && "Could not save the change.";
+    : await replaceChange("note", id, me.id, ({ r2_key, page_count, extracted_text, file }) => ({ ...(!change.r2_key && !change.file && { r2_key, page_count, extracted_text, file }), ...change })); // one waiting change per note
   if (failed) { if (change.r2_key) await r2Delete(change.r2_key); return { error: failed }; }
   await audit(me.id, cur.status === "draft" ? "note.changed" : "note.change_sent", "notes", id, { title: d.title, kind: d.kind, topic_id: d.topic_id, new_file: !!ref || !!change.r2_key });
   revalidatePath("/admin/content", "layout");

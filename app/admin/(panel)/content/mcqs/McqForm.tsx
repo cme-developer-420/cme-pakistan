@@ -41,17 +41,17 @@ export function McqForm({ topics, initial = {} }: { topics: string[]; initial?: 
         </fieldset>
       ))}
       {picture("explanation_image", "Diagram in the explanation of the correct answer (optional)", initial.explanation_image)}
-      <label>Key point (optional, one line)<input name="key_point" maxLength={500} defaultValue={initial.key_point ?? ""} /></label>
+      <label>Key point (optional)<textarea name="key_point" defaultValue={initial.key_point ?? ""} /></label>
       <div className="field-row">
         <label>Difficulty (optional)<input name="difficulty" defaultValue={initial.difficulty ?? ""} /></label>
         <label>Source (optional)<input name="source_tag" defaultValue={initial.source_tag ?? ""} /></label>
       </div>
       <StillNeeded done="Ready to be sent for checking." />
       <div className="inline-form">
-        {!initial.published && <SubmitButton className="btn-ghost" busy="Saving…" name="intent" value="draft" formNoValidate>Save as draft</SubmitButton>}
         <SubmitButton className="btn-primary" busy="Sending…" name="intent" value="submit" complete>
           {initial.published ? "Send this change for checking" : "Send for checking"}
         </SubmitButton>
+        {!initial.published && <SubmitButton className="btn-ghost" busy="Saving…" name="intent" value="draft" formNoValidate>Save as draft</SubmitButton>}
       </div>
       {initial.published && <p className="muted">Students keep seeing the current version until this change is checked and published. The question ID stays the same.</p>}
     </ActionForm>

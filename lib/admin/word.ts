@@ -57,7 +57,6 @@ export function parseMcqs(items: WordItem[]): WordMcq[] {
     if (correct && r.why.get(correct)?.length) problems.push(`${correct} is the answer, but it is also explained under “Why others are wrong”`);
     const unexplained = labels.filter((l) => l !== correct && !r.why.get(l)?.length);
     if (correct && unexplained.length) problems.push(`Why ${unexplained.join(", ")} ${unexplained.length > 1 ? "are" : "is"} wrong is missing`);
-    if (keyPoint.length > 500) problems.push("The key point is longer than 500 characters");
     const pics = (p: Part) => r.pics.filter((x) => x.part === p).map((x) => x.pic), inStem = pics("stem"), inWhy = pics("explanation");
     if (inStem.length > 1) problems.push("The question has more than one picture. Join them into one");
     if (inWhy.length > 1) problems.push("The explanation has more than one picture. Join them into one");

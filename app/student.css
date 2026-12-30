@@ -213,11 +213,14 @@
 /* between a tablet and a small laptop the open notes need the width: the navigator becomes one row above */
 @media (min-width: 1001px) and (max-width: 1240px) { .runner[data-notes="1"] { grid-template-columns: minmax(0, 1fr) minmax(400px, 46%); } .runner[data-notes="1"] .runner-palette { grid-column: 1 / -1; position: static; } .runner[data-notes="1"] .legend { display: none; } }
 
-/* Tutor Mode on a computer uses the whole screen: the question and the notes share what the margins had. The AI Tutor button stands in the top bar, so no strip is kept free for it and it covers no words. */
+/* Tutor Mode on a computer uses the whole screen: the question and the notes share what the margins had. With the notes open the AI Tutor button moves up to the top bar, so no strip is kept free for it and it covers no words; closed, it is back in its corner. It is placed by top and left in both, so it glides between them. */
 @media (min-width: 1241px) {
-  .shell:has(.runner[data-mode="tutor"]) { --pad: 16px; } .shell:has(.runner[data-mode="tutor"]) .sheet .content { max-width: none; } .shell:has(.runner[data-mode="tutor"]):has(.doctor) .content { padding-right: var(--pad); }
+  .shell:has(.runner[data-mode="tutor"]) { --pad: 16px; } .shell:has(.runner[data-mode="tutor"]) .sheet .content { max-width: none; } .shell:has(.runner[data-mode="tutor"][data-notes="1"]):has(.doctor) .content { padding-right: var(--pad); }
   .runner[data-mode="tutor"] { grid-template-columns: var(--nav) minmax(0, 1fr) clamp(208px, 18vw, 340px); } .runner[data-mode="tutor"][data-notes="1"] { grid-template-columns: var(--nav) minmax(0, 1fr) 47%; } .runner[data-mode="tutor"] :is(.q-stem, .why-in p) { max-width: 76ch; }
-  .shell:has(.runner[data-mode="tutor"]) .doctor { top: 8px; right: auto; bottom: auto; left: 592px; width: 48px; height: 48px; border-width: 2px; }
+  .shell:has(.runner[data-mode="tutor"]) .doctor { top: calc(100% - 84px); right: auto; bottom: auto; left: calc(100% - 84px); transition: top .45s var(--ease), left .45s var(--ease), width .45s var(--ease), height .45s var(--ease), transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .shell:has(.foot):has(.runner[data-mode="tutor"]) .doctor { top: calc(100% - 144px); }
+  .shell:has(.foot):has(.runner[data-mode="tutor"][data-notes="1"]) .doctor, .shell:has(.runner[data-mode="tutor"][data-notes="1"]) .doctor { top: 8px; left: 592px; width: 48px; height: 48px; border-width: 2px; }
+  @media (prefers-reduced-motion: reduce) { .shell:has(.runner[data-mode="tutor"]) .doctor { transition: none; } }
 }
 @media (min-width: 1700px) { .shell:has(.tutor-panel) .runner[data-notes="1"] { grid-template-columns: var(--nav) minmax(0, 1fr) 47%; } .shell:has(.tutor-panel) .runner-notes:has(.notes-open) { grid-column: auto; position: sticky; } } /* room for the question, the notes and the AI Tutor side by side */
 

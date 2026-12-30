@@ -63,7 +63,6 @@ export async function validateRows(sheet: string[][]): Promise<ImportRow[]> {
     if (!options.some((o) => o.is_correct)) problems.push("Correct answer not marked");
     if (options.some((o) => !o.explanation)) problems.push("Missing explanation");
     const keyPoint = col(r, "key_point") || null;
-    if (keyPoint && keyPoint.length > 500) problems.push("Key point is longer than 500 characters");
     if (topicId && stem) {
       const key = `${topicId}:${stemHash(stem)}`;
       if (seen.has(key)) problems.push("Duplicate question"); else seen.add(key);

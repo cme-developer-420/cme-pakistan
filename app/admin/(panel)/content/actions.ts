@@ -57,8 +57,7 @@ export async function moveTopic(_: Msg, fd: FormData): Promise<Msg> {
 export async function saveObjectives(_: Msg, fd: FormData): Promise<Msg> {
   const me = await requireAdmin(["author", "superadmin"]);
   const id = String(fd.get("id"));
-  const lines = String(fd.get("objectives") ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 60);
-  if (lines.some((l) => l.length > 500)) return { error: "Each learning objective must be under 500 letters." };
+  const lines = String(fd.get("objectives") ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const { error } = await createAdminClient().from("topics").update({ learning_objectives: lines }).eq("id", id);
   if (error) return { error: "Could not save." };
   await audit(me.id, "topic.objectives_saved", "topics", id, { count: lines.length });

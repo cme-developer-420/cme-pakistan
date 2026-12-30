@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { topicOptions } from "@/lib/admin/hierarchy";
 import { MCQ_IMAGES, MCQ_PICTURES, storeImage } from "@/lib/admin/images";
 import { fileFrom } from "@/lib/admin/parts";
+import { replaceChange } from "@/lib/admin/publish";
 import { purgeMcq } from "@/lib/admin/purge";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { audit } from "@/lib/audit";
@@ -27,7 +28,6 @@ async function parse(fd: FormData, strict: boolean): Promise<Parsed | string> {
   const stem = String(fd.get("stem") ?? "").trim();
   if (!stem) return "Please type the question.";
   const keyPoint = String(fd.get("key_point") ?? "").replace(/\s+/g, " ").trim() || null;
-  if (keyPoint && keyPoint.length > 500) return "The key point is one line, up to 500 characters.";
   const correct = String(fd.get("correct") ?? "");
   const options = LABELS.map((l) => ({
     label: l, text: String(fd.get(`text_${l}`) ?? "").trim(), explanation: String(fd.get(`exp_${l}`) ?? "").trim(), is_correct: l === correct,
@@ -41,8 +41,8 @@ async function parse(fd: FormData, strict: boolean): Promise<Parsed | string> {
   } else if (correct && !options.some((o) => o.label === correct)) return "The correct answer must be one of the options you filled in.";
   return {
     topicId: topic.id, stem, options, correct, keyPoint,
-    difficulty: String(fd.get("difficulty") ?? "").trim().slice(0, 40) || null,
-    sourceTag: String(fd.get("source_tag") ?? "").trim().slice(0, 80) || null,
+    difficulty: String(fd.get("difficulty") ?? "").trim() || null,
+    sourceTag: String(fd.get("source_tag") ?? "").trim() || null,
   };
 }
 
@@ -99,10 +99,12 @@ export async function saveMcq(_: McqMsg, fd: FormData): Promise<McqMsg> {
   if (cur.status === "published" || cur.status === "hidden") {
     if (!submit) return { error: "Changes to published questions must be sent for checking. Students keep seeing the current version until then." };
     // Edit-as-new-version: students keep the old version live until this is checked and published.
-    await db.from("content_edits").insert({
-      target_kind: "mcq", target_id: id, author_id: me.id, status: "waiting_for_checking",
-      payload: { ...fields, options: p.options, ...Object.fromEntries(MCQ_PICTURES.flatMap(([f]) => [[`new_${f}_key`, pics.keys[f] ?? null], [`remove_${f}`, fd.get(`remove_${f}`) === "on" && !pics.keys[f]]])) },
-    });
+    // A change that is still waiting is replaced, and a picture it brought stays unless another one is chosen or it is removed.
+    const failed = await replaceChange("mcq", id, me.id, (was) => ({ ...fields, options: p.options, ...Object.fromEntries(MCQ_PICTURES.flatMap(([f]) => {
+      const off = fd.get(`remove_${f}`) === "on", now = pics.keys[f] ?? (off ? null : was[`new_${f}_key`] ?? null);
+      return [[`new_${f}_key`, now], [`remove_${f}`, !now && (off || !!was[`remove_${f}`])]];
+    })) }));
+    if (failed) { await drop(Object.values(pics.keys)); return { error: failed }; }
     await audit(me.id, "mcq.edit_submitted", "mcqs", id);
     redirect(`/admin/content/mcqs/${id}?edit=1`);
   }

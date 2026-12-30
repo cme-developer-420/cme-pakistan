@@ -13,10 +13,10 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
   const q = (sp.q ?? "").trim().slice(0, 100);
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const db = createAdminClient(), canEdit = viewer.role === "author" || viewer.role === "superadmin";
-  const batch = /^[0-9a-f-]{36}$/.test(sp.batch ?? "") ? sp.batch! : "", drafts = canEdit && (sp.status === "draft" || !!batch), size = batch ? 200 : PAGE; // one import is shown whole, in the order of the document
+  const batch = /^[0-9a-f-]{36}$/.test(sp.batch ?? "") ? sp.batch! : "", drafts = canEdit && sp.status === "draft", size = batch ? 200 : PAGE; // one import is shown whole, in the order of the document
   let query = db.from("mcqs").select("id, public_id, stem, status, topics(title)", { count: "exact" }).neq("status", "removed");
   if (sp.status && STATUSES.includes(sp.status)) query = query.eq("status", sp.status);
-  if (batch) query = query.eq("import_batch_id", batch).eq("status", "draft");
+  if (batch) query = query.eq("import_batch_id", batch);
   if (q) {
     if (/^cme-\d+$/i.test(q)) query = query.eq("public_id", q.toUpperCase());
     else {
@@ -40,12 +40,12 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
         {canEdit && <><Link className="btn-primary" style={{ display: "inline-grid", placeItems: "center", padding: "0 18px" }} href="/admin/content/mcqs/new">Add a question</Link>
           <Link className="btn-ghost" style={{ display: "inline-grid", placeItems: "center" }} href="/admin/content/mcqs/import">Import questions</Link></>}
       </GetForm>
-      {sp.imported && <p className="status-ok">{`${sp.imported} imported as drafts${Number(sp.skipped) ? `, ${sp.skipped} skipped` : ""}. Read them, then send them for checking.`}</p>}
+      {sp.imported && <p className="status-ok">{`${sp.imported} sent to Check & Publish as one batch${Number(sp.skipped) ? `, ${sp.skipped} skipped` : ""}. `}{viewer.role === "superadmin" && <Link href="/admin/check">Open Check &amp; Publish</Link>}</p>}
       {sp.sent && <p className="status-ok">{`${sp.sent} sent for checking.${Number(sp.left) ? ` ${sp.left} stayed drafts: they are not complete yet.` : ""}`}</p>}{sp.removed && <p className="status-ok">{`${sp.removed} removed.`}</p>}
       <form action={manyMcqs} className="stack">
       <div className="card table-wrap"><table className="t"><thead><tr>{drafts && <th><span className="sr-only">Choose</span></th>}<th>ID</th><th>Question</th><th>Topic</th><th>Status</th></tr></thead><tbody>
         {data?.map((m) => (
-          <tr key={m.id}>{drafts && <td><input type="checkbox" name="id" value={m.id} defaultChecked={!!batch} aria-label={`Choose: ${m.stem.slice(0, 60)}`} /></td>}<td><Link href={`/admin/content/mcqs/${m.id}`}><b>{m.public_id ?? "—"}</b></Link></td>
+          <tr key={m.id}>{drafts && <td><input type="checkbox" name="id" value={m.id} aria-label={`Choose: ${m.stem.slice(0, 60)}`} /></td>}<td><Link href={`/admin/content/mcqs/${m.id}`}><b>{m.public_id ?? "—"}</b></Link></td>
             <td><Link href={`/admin/content/mcqs/${m.id}`}>{m.stem.slice(0, 110)}</Link></td>
             <td>{(m.topics as unknown as { title: string } | null)?.title}</td>
             <td><span className={`status-pill ${m.status}`}>{m.status.replaceAll("_", " ")}</span></td></tr>

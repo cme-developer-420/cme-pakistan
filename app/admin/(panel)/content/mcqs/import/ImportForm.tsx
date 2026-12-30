@@ -11,7 +11,7 @@ export function ImportForm() {
   return (
     <div className="stack">
       <form action={pvAction} className="form">
-        <p>Columns needed: <code>topic, question, option_a, option_b, option_c, option_d, (option_e), correct, explanation_a … explanation_d, (explanation_e), (key_point), (difficulty), (source)</code>. Use the topic’s full path or its exact name. <b>Nothing is published automatically</b> — good rows become drafts.</p>
+        <p>Columns needed: <code>topic, question, option_a, option_b, option_c, option_d, (option_e), correct, explanation_a … explanation_d, (explanation_e), (key_point), (difficulty), (source)</code>. Use the topic’s full path or its exact name. <b>Nothing is published automatically</b> — good rows go to Check &amp; Publish.</p>
         <label>Excel (.xlsx) or CSV file<input type="file" name="file" accept=".xlsx,.csv" required /></label>
         <SubmitButton className="btn-primary" busy="Checking…">Check the file</SubmitButton>
         {pv.error && <p className="error" role="alert">{pv.error}</p>}
@@ -25,11 +25,11 @@ export function ImportForm() {
           {!done.imported && good > 0 && (
             <form action={doneAction} className="inline-form" style={{ marginTop: 12 }}>
               <input type="hidden" name="sheet" value={pv.sheetJson} /><input type="hidden" name="filename" value={pv.filename} />
-              <SubmitButton className="btn-primary" busy="Importing…">{`Import the ${good} good rows as drafts (skip the rest)`}</SubmitButton>
+              <SubmitButton className="btn-primary" busy="Sending…">{`Send the ${good} good rows for checking (skip the rest)`}</SubmitButton>
             </form>
           )}
           {done.error && <p className="error" role="alert">{done.error}</p>}
-          {done.imported ? <p className="status-ok">{`Imported ${done.imported} drafts, skipped ${done.skipped ?? ""}. They now need to be sent for checking.`}</p> : null}
+          {done.imported ? <p className="status-ok">{`${done.imported} sent for checking, ${done.skipped ?? 0} skipped.`}</p> : null}
         </section>
       )}
     </div>

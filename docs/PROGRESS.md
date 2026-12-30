@@ -436,3 +436,11 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **On the device:** the parts are in the website's own cache (Cache Storage), encrypted; the key comes from the server only after the plan check. A new file version drops the old copy; the last 12 other notes are kept. An open note has its plan checked again every 10 minutes, and without a check no page opens after 30.
 - **Real "general" note (31.6 MB, 45 pages), same line:** first opening, page 1: reader 96 to 97 s, now 4.8 s; panel 90 to 122 s, now 4.0 s. Second opening: reader 86 s, now 3.9 s; panel 132 s, now 1.7 s, nothing downloaded.
 - Proof: `live-pages.mjs read|rules|store [panel]`. In `live-lib` the test browser no longer loads its own updates, and `serve` empties the cache.
+
+## 30 Dec 2026, last: straight to Check & Publish, "Publish all", no content limits
+- **No draft step:** an import (Word, CSV/Excel) puts its questions into Check & Publish as one batch. On new questions, notes and cards the main button sends; a draft is made only with "Save as draft".
+- **Publish all** (`publishAll`): everything listed on the page (up to 1,000 of a kind), in one press, after opening 3 items or 10%, whichever is more. Own items stay, except for the superadmin. Every kind now logs that it was opened.
+- **One waiting change per question or note** (`replaceChange`): sending again replaces it and keeps the picture or PDF it brought.
+- **Limits removed** (migration `0026`): key point 500, card front 1000 and back 2000, difficulty 40, source 80, learning objectives 60 lines of 500, send-back note 500.
+- **AI Tutor button:** in its corner while the notes are closed, in the top bar while they are open, and it glides between.
+- Proof: `live-publish.mjs` (local only).

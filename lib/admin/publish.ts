@@ -7,6 +7,37 @@ import { indexSource } from "@/lib/ai/chunks";
 
 type Opt = { label: string; text: string; explanation: string; is_correct: boolean };
 
+/** How many of `n` waiting items the publisher must have opened before all of them go in one press: a tenth, and at least 3. */
+export const mustOpen = (n: number) => Math.min(n, Math.max(3, Math.ceil(n * 0.1)));
+
+/** Which of these this person has opened to check. */
+export async function openedBy(person: string, ids: string[]): Promise<Set<string>> {
+  const db = createAdminClient(), seen = new Set<string>();
+  for (let i = 0; i < ids.length; i += 150) { // a longer list does not fit in one address
+    const { data } = await db.from("audit_log").select("target_id").eq("actor_id", person).eq("action", "review.opened").in("target_id", ids.slice(i, i + 150));
+    for (const x of data ?? []) seen.add(x.target_id);
+  }
+  return seen;
+}
+
+/** A change that is sent again takes the place of the one still waiting: a question or a note never stands twice in the list.
+ *  `make` gets what was waiting and gives what waits now. Files that are no longer named go. */
+export async function replaceChange(kind: "mcq" | "note", target: string, author: string, make: (was: Record<string, unknown>) => Record<string, unknown>): Promise<string | null> {
+  const db = createAdminClient(), failed = "Could not save the change.";
+  const { data: old, error } = await db.from("content_edits").select("id, payload").eq("target_kind", kind).eq("target_id", target).eq("status", "waiting_for_checking").order("created_at");
+  if (error) return failed;
+  const payload = make(Object.assign({}, ...old.map((e) => e.payload))), last = old.at(-1);
+  const keep = payload.file && payload.file === last?.payload.file ? last!.id : null; // a PDF still on its way is finished on the row that named it
+  const saved = keep ? await db.from("content_edits").update({ payload, author_id: author }).eq("id", keep)
+    : await db.from("content_edits").insert({ target_kind: kind, target_id: target, author_id: author, status: "waiting_for_checking", payload });
+  if (saved.error) return failed;
+  const gone = old.filter((e) => e.id !== keep).map((e) => e.id);
+  if (gone.length) await db.from("content_edits").delete().in("id", gone);
+  const used = new Set(Object.values(payload)), files = new Set(old.flatMap((e) => [e.payload.r2_key, e.payload.new_image_key, e.payload.new_explanation_image_key]));
+  for (const file of files) if (file && !used.has(file) && r2Configured()) await r2Delete(file as string);
+  return null;
+}
+
 /** Apply an approved edit to the live row (called only after the reviewer check). */
 export async function applyEdit(editId: string, reviewerId: string): Promise<string | null> {
   const db = createAdminClient();

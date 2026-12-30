@@ -480,7 +480,8 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   ok("0023: a question with key point and diagram is published by another person", !(await suTry(`update mcqs set status='published', reviewer_id=$2 where id=$1`, [q, U.reviewer])).error);
   for (const c of ["key_point", "explanation_image_r2_key"]) { const x = await as(U.paid, "authenticated", `select ${c} from public.mcqs`); ok(`a paid student cannot read ${c} from the database`, !!x.error, x.error); }
   ok("the same question without them can be read", (await as(U.paid, "authenticated", `select id, stem from public.mcqs where id='${q}'`)).rows?.length === 1);
-  ok("an empty or endless key point is refused", !!(await suTry(`update mcqs set key_point=' ' where id=$1`, [q])).error && !!(await suTry(`update mcqs set key_point=repeat('x', 501) where id=$1`, [q])).error);
+  ok("an empty key point is refused, a long one is kept (0026)", !!(await suTry(`update mcqs set key_point=' ' where id=$1`, [q])).error && !(await suTry(`update mcqs set key_point=repeat('x', 5000) where id=$1`, [q])).error);
+  await su(`update mcqs set key_point='TEST key' where id=$1`, [q]);
   ok("questions without a key point stay as they are", (await su(`select count(*)::int n from mcqs where key_point is null`))[0].n > 10);
   const again = readFileSync("supabase/migrations/0023_mcq_key_point_diagram_topic_cards.sql", "utf8"); let e = null; try { await db.exec(again); } catch (x) { e = x.message; } ok("0023 can be run twice", !e, e ?? "");
 }
@@ -510,6 +511,14 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   const early = await make("note", U.author); await su(`update notes set status='hidden', reviewer_id=author_id where id=$1`, [early]); ok("hiding is no way round it: own work never published before stays refused", !!(await suTry(`update notes set status='published' where id=$1`, [early])).error);
   const shut = await make("mcq", boss); await su(`update profiles set account_status='suspended' where id=$1`, [boss]); ok("a closed superadmin account publishes nothing", !!(await pub("mcq", shut, boss)).error);
   await su(`update profiles set account_status='active', role='author' where id=$1`, [boss]); ok("a former superadmin is an author like any other", /own/.test((await pub("mcq", shut, boss)).error ?? ""));
+}
+
+// ---- 0026: no length limits on content ----
+{
+  await db.exec(readFileSync("supabase/migrations/0026_no_content_limits.sql", "utf8")); await db.exec(readFileSync("supabase/migrations/0026_no_content_limits.sql", "utf8")); ok("0026 can run twice", true);
+  const t = (await su(`select id from topics where title='TEST topic' limit 1`))[0].id, card = (await su(`insert into flashcards (topic_id, kind, front, back, author_id) values ($1,'qa',repeat('f', 5000),repeat('b', 9000),$2) returning id`, [t, U.author]))[0].id;
+  ok("0026: a long flashcard is kept, an empty side is still refused", !!card && !!(await suTry(`update flashcards set front=' ' where id=$1`, [card])).error && !!(await suTry(`update flashcards set back='' where id=$1`, [card])).error);
+  ok("0026: a long key point is kept after 0023 ran again", !(await suTry(`update mcqs set key_point=repeat('x', 5000) where key_point='TEST key'`)).error);
 }
 
 // ---- 0025: where a student stopped reading ----

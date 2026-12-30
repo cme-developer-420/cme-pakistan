@@ -18,7 +18,7 @@ export async function previewImport(_: PreviewState, fd: FormData): Promise<Prev
   } catch (e) { return { error: e instanceof Error ? e.message : "Could not read the file." }; }
 }
 
-/** Re-validates everything on the server, then imports ONLY clean rows, as drafts (never published). */
+/** Re-validates everything on the server, then sends ONLY clean rows to Check & Publish (never published). */
 export async function commitImport(_: PreviewState, fd: FormData): Promise<PreviewState> {
   const me = await requireAdmin(["author", "superadmin"]);
   let sheet: string[][];
@@ -35,9 +35,10 @@ export async function commitImport(_: PreviewState, fd: FormData): Promise<Previ
       topic_id: r.topicId, stem: r.stem, difficulty: r.difficulty, source_tag: r.sourceTag, key_point: r.keyPoint, author_id: me.id, status: "draft", import_batch_id: batch?.id,
     }).select("id").single();
     if (error || !m) continue;
-    await db.from("mcq_options").insert(r.options.map((o, i) => ({ ...o, mcq_id: m.id, position: i })));
-    imported++;
+    const { error: e2 } = await db.from("mcq_options").insert(r.options.map((o, i) => ({ ...o, mcq_id: m.id, position: i })));
+    if (e2) await db.from("mcqs").delete().eq("id", m.id); else imported++;
   }
+  if (imported) await db.from("mcqs").update({ status: "waiting_for_checking" }).eq("import_batch_id", batch?.id);
   await audit(me.id, "mcq.bulk_imported", "import_batches", batch?.id ?? "", { imported, skipped: rows.length - imported });
   return { imported, skipped: rows.length - imported };
 }

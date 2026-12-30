@@ -225,7 +225,7 @@ test("Word: every part of the template lands in its field", () => {
 test("Word: what is missing is named", () => {
   const says = (o, re) => assert.ok(one("S?", o).problems.some((p) => re.test(p)), `${re} in ${one("S?", o).problems}`);
   says({ answer: "" }, /answer is missing/); says({ answer: "B and C" }, /one letter/); says({ answer: "E" }, /no option E/); says({ options: ["one", "two"] }, /Option C, D is missing/); says({ options: [] }, /options A to D are missing/);
-  says({ explanation: "" }, /explanation is missing/); says({ why: { A: "a" } }, /Why C, D are wrong is missing/); says({ why: { A: "a", B: "b", C: "c", D: "d" } }, /B is the answer, but/); says({ key: "x".repeat(501) }, /longer than 500/);
+  says({ explanation: "" }, /explanation is missing/); says({ why: { A: "a" } }, /Why C, D are wrong is missing/); says({ why: { A: "a", B: "b", C: "c", D: "d" } }, /B is the answer, but/); assert.deepEqual(one("S?", { key: "x".repeat(3000) }).problems, []); // no length limit
   assert.deepEqual(one("S?", { key: "" }).problems, []); // a key point is optional
 });
 test("Word: a picture in the wrong place, two pictures, shapes and equations are never dropped in silence", () => {

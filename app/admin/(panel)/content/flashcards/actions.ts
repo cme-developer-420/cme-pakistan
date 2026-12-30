@@ -17,8 +17,8 @@ export async function saveCard(_: CardMsg, fd: FormData): Promise<CardMsg> {
   const me = await requireAdmin(["author", "superadmin"]), db = createAdminClient(), id = str(fd, "id"), submit = fd.get("intent") === "submit";
   const kind = str(fd, "kind") as CardKind, front = str(fd, "front"), back = str(fd, "back");
   if (!(kind in CARD_KINDS)) return { error: "Choose the kind of card." };
-  if (!front || front.length > 1000) return { error: "Write the front of the card (up to 1,000 characters)." };
-  if (!back || back.length > 2000) return { error: "Write the back of the card (up to 2,000 characters)." };
+  if (!front) return { error: "Write the front of the card." };
+  if (!back) return { error: "Write the back of the card." };
   const source = await findSource(str(fd, "topic"), str(fd, "source"), str(fd, "mcq")); if (typeof source === "string") return { error: source };
   const { data: cur } = id ? await db.from("flashcards").select("id, status, image_r2_key").eq("id", id).maybeSingle() : { data: null };
   if (id && !cur) return { error: "This card no longer exists." };

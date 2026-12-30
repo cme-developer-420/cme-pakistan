@@ -56,7 +56,7 @@ async function small(png?: Buffer) {
   return { url: `data:image/webp;base64,${data.toString("base64")}`, w: info.width, h: info.height };
 }
 
-/** One Word document for one topic: first a preview, then the good questions become drafts. Nothing is ever published from here. */
+/** One Word document for one topic: first a preview, then the good questions go to Check & Publish. Nothing is ever published from here. */
 export async function importWord(_: WordState, fd: FormData): Promise<WordState> {
   const me = await requireAdmin(["author", "superadmin"]), db = createAdminClient(), topic = String(fd.get("topic") ?? "");
   const { data: known } = /^[0-9a-f-]{36}$/.test(topic) ? await db.from("topics").select("id").eq("id", topic).maybeSingle() : { data: null };
@@ -90,7 +90,9 @@ export async function importWord(_: WordState, fd: FormData): Promise<WordState>
     const { error: e1 } = await db.from("mcqs").insert(rows.map(({ q, id, at }) => ({ id, topic_id: topic, stem: q.stem, key_point: q.keyPoint || null, image_r2_key: pics.get(q)![0], explanation_image_r2_key: pics.get(q)![1], author_id: me.id, status: "draft", import_batch_id: batch, created_at: at })));
     if (e1) throw e1;
     const { error: e2 } = await db.from("mcq_options").insert(rows.flatMap(({ q, id }) => q.options.map((o, i) => ({ ...o, mcq_id: id, position: i }))));
-    if (e2) { await db.from("mcqs").delete().eq("import_batch_id", batch); throw e2; }
+    // Whole only now: all of them go to Check & Publish together, as one batch.
+    const e3 = e2 ?? (await db.from("mcqs").update({ status: "waiting_for_checking" }).eq("import_batch_id", batch)).error;
+    if (e3) { await db.from("mcqs").delete().eq("import_batch_id", batch); throw e3; }
   } catch { await undo(); return { error: "The questions were not saved. Nothing was imported, please try again." }; }
   await audit(me.id, "mcq.word_imported", "import_batches", batch, { imported: good.length, skipped: list.length - good.length });
   revalidatePath("/admin/content/mcqs");

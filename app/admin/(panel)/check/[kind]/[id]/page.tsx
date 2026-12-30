@@ -32,7 +32,6 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     if (!m) notFound();
     authorId = m.author_id; status = m.status;
     body = <><p className="muted">{`Topic: ${(m.topics as { title: string }).title}`}</p><div className="card"><McqPreview {...(await mcqPreview(m, m.mcq_options))} /></div></>;
-    await audit(me.id, "review.opened", "mcqs", id);
   } else if (kind === "edit") {
     const { data: e } = await db.from("content_edits").select("*").eq("id", id).maybeSingle();
     if (!e) notFound();
@@ -64,6 +63,7 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     authorId = c.author_id; status = c.status;
     body = <CardView card={c as unknown as CardRow} />;
   } else notFound();
+  if (status === "waiting_for_checking") await audit(me.id, "review.opened", { mcq: "mcqs", note: "notes", mock: "mock_exams", card: "flashcards", edit: "content_edits" }[kind]!, id); // counts towards "Publish all"
 
   const mine = authorId === me.id && me.role !== "superadmin"; // a superadmin may publish their own work
   return (
@@ -77,7 +77,7 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
           <div className="card form">
             <form action={publishItem} className="inline-form"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><SubmitButton className="btn-primary" busy="Publishing…">Publish</SubmitButton></form>
             <form action={sendBack} className="form"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} />
-              <label>Send back with a short note<textarea name="note" required maxLength={500} /></label><SubmitButton className="btn-ghost" busy="Sending…">Send back</SubmitButton></form>
+              <label>Send back with a short note<textarea name="note" required /></label><SubmitButton className="btn-ghost" busy="Sending…">Send back</SubmitButton></form>
           </div>
         ))}
     </div>

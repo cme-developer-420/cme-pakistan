@@ -18,10 +18,14 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
   const db = createAdminClient();
   const { data: m } = await db.from("mcqs").select("*, mcq_options(*)").eq("id", id).maybeSingle();
   if (!m) notFound();
-  const topics = await topicOptions();
-  const topic = topics.find((t) => t.id === m.topic_id)?.label ?? "";
-  const shown = await mcqPreview(m, m.mcq_options ?? []), canEdit = viewer.role === "author" || viewer.role === "superadmin";
-  const options = [...(m.mcq_options ?? [])].sort((a: { position: number }, b: { position: number }) => a.position - b.position);
+  const canEdit = viewer.role === "author" || viewer.role === "superadmin";
+  // A change that is still waiting is what the form shows, so that sending again keeps it and does not undo it.
+  const [topics, { data: waiting }] = await Promise.all([topicOptions(), db.from("content_edits").select("payload").eq("target_kind", "mcq").eq("target_id", id).eq("status", "waiting_for_checking").order("created_at", { ascending: false }).limit(1)]);
+  const p = canEdit && (m.status === "published" || m.status === "hidden") ? waiting?.[0]?.payload : undefined;
+  const now = p ? { ...m, ...p, image_r2_key: p.new_image_key ?? (p.remove_image ? null : m.image_r2_key), explanation_image_r2_key: p.new_explanation_image_key ?? (p.remove_explanation_image ? null : m.explanation_image_r2_key) } : m;
+  const topic = topics.find((t) => t.id === now.topic_id)?.label ?? "";
+  const shown = await mcqPreview(now, p?.options ?? m.mcq_options ?? []);
+  const options = p?.options ?? [...(m.mcq_options ?? [])].sort((a: { position: number }, b: { position: number }) => a.position - b.position);
   const what = `“${m.stem.slice(0, 80)}${m.stem.length > 80 ? "…" : ""}”`, ASK: Record<string, Question> = {
     hide: { title: "Hide this question?", text: `${what} is hidden from students at once. You can show it again at any time.`, yes: "Hide" },
     unhide: { title: "Show this question again?", text: `Students can see and practise ${what} again.`, yes: "Show" },
@@ -43,8 +47,9 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
       {sp.saved && <p className="status-ok">Saved.</p>}
       {sp.edit && <p className="status-ok">Your change was sent for checking. Students still see the current version.</p>}
       {m.review_note && <p className="notice">{`Reviewer’s note: ${m.review_note ?? ""}`}</p>}
+      {p && !sp.edit && <p className="notice">A change to this question is waiting for checking. It is what you see below; sending again replaces it.</p>}
       {canEdit && (m.status === "draft" || m.status === "published" || m.status === "hidden")
-        ? <McqForm topics={topics.map((t) => t.label)} initial={{ id, topic, stem: m.stem, difficulty: m.difficulty, source_tag: m.source_tag, key_point: m.key_point, image: shown.image?.url, explanation_image: shown.answer.image?.url, options, published: m.status !== "draft" }} />
+        ? <McqForm key={JSON.stringify(p ?? null)} topics={topics.map((t) => t.label)} initial={{ id, topic, stem: now.stem, difficulty: now.difficulty, source_tag: now.source_tag, key_point: now.key_point, image: shown.image?.url, explanation_image: shown.answer.image?.url, options, published: m.status !== "draft" }} />
         : <div className="card"><McqPreview {...shown} /></div>}
       {canEdit && (
         <div className="inline-form" style={{ marginTop: 16 }}>
