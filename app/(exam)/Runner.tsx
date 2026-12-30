@@ -49,6 +49,7 @@ export function Runner(p: RunnerProps) {
   const [view, setView] = useState<"q" | "p" | "n">("q");
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesTab, setNotesTab] = useState<"master" | "revision">("master");
+  const [frames, setFrames] = useState<string[]>([]); // the notes opened so far, topic and kind: they stay as the student left them while the question changes
   const notesBox = useRef<HTMLDivElement>(null), [full, setFull] = useState(false);
   /** The notes over the whole screen. An iPhone has no full screen for a page: there they cover the window instead. */
   const fullNotes = (on: boolean) => { setFull(on); if (on) void notesBox.current?.requestFullscreen?.().catch(() => null); else if (document.fullscreenElement) void document.exitFullscreen(); };
@@ -69,7 +70,8 @@ export function Runner(p: RunnerProps) {
   const [pending, start] = useTransition();
   const t0 = useRef(0), qStart = useRef(0);
   const [now, setNow] = useState(0);
-  const q = p.items[idx];
+  const q = p.items[idx], notes = `${q?.topicId}?kind=${notesTab}`;
+  if (notesOpen && !frames.includes(notes)) setFrames([...frames, notes].slice(-5)); // a quiz over many topics keeps the last five
   const isMock = p.mode === "mock", isTutor = p.mode === "tutor";
 
   useEffect(() => { t0.current = performance.now(); const t = setInterval(() => setNow(performance.now() - t0.current), 1000); return () => clearInterval(t); }, []);
@@ -213,16 +215,16 @@ export function Runner(p: RunnerProps) {
 
       {isTutor && (
         <aside className="runner-notes" aria-label="Notes">
-          {!notesOpen ? (
+          {!notesOpen && (
             <div className="notes-closed">
               <span className="mini big"><Icon name="book" size={26} /></span>
               <h2>{rev ? "Read about this" : "Notes"}</h2>
               <p>{rev ? place?.topic ?? "The notes of this topic" : "Opening them before you answer counts as help."}</p>
-              <button className="btn-ghost" onClick={openNotes}>Open notes</button></div>
-          ) : (
-            <div className="notes-open" ref={notesBox} data-full={full || undefined}>
+              <button className="btn-ghost" onClick={openNotes}>Open notes</button></div>)}
+          {frames.length > 0 && (
+            <div className={notesOpen ? "notes-open" : "notes-off"} ref={notesBox} data-full={full || undefined}>
               <div className="note-tabs" role="tablist">{(["master", "revision"] as const).map((k) => <button key={k} role="tab" aria-selected={notesTab === k} onClick={() => setNotesTab(k)}><Icon name={k === "master" ? "book" : "file"} size={17} />{k === "master" ? "Master Notes" : "Revision Notes"}</button>)}<button type="button" className="icon-btn" aria-label={full ? "Leave full screen" : "Full screen"} title={full ? "Leave full screen" : "Full screen"} onClick={() => fullNotes(!full)}><Icon name={full ? "shrink" : "expand"} size={18} /></button><button type="button" className="icon-btn" aria-label="Close notes" onClick={() => { fullNotes(false); setNotesOpen(false); setView("q"); }}><Icon name="x" size={18} /></button></div>
-              <iframe key={`${q.topicId}-${notesTab}`} title="Notes" src={`/read/topic/${q.topicId}?kind=${notesTab}&embed=1&mcq=${q.id}`} className="notes-frame" onLoad={(e) => e.currentTarget.setAttribute("data-ready", "")} />
+              <div className="notes-frames">{frames.map((x) => <iframe key={x} title="Notes" src={`/read/topic/${x}&embed=1`} className={x === notes ? "notes-frame" : "notes-kept"} onLoad={(e) => e.currentTarget.setAttribute("data-ready", "")} />)}</div>
               <p className="notes-wait" role="status"><i className="spin" />Opening the notes…</p>
             </div>)}
         </aside>)}

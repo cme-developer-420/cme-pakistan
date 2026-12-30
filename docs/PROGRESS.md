@@ -419,3 +419,11 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Report a problem** has its name above the question; it was a bare warning sign.
 - **Explain my mistake** answers from the team's explanations of the question also without notes; notes of the same topic only add to it. Prompt `v6-to-confirm` (only this request changed).
 - Proof: `live-upload.mjs files|ask|explain`. `live-reading` takes the notes that are in the free preview now.
+
+## 30 Dec 2026, later: Tutor Mode keeps its notes, and uses the whole width
+- **Notes loaded again on every Next:** the address of the notes frame held the question. Now one frame per topic and kind stays open (`Runner.tsx`, the last five of a quiz over many topics), also when the notes are closed and opened again. Page, scroll, zoom and tab stay.
+- **Links of the notes run out after 5 minutes**, and the storage hides that from the browser, so the panel and the Notes reader said "Page did not load". The viewer goes by the age of the link and takes a fresh one through the same plan check; the screen does not move.
+- **Width** (1241 px and more): no side margins, notes 47%, the AI Tutor button in the top bar. From 1700 px question, notes and AI Tutor stand side by side.
+- **Notes text cut at the right:** on a computer 100% is never wider than the panel. The margin crop goes by flat colour from each edge, because pages with a coloured header band were taken as full. A phone keeps 14 px and moves sideways.
+- **For the team:** the "general" PDF (31.6 MB) has to arrive in full before its first page can be read.
+- Proof: `live-tutor.mjs next|mixed|width`.

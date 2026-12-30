@@ -63,7 +63,7 @@ const saves = { last: Promise.resolve() };
 function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy | null, source: string, start: Place | null, compact?: boolean) {
   const [at, setAt] = useState<Place>({ page: 1, part: 0 }), [resumed, setResumed] = useState<Place | null>(null), first = useRef(start), id = source.split(":")[1];
   const line = useCallback(() => (compact ? (box.current?.getBoundingClientRect().top ?? 0) + 12 : document.fullscreenElement ? 12 : 84), [box, compact]); // the line under the top bar where reading happens
-  const held = useRef(-1); // where the panel itself put the page: that is not reading
+  const held = useRef(-1), opened = useRef(false); // where the panel itself put the page: that is not reading
   /** The place at a height of the screen. A page of the panel shows only a part of its sheet (y0 to y1), so the place means the same line everywhere. */
   const spot = useCallback((y: number): Place | null => {
     const pages = [...(box.current?.querySelectorAll<HTMLElement>(".pdf-page") ?? [])], at = pages.map((x) => x.getBoundingClientRect()); if (!at[0]?.height) return null; // the page is on its way out
@@ -90,7 +90,7 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
 
   useEffect(() => {
     if (!doc) return;
-    let wait = 0, kept = first.current;
+    let wait = 0, kept = opened.current ? newest.get(id) ?? first.current : first.current;
     const given = first.current, from = given && !known.has(keyOf(id, given)) ? given : newest.get(id) ?? given;
     if (given) known.add(keyOf(id, given)); if (from) newest.set(id, from);
     const send = (now = false) => { // now: the page is closing and cannot wait
@@ -104,7 +104,8 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
     };
     const hidden = () => { if (document.visibilityState === "hidden" && wait) send(true); }, close = () => { if (wait) send(true); };
     const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
-    if (from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); const p = here() ?? from; kept = p; setAt(p); setResumed(p); }); // a big screen may show the end of a short note before reaching the line: opening it is not reading, so the saved place stays
+    if (!opened.current) requestAnimationFrame(() => { opened.current = true; }); // the same file with a fresh link: the student is already reading
+    if (!opened.current && from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); const p = here() ?? from; kept = p; setAt(p); setResumed(p); }); // a big screen may show the end of a short note before reaching the line: opening it is not reading, so the saved place stays
     document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", close);
     return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", close); if (wait) send(); };
   }, [box, doc, id, go, line, spot, compact]);
@@ -137,13 +138,18 @@ const AIR = 10, SIDE = 10, LARGE = 18; // points left around the print; pixels b
 /** Pixels per point at 100%: the body text is 15 px (14 on a phone) or larger, and larger only while the lines still fit. */
 const readable = (p: Print, room: number) => Math.max((room < 480 ? 14 : 15) / p.body, Math.min(room / p.wide, LARGE / p.body));
 
-/** The part of a page that has anything on it, as shares of the sheet. Found by looking at the drawn page, so pictures, lines and tables count like words; only empty paper is left out. */
+/** The part of a page that has anything on it, as shares of the sheet. Found by looking at the drawn page, so pictures, lines and tables count like words. Left out is only what is one flat colour up to the edge: empty paper, and the ends of a coloured band that runs off the sheet. */
 type Ink = { x0: number; y0: number; x1: number; y1: number };
 async function inkOf(page: PDFPageProxy, base: PageViewport): Promise<Ink> {
   const vp = page.getViewport({ scale: Math.min(1, 1000 / base.width) }), c = document.createElement("canvas"), w = (c.width = Math.ceil(vp.width)), h = (c.height = Math.ceil(vp.height));
   const g = c.getContext("2d", { willReadFrequently: true })!; await page.render({ canvas: c, canvasContext: g, viewport: vp }).promise;
-  const d = g.getImageData(0, 0, w, h).data; let l = w, t = h, r = -1, b = -1;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (Math.abs(d[i] - d[0]) > 2 || Math.abs(d[i + 1] - d[1]) > 2 || Math.abs(d[i + 2] - d[2]) > 2) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; b = y; }
+  const d = g.getImageData(0, 0, w, h).data, same = (i: number, k: number) => Math.abs(d[i] - d[k]) <= 2 && Math.abs(d[i + 1] - d[k + 1]) <= 2 && Math.abs(d[i + 2] - d[k + 2]) <= 2; let l = w, t = h, r = -1, b = -1;
+  for (let y = 0; y < h; y++) {
+    const from = y * w * 4, to = from + (w - 1) * 4; let x = 0, z = w - 1; while (x < w && same(from + x * 4, from)) x++;
+    if (x === w) continue; // one colour from edge to edge
+    while (same(from + z * 4, to)) z--;
+    if (x < l) l = x; if (z > r) r = z; if (y < t) t = y; b = y;
+  }
   if (r < 0) return { x0: 0, y0: 0, x1: 1, y1: 1 };
   return { x0: Math.max(0, (l - AIR) / w), y0: Math.max(0, (t - AIR) / h), x1: Math.min(1, (r + 1 + AIR) / w), y1: Math.min(1, (b + 1 + AIR) / h) };
 }
@@ -161,8 +167,18 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
   const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
   const { at, resumed, toStart, hold } = usePlace(box, doc, source, start, compact);
 
+  const open = useRef<{ destroy: () => Promise<void> } | null>(null), since = useRef(0), late = useRef(0);
+  /** A page could not be fetched. The storage hides from the browser that a link ran out (after 5 minutes), so its age tells: a fresh link takes its place and nothing on the screen moves. false: something else is wrong. */
+  const expired = (e: unknown) => {
+    const old = Date.now() - since.current > 270_000;
+    if (!old && !/403|Unexpected server response/i.test(String(e))) return false;
+    if (!old) setError("expired"); else if (!late.current) { late.current = window.setTimeout(() => setError("expired"), 20_000); router.refresh(); }
+    return true;
+  };
+  useEffect(() => () => { clearTimeout(late.current); void open.current?.destroy(); }, []);
+
   useEffect(() => {
-    let live = true, task: { destroy: () => Promise<void> } | null = null;
+    let live = true, task: { destroy: () => Promise<void> } | null = null; since.current = Date.now(); clearTimeout(late.current); late.current = 0;
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
@@ -173,7 +189,7 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
         const first = await loaded.getPage(1);
         const vp = first.getViewport({ scale: 1 });
         const type = compact ? await printOf(loaded) : null;
-        if (live) { setRatio(vp.height / vp.width); setPrint(type); setDoc(loaded); }
+        if (live) { setRatio(vp.height / vp.width); setPrint(type); setDoc(loaded); setError(""); const before = open.current; open.current = t; task = null; setTimeout(() => void before?.destroy(), 1000); } // the pages keep the old file until the new one is on the screen
         const target = document.getElementById("reader-contents");
         if (target && live) { const list = await contentsOf(loaded); if (live) { setContents(list); setRail(target); } }
       } catch (e) {
@@ -243,7 +259,7 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
             <button type="button" aria-label="Fit the width" title="Fit the width" disabled={!base} onClick={across}><Icon name="fitwidth" size={18} /></button></div></div>
         <div ref={box} className="pdf compact" tabIndex={0} role="region" aria-label="Pages of the note" onContextMenu={(e) => e.preventDefault()} onPointerDown={pull} onMouseDown={(e) => { if (e.currentTarget.classList.contains("pulled")) e.preventDefault(); }}>
           {!(doc && scale > 0) && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
-          {doc && print && scale > 0 && Array.from({ length: doc.numPages }, (_, i) => <ZoomPage key={i} doc={doc} n={i + 1} scale={scale} guess={print} hold={hold} onExpired={() => setError("expired")} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+          {doc && print && scale > 0 && Array.from({ length: doc.numPages }, (_, i) => <ZoomPage key={i} doc={doc} n={i + 1} scale={scale} most={room < 480 ? Infinity : room * zoom} guess={print} hold={hold} onExpired={expired} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
           {askBar}
         </div>
       </>);
@@ -253,7 +269,7 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
     <div ref={box} className="pdf" onContextMenu={(e) => e.preventDefault()}>
       {rail && createPortal(contents.map((c, i) => <button key={i} type="button" className="rail-link" onClick={() => box.current?.querySelectorAll(".pdf-wrap")[c.page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{c.title}</button>), rail)}
       {!doc && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
-      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onExpired={() => setError("expired")} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onExpired={expired} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
       {place}
       {askBar}
     </div>
@@ -289,7 +305,7 @@ function drawing(page: PDFPageProxy, scale: number, dots: number, el: HTMLElemen
 }
 
 /** A page of the Notes reader, as wide as its column. The words stay; the drawing is made again whenever the page gets wider or the screen shows more dots, and far away it gives its memory back. */
-function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onExpired: () => void; onText: () => void }) {
+function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onExpired: (e: unknown) => boolean; onText: () => void }) {
   const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), dots = useDots();
   const expired = useRef(onExpired), ready = useRef(onText); // stable: a new parent callback must not restart rendering
   useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
@@ -309,7 +325,7 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
         const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), words = await page.getTextContent(), text = await wordsOf(words, base); if (off) return;
         on.querySelector(".textLayer")?.remove(); on.append(text);
         setSize({ w: base.width, h: base.height, share: 1 - missingMargin(words.items, base.width) }); ready.current();
-      } catch (e) { if (off) return; if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true); }
+      } catch (e) { if (off) return; if (!expired.current(e)) setFailed(true); }
     })();
     return () => { off = true; };
   }, [doc, n, near, size, attempt]);
@@ -327,7 +343,7 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
         const made = drawing(page, scale, dots, el);
         job = made.job; await made.job.promise; if (off) return;
         on.querySelector("canvas")?.remove(); on.prepend(made.canvas);
-      } catch (e) { if (off) return; if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true); }
+      } catch (e) { if (off) return; if (!expired.current(e)) setFailed(true); }
     }, old ? 140 : 0);
     return () => { off = true; clearTimeout(wait); job?.cancel(); };
   }, [doc, n, near, scale, dots, attempt]);
@@ -343,12 +359,12 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
   );
 }
 
-/** A page of the Tutor Mode panel at any zoom. The drawing is made again for every zoom, so diagrams stay sharp; the empty paper around the print is not shown. */
-function ZoomPage({ doc, n, scale, guess, hold, onExpired, onText }: { doc: PDFDocumentProxy; n: number; scale: number; guess: Print; hold: (change: () => void) => void; onExpired: () => void; onText: () => void }) {
+/** A page of the Tutor Mode panel at any zoom. On a computer 100% is never wider than the panel (`most`), so no line is cut; a phone is too narrow for a whole page and keeps the readable size. The drawing is made again for every zoom, so diagrams stay sharp; the empty paper around the print is not shown. */
+function ZoomPage({ doc, n, scale: wanted, most, guess, hold, onExpired, onText }: { doc: PDFDocumentProxy; n: number; scale: number; most: number; guess: Print; hold: (change: () => void) => void; onExpired: (e: unknown) => boolean; onText: () => void }) {
   const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), expired = useRef(onExpired), ready = useRef(onText);
   useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
   const dots = useDots(), [near, setNear] = useState(false), [size, setSize] = useState<{ w: number; h: number; ink: Ink } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
-  const { w, h } = size ?? guess, ink = size?.ink ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const { w, h } = size ?? guess, ink = size?.ink ?? { x0: 0, y0: 0, x1: 1, y1: 1 }, scale = Math.min(wanted, most / ((ink.x1 - ink.x0) * w));
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -376,7 +392,7 @@ function ZoomPage({ doc, n, scale, guess, hold, onExpired, onText }: { doc: PDFD
         on.querySelector("canvas")?.remove(); on.prepend(made.canvas); el.dataset.drawn = String(Math.round(scale * made.d * 100) / 100);
       } catch (e) {
         if (off) return;
-        if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true);
+        if (!expired.current(e)) setFailed(true);
       }
     }, old ? 140 : 0);
     return () => { off = true; clearTimeout(wait); job?.cancel(); };
