@@ -6,9 +6,10 @@ import { addHighlight, addOwnNote, editOwnNote, removeOwn, type OwnHighlight, ty
 import { Ask } from "./Ask";
 import { Icon } from "./Icon";
 import { PdfViewer, type Place } from "./PdfViewer";
+import type { StoredFile } from "@/lib/r2";
 
 type Props = {
-  url: string; source: string; start: Place | null; topicId: string | null; paid: boolean; notes: OwnNote[]; highlights: OwnHighlight[];
+  file: StoredFile; source: string; start: Place | null; topicId: string | null; paid: boolean; notes: OwnNote[]; highlights: OwnHighlight[];
   bookmark: ReactNode; tabs: ReactNode; rail: ReactNode; opening: ReactNode; prev: string | null; next: string | null; title: ReactNode;
 };
 const when = (t: string) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" });
@@ -36,7 +37,7 @@ export function Reader(p: Props) {
           <header><h2>Contents</h2><button type="button" className="icon-btn" aria-expanded={rail} aria-label={rail ? "Hide the contents" : "Show the contents"} onClick={() => setRail(!rail)}><Icon name={rail ? "back" : "list"} size={17} /></button></header>
           <div className="rail-body"><nav id="reader-contents" aria-label="Pages" />{p.rail}</div>
         </aside>
-        <article className="reader-page">{p.opening}<PdfViewer url={p.url} aiLocked={!p.paid} source={p.source} start={p.start} saved={marks.map((x) => x.text)} onHighlight={p.paid ? highlight : undefined} onNote={p.paid && p.topicId ? (quote) => { setDraft({ body: "", quote }); setTab("notes"); setPane(true); } : undefined} /></article>
+        <article className="reader-page">{p.opening}<PdfViewer file={p.file} aiLocked={!p.paid} source={p.source} start={p.start} saved={marks.map((x) => x.text)} onHighlight={p.paid ? highlight : undefined} onNote={p.paid && p.topicId ? (quote) => { setDraft({ body: "", quote }); setTab("notes"); setPane(true); } : undefined} /></article>
         <aside className="reader-pane" aria-label="Notes and highlights">
           <header><Icon name="pen" size={20} /><h2>Notes &amp; highlights</h2><button type="button" className="icon-btn" aria-expanded={pane} aria-label={pane ? "Hide notes and highlights" : "Show notes and highlights"} onClick={() => setPane(!pane)}><Icon name={pane ? "chev" : "pen"} size={17} /></button></header>
           <div className="pane-body">

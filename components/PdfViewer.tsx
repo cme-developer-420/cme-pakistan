@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from "pdfjs-dist";
 import { Icon } from "./Icon";
 import { openTutor } from "./TutorPanel";
+import { NoteFile } from "./note-file";
+import type { StoredFile } from "@/lib/r2";
 
 /** A place in a note: the page, and how far down it (0 to 1). The same line on a laptop and on a phone. */
 export type Place = { page: number; part: number };
 
 type Props = {
-  url: string;           // short-lived signed URL issued by the server after the plan check
+  file: StoredFile;      // short-lived link and device key, issued by the server after the plan check
   aiLocked: boolean;     // Free: Ask AI goes to Plans, zero AI use; paid: opens the AI Tutor panel
   source: string;        // "note:<id>", sent with Highlight Ask AI
   start: Place | null;   // where this student stopped last time, from the server
@@ -122,11 +124,11 @@ function missingMargin(items: readonly unknown[], width: number) {
   return right && has < want - 0.005 ? Math.min(0.12, (want - has) / (1 - has)) : 0;
 }
 
-/** The size most of the words have, and how wide the text runs, in points. The first pages speak for the file. */
+/** The size most of the words have, and how wide the text runs, in points. The first pages speak for the file: page 1 alone until pages 2 and 3 are here too. */
 type Print = { body: number; wide: number; w: number; h: number };
-async function printOf(doc: PDFDocumentProxy): Promise<Print> {
+async function printOf(doc: PDFDocumentProxy, pages: number): Promise<Print> {
   const sizes = new Map<number, number>(), first = (await doc.getPage(1)).getViewport({ scale: 1 }); let left = Infinity, right = 0;
-  for (let n = 1; n <= Math.min(3, doc.numPages); n++) for (const t of (await (await doc.getPage(n)).getTextContent()).items as { str?: string; width: number; transform: number[] }[]) {
+  for (let n = 1; n <= Math.min(pages, doc.numPages); n++) for (const t of (await (await doc.getPage(n)).getTextContent()).items as { str?: string; width: number; transform: number[] }[]) {
     if (!t.str?.trim() || t.transform[1]) continue;
     const size = Math.round(Math.hypot(t.transform[2], t.transform[3]) * 2) / 2; sizes.set(size, (sizes.get(size) ?? 0) + t.str.length);
     left = Math.min(left, t.transform[4]); right = Math.max(right, t.transform[4] + t.width);
@@ -155,49 +157,46 @@ async function inkOf(page: PDFPageProxy, base: PageViewport): Promise<Ink> {
 }
 
 /** In-site PDF reader: pages drawn on demand from the original file, selectable text, no download control. */
-export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHighlight, onNote }: Props) {
+export function PdfViewer({ file, aiLocked, source, start, compact, saved, onHighlight, onNote }: Props) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [ratio, setRatio] = useState(1.414);
-  const [error, setError] = useState<"" | "expired" | "failed">("");
+  const [error, setError] = useState(false), [lost, setLost] = useState(false), [again, setAgain] = useState(0);
   const [contents, setContents] = useState<Entry[]>([]);
   const [rail, setRail] = useState<HTMLElement | null>(null);
   const [print, setPrint] = useState<Print | null>(null), [room, setRoom] = useState(0), [zoom, setZoom] = useState(1);
   const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
   const { at, resumed, toStart, hold } = usePlace(box, doc, source, start, compact);
 
-  const open = useRef<{ destroy: () => Promise<void> } | null>(null), since = useRef(0), late = useRef(0);
-  /** A page could not be fetched. The storage hides from the browser that a link ran out (after 5 minutes), so its age tells: a fresh link takes its place and nothing on the screen moves. false: something else is wrong. */
-  const expired = (e: unknown) => {
-    const old = Date.now() - since.current > 270_000;
-    if (!old && !/403|Unexpected server response/i.test(String(e))) return false;
-    if (!old) setError("expired"); else if (!late.current) { late.current = window.setTimeout(() => setError("expired"), 20_000); router.refresh(); }
-    return true;
-  };
-  useEffect(() => () => { clearTimeout(late.current); void open.current?.destroy(); }, []);
+  const open = useRef<{ destroy: () => Promise<void> } | null>(null), parts = useRef<NoteFile | null>(null), link = useRef(file);
+  useEffect(() => { link.current = file; parts.current?.fresh(file.url); }, [file]); // the same file with a new link: nothing on the screen moves
+  useEffect(() => () => { void open.current?.destroy(); }, []);
 
   useEffect(() => {
-    let live = true, task: { destroy: () => Promise<void> } | null = null; since.current = Date.now(); clearTimeout(late.current); late.current = 0;
+    let live = true, task: { destroy: () => Promise<void> } | null = null;
+    const renew = () => void fetch("/api/health", { cache: "no-store" }).then((r) => { if (r.ok && live) router.refresh(); }, () => null); // without a connection a refresh would replace the whole page by an error
+    const from = new NoteFile(source.split(":")[1], link.current, renew, (yes) => { if (live) setLost(yes); }), size = from.length(); parts.current = from; // starts before the viewer itself is here
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
         const files = `/pdfjs/${pdfjs.version}`; // colour profiles, standard fonts, picture decoders and letter tables: without them a page is only close to the original (scripts/pdfjs-files.mjs)
-        const t = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024, wasmUrl: `${files}/wasm/`, iccUrl: `${files}/iccs/`, standardFontDataUrl: `${files}/standard_fonts/`, cMapUrl: `${files}/cmaps/` }); task = t;
+        const range = new pdfjs.PDFDataRangeTransport(await size, null); if (!live) return;
+        range.requestDataRange = (a: number, z: number) => { void from.read(a, z).then((x) => { if (live) range.onDataRange(a, x); }); };
+        const t = pdfjs.getDocument({ range, disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024, wasmUrl: `${files}/wasm/`, iccUrl: `${files}/iccs/`, standardFontDataUrl: `${files}/standard_fonts/`, cMapUrl: `${files}/cmaps/` }); task = t;
         const loaded = await t.promise;
         const first = await loaded.getPage(1);
         const vp = first.getViewport({ scale: 1 });
-        const type = compact ? await printOf(loaded) : null;
-        if (live) { setRatio(vp.height / vp.width); setPrint(type); setDoc(loaded); setError(""); const before = open.current; open.current = t; task = null; setTimeout(() => void before?.destroy(), 1000); } // the pages keep the old file until the new one is on the screen
+        const type = compact ? await printOf(loaded, 1) : null;
+        if (live) { setRatio(vp.height / vp.width); setPrint(type); setDoc(loaded); setError(false); const before = open.current; open.current = t; task = null; setTimeout(() => void before?.destroy(), 1000); } // the pages keep the old file until the new one is on the screen
         const target = document.getElementById("reader-contents");
         if (target && live) { const list = await contentsOf(loaded); if (live) { setContents(list); setRail(target); } }
-      } catch (e) {
-        if (live) setError(/403|expired|Unexpected server response/i.test(String(e)) ? "expired" : "failed");
-      }
+        if (type && live) { const more = await printOf(loaded, 3); if (live && (more.body !== type.body || more.wide !== type.wide)) hold(() => setPrint(more)); }
+      } catch { if (live && !open.current) setError(true); }
     })();
-    return () => { live = false; task?.destroy(); };
-  }, [url, compact]);
+    return () => { live = false; from.close(); void task?.destroy(); };
+  }, [file.name, source, compact, again, router, hold]);
 
   useEffect(() => {
     const el = box.current; if (!compact || !el) return;
@@ -208,6 +207,8 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
   const marks = useRef(saved);
   useEffect(() => { marks.current = saved; if (box.current && saved) paint(box.current, saved); }, [saved]);
   useEffect(() => () => { if ("highlights" in CSS) CSS.highlights.delete("saved"); }, []);
+
+  const words = () => { parts.current?.start(); if (box.current && marks.current) paint(box.current, marks.current); }; // the words of a page are there
 
   const half = onNote ? 170 : 90; // half the width of the bar
   useEffect(() => {
@@ -222,12 +223,10 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
     return () => { el.removeEventListener("mouseup", onUp); el.removeEventListener("touchend", onUp); };
   }, [half]);
 
-  if (error) return (
-    <div className="card empty">
-      <h2>{error === "expired" ? "This page was open for a long time" : "This file could not be opened"}</h2>
-      <p>{error === "expired" ? "Load it again to keep reading." : "Check your connection, then load it again."}</p>
-      <button className="btn-primary" onClick={() => router.refresh()}>Load again</button>
-    </div>);
+  const opening = !doc && (error || lost
+    ? <div className="card empty"><h2>This file could not be opened</h2><p>Check your connection, then load it again.</p><button className="btn-primary" onClick={() => { setError(false); setLost(false); setAgain((x) => x + 1); router.refresh(); }}>Load again</button></div>
+    : <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>);
+  const offline = doc && lost && <p className="pdf-lost" role="status">The connection is lost. Trying again…</p>;
 
   const askBar = ask && <div className="ask-bar" role="toolbar" aria-label="Selected text" style={{ left: ask.x, top: Math.max(ask.y, 0) }} onMouseDown={(e) => e.preventDefault()}>
       {onHighlight && <button type="button" onClick={() => { onHighlight(ask.text); setAsk(null); }}><Icon name="pen" size={16} />Highlight</button>}
@@ -258,19 +257,21 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
             <button type="button" aria-label="Zoom in" title="Zoom in" disabled={!base} onClick={() => to(zoom * 1.25)}><Icon name="plus" size={18} /></button>
             <button type="button" aria-label="Fit the width" title="Fit the width" disabled={!base} onClick={across}><Icon name="fitwidth" size={18} /></button></div></div>
         <div ref={box} className="pdf compact" tabIndex={0} role="region" aria-label="Pages of the note" onContextMenu={(e) => e.preventDefault()} onPointerDown={pull} onMouseDown={(e) => { if (e.currentTarget.classList.contains("pulled")) e.preventDefault(); }}>
-          {!(doc && scale > 0) && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
-          {doc && print && scale > 0 && Array.from({ length: doc.numPages }, (_, i) => <ZoomPage key={i} doc={doc} n={i + 1} scale={scale} most={room < 480 ? Infinity : room * zoom} guess={print} hold={hold} onExpired={expired} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+          {opening || !(scale > 0) && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
+          {doc && print && scale > 0 && Array.from({ length: doc.numPages }, (_, i) => <ZoomPage key={i} doc={doc} n={i + 1} scale={scale} most={room < 480 ? Infinity : room * zoom} guess={print} hold={hold} onText={words} />)}
           {askBar}
         </div>
+        {offline}
       </>);
   }
 
   return (
     <div ref={box} className="pdf" onContextMenu={(e) => e.preventDefault()}>
       {rail && createPortal(contents.map((c, i) => <button key={i} type="button" className="rail-link" onClick={() => box.current?.querySelectorAll(".pdf-wrap")[c.page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{c.title}</button>), rail)}
-      {!doc && <div className="pdf-page loading" style={{ aspectRatio: `1 / ${ratio}` }} role="status"><p><i className="spin" />Opening the notes…</p></div>}
-      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onExpired={expired} onText={() => { if (box.current && marks.current) paint(box.current, marks.current); }} />)}
+      {opening}
+      {doc && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} ratio={ratio} onText={words} />)}
       {place}
+      {offline}
       {askBar}
     </div>
   );
@@ -305,10 +306,10 @@ function drawing(page: PDFPageProxy, scale: number, dots: number, el: HTMLElemen
 }
 
 /** A page of the Notes reader, as wide as its column. The words stay; the drawing is made again whenever the page gets wider or the screen shows more dots, and far away it gives its memory back. */
-function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onExpired: (e: unknown) => boolean; onText: () => void }) {
+function Page({ doc, n, ratio, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onText: () => void }) {
   const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), dots = useDots();
-  const expired = useRef(onExpired), ready = useRef(onText); // stable: a new parent callback must not restart rendering
-  useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
+  const ready = useRef(onText); // stable: a new parent callback must not restart rendering
+  useEffect(() => { ready.current = onText; }, [onText]);
   const [near, setNear] = useState(false), [width, setWidth] = useState(0), [size, setSize] = useState<{ w: number; h: number; share: number } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const scale = size && width ? (width * size.share) / size.w : 0;
   useEffect(() => {
@@ -325,7 +326,7 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
         const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), words = await page.getTextContent(), text = await wordsOf(words, base); if (off) return;
         on.querySelector(".textLayer")?.remove(); on.append(text);
         setSize({ w: base.width, h: base.height, share: 1 - missingMargin(words.items, base.width) }); ready.current();
-      } catch (e) { if (off) return; if (!expired.current(e)) setFailed(true); }
+      } catch { if (!off) setFailed(true); }
     })();
     return () => { off = true; };
   }, [doc, n, near, size, attempt]);
@@ -343,7 +344,7 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
         const made = drawing(page, scale, dots, el);
         job = made.job; await made.job.promise; if (off) return;
         on.querySelector("canvas")?.remove(); on.prepend(made.canvas);
-      } catch (e) { if (off) return; if (!expired.current(e)) setFailed(true); }
+      } catch { if (!off) setFailed(true); }
     }, old ? 140 : 0);
     return () => { off = true; clearTimeout(wait); job?.cancel(); };
   }, [doc, n, near, scale, dots, attempt]);
@@ -360,9 +361,9 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
 }
 
 /** A page of the Tutor Mode panel at any zoom. On a computer 100% is never wider than the panel (`most`), so no line is cut; a phone is too narrow for a whole page and keeps the readable size. The drawing is made again for every zoom, so diagrams stay sharp; the empty paper around the print is not shown. */
-function ZoomPage({ doc, n, scale: wanted, most, guess, hold, onExpired, onText }: { doc: PDFDocumentProxy; n: number; scale: number; most: number; guess: Print; hold: (change: () => void) => void; onExpired: (e: unknown) => boolean; onText: () => void }) {
-  const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), expired = useRef(onExpired), ready = useRef(onText);
-  useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
+function ZoomPage({ doc, n, scale: wanted, most, guess, hold, onText }: { doc: PDFDocumentProxy; n: number; scale: number; most: number; guess: Print; hold: (change: () => void) => void; onText: () => void }) {
+  const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), ready = useRef(onText);
+  useEffect(() => { ready.current = onText; }, [onText]);
   const dots = useDots(), [near, setNear] = useState(false), [size, setSize] = useState<{ w: number; h: number; ink: Ink } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const { w, h } = size ?? guess, ink = size?.ink ?? { x0: 0, y0: 0, x1: 1, y1: 1 }, scale = Math.min(wanted, most / ((ink.x1 - ink.x0) * w));
 
@@ -390,10 +391,7 @@ function ZoomPage({ doc, n, scale: wanted, most, guess, hold, onExpired, onText 
         const made = drawing(page, scale, dots, el); job = made.job; await job.promise;
         if (off) return;
         on.querySelector("canvas")?.remove(); on.prepend(made.canvas); el.dataset.drawn = String(Math.round(scale * made.d * 100) / 100);
-      } catch (e) {
-        if (off) return;
-        if (!expired.current(e)) setFailed(true);
-      }
+      } catch { if (!off) setFailed(true); }
     }, old ? 140 : 0);
     return () => { off = true; clearTimeout(wait); job?.cancel(); };
   }, [doc, n, near, scale, dots, attempt, hold]);

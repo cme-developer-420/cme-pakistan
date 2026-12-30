@@ -1,7 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { after } from "next/server";
 import { MCQ_PICTURES } from "@/lib/admin/images";
-import { r2Configured, r2Delete } from "@/lib/r2";
+import { r2Configured, r2Delete, r2Get, r2Put } from "@/lib/r2";
+import { byPage, readPdf, type PdfInfo } from "@/lib/pdf";
 import { indexSource } from "@/lib/ai/chunks";
 
 type Opt = { label: string; text: string; explanation: string; is_correct: boolean };
@@ -35,6 +36,30 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
 
 /** `file` names a PDF that is still on its way (content/files.ts puts it in place of `file` once it was read). Only what changes is in it, so two changes to the same note never undo each other. */
 export type NoteChange = { title?: string; kind?: "master" | "revision"; topic_id?: string; r2_key?: string; page_count?: number; extracted_text?: string; file?: string };
+
+/** Stores the PDF of a note, laid out for reading page by page when that is possible, and gives its key. A small file comes in one piece anyway. The end of the name says so: -p and the length. */
+export async function storeNote(id: string, bytes: Uint8Array, info: PdfInfo): Promise<string> {
+  const laid = info.ok && bytes.length > 262_144 ? await byPage(bytes, info) : null, key = `notes/${id}-v${Date.now()}${laid ? `-p${laid.length}` : ""}.pdf`;
+  await r2Put(key, laid ?? bytes, "application/pdf"); return key;
+}
+
+/** Notes stored before that: a few each night get the same layout. Students notice nothing, the version of the note stays, and the file it had goes one night later, when nobody can still be reading from it. */
+export async function layNotes(): Promise<number> {
+  const db = createAdminClient(), kind = "note_pages", from = Date.now(); let n = 0;
+  const { data: log } = await db.from("ops_log").select("created_at, detail").eq("kind", kind), done = (log ?? []) as { created_at: string; detail: { old: string; key: string | null } }[];
+  for (const { created_at, detail } of done) if (detail.key && Date.parse(created_at) < from - 12 * 3_600_000 && !(await db.from("notes").select("id", { count: "exact", head: true }).eq("r2_key", detail.old)).count) await r2Delete(detail.old);
+  const { data: rows, error } = await db.from("notes").select("id, r2_key").not("r2_key", "is", null).not("r2_key", "like", "%-p%.pdf").eq("text_status", "ready").neq("status", "removed").order("published_at", { ascending: false, nullsFirst: false });
+  if (error) throw new Error(error.message);
+  for (const { id, r2_key: old } of rows ?? []) {
+    if (done.some((x) => x.detail.old === old)) continue; if (Date.now() - from > 60_000) break;
+    const bytes = await r2Get(old), made = await storeNote(id, bytes, await readPdf(bytes)), laid = /-p\d+\.pdf$/.test(made);
+    const { data: kept } = laid ? await db.from("notes").update({ r2_key: made }).eq("id", id).eq("r2_key", old).select("id") : { data: null };
+    if (!kept?.length) await r2Delete(made); // this file is better left as it is, or the team changed it in the meantime
+    if (!laid || kept?.length) await db.from("ops_log").insert({ kind, ok: true, detail: { note: id, old, key: laid ? made : null } });
+    if (kept?.length) n++;
+  }
+  return n;
+}
 
 /** Writes a change to a note and lets everything that depends on it follow: the old file goes, its flashcards move with it,
  *  and the AI passages are rebuilt for the new version (the nightly clean-up retries a failure). */

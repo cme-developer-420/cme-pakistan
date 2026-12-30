@@ -2,10 +2,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { r2Configured, r2Delete, r2OlderThan } from "@/lib/r2";
 import { PARTS } from "@/lib/admin/parts";
 import { purgeFile, purgeMcq } from "@/lib/admin/purge";
+import { layNotes } from "@/lib/admin/publish";
 import { embedMissing, indexMissing } from "@/lib/ai/chunks";
 import { addDays, pktDate } from "@/lib/time";
 
-export type CleanupReport = { purgedNotes: number; purgedMcqs: number; screenshots: number; aiIndexed: number; aiEmbedded: number; remindersDue: number; failures: string[] };
+export type CleanupReport = { purgedNotes: number; purgedMcqs: number; screenshots: number; aiIndexed: number; aiEmbedded: number; notesLaidOut: number; remindersDue: number; failures: string[] };
 
 /**
  * Scheduled, idempotent clean-up: removed items past their grace period (R2 file + text + AI chunks),
@@ -15,7 +16,7 @@ export type CleanupReport = { purgedNotes: number; purgedMcqs: number; screensho
 export async function runCleanup(): Promise<CleanupReport> {
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const rep: CleanupReport = { purgedNotes: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, aiEmbedded: 0, remindersDue: 0, failures: [] };
+  const rep: CleanupReport = { purgedNotes: 0, purgedMcqs: 0, screenshots: 0, aiIndexed: 0, aiEmbedded: 0, notesLaidOut: 0, remindersDue: 0, failures: [] };
   if (!r2Configured()) {
     rep.failures.push("File storage (R2) is not set up, nothing could be cleaned.");
   } else {
@@ -32,6 +33,7 @@ export async function runCleanup(): Promise<CleanupReport> {
     }
     // Parts of big uploads: the form that named them has long been saved.
     try { for (const key of await r2OlderThan(PARTS, new Date(Date.now() - 864e5))) await r2Delete(key); } catch (e) { rep.failures.push(`upload parts: ${(e as Error).message}`); }
+    try { rep.notesLaidOut = await layNotes(); } catch (e) { rep.failures.push(`page layout: ${(e as Error).message}`); }
     // Payment screenshots: object + key removed after retention; the payment row stays permanently.
     const { data: shots } = await db.from("payments").select("id, screenshot_r2_key").not("screenshot_r2_key", "is", null).lte("screenshot_purge_after", now).limit(200);
     for (const p of shots ?? []) {

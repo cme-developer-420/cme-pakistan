@@ -7,11 +7,11 @@ import { randomUUID } from "node:crypto";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { indexSource } from "@/lib/ai/chunks";
-import { applyNote, type NoteChange } from "@/lib/admin/publish";
+import { applyNote, storeNote, type NoteChange } from "@/lib/admin/publish";
 import { dropParts, fileFrom, joinParts, partsIn, refFrom, type Ref } from "@/lib/admin/parts";
 import { readPdf } from "@/lib/pdf";
 import { purgeFile } from "@/lib/admin/purge";
-import { r2Configured, r2Delete, r2Get, r2Put } from "@/lib/r2";
+import { r2Configured, r2Delete, r2Get } from "@/lib/r2";
 import { audit } from "@/lib/audit";
 
 export type FileMsg = { error?: string };
@@ -48,8 +48,7 @@ export async function createNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   }
   const up = await pdfFrom(fd, me.id);
   if (!up) return { error: "Please choose a PDF file." };
-  const id = randomUUID(), key = `notes/${id}.pdf`;
-  await r2Put(key, up.bytes, "application/pdf");
+  const id = randomUUID(), key = await storeNote(id, up.bytes, up.info);
   const { error } = await createAdminClient().from("notes").insert({
     id, ...d, r2_key: key, page_count: up.info.pageCount || null,
     extracted_text: up.info.ok ? up.info.text : null, text_status: up.info.ok ? "ready" : "failed", text_error: up.info.error ?? null,
@@ -76,9 +75,7 @@ export async function saveNote(_: FileMsg, fd: FormData): Promise<FileMsg> {
   if (ref && cur.status !== "draft") change.file = ref.id;
   if (up) {
     if (!up.info.ok) return { error: up.info.error ?? "Unreadable PDF." };
-    const key = `notes/${id}-v${Date.now()}.pdf`;
-    await r2Put(key, up.bytes, "application/pdf");
-    Object.assign(change, { r2_key: key, page_count: up.info.pageCount, extracted_text: up.info.text });
+    Object.assign(change, { r2_key: await storeNote(id, up.bytes, up.info), page_count: up.info.pageCount, extracted_text: up.info.text });
   }
   if (!ref && !Object.keys(change).length) return { error: "Nothing was changed." };
   const failed = cur.status === "draft" ? (Object.keys(change).length ? await applyNote(id, change) : null) ?? (ref && (await db.from("notes").update({ text_status: "preparing", text_error: null }).eq("id", id).eq("status", "draft")).error ? "Could not save the change." : null)
@@ -110,7 +107,7 @@ async function prepare(owner: string, note: string, ref: Ref, edit: string | nul
     const info = await readPdf(bytes); took("read");
     if (!info.ok) problem = info.error ?? "Unreadable PDF.";
     const { data: now } = await db.from("notes").select("r2_key").eq("id", note).single();
-    if (info.ok || !now?.r2_key) { await r2Put((key = `notes/${note}-v${Date.now()}.pdf`), bytes, "application/pdf"); took("store"); }
+    if (info.ok || !now?.r2_key) { key = await storeNote(note, bytes, info); took("store"); }
     const file = { r2_key: key ?? undefined, page_count: info.pageCount || undefined, extracted_text: info.text };
     if (edit) {
       const { data: e } = await db.from("content_edits").select("payload").eq("id", edit).single(), { file: _done, ...rest } = (e?.payload ?? {}) as NoteChange;

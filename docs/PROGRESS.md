@@ -427,3 +427,12 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Notes text cut at the right:** on a computer 100% is never wider than the panel. The margin crop goes by flat colour from each edge, because pages with a coloured header band were taken as full. A phone keeps 14 px and moves sideways.
 - **For the team:** the "general" PDF (31.6 MB) has to arrive in full before its first page can be read.
 - Proof: `live-tutor.mjs next|mixed|width`.
+
+## 30 Dec 2026, night: notes open page by page and stay on the device
+- **Why page 1 waited for the whole file:** every page of the team's PDFs pointed to one shared list of all pictures, so the viewer had to fetch all of them first.
+- **Layout** (`byPage` in `lib/pdf.ts`, `storeNote` in `lib/admin/publish.ts`): after an upload each page lists only what it uses, and the file is written in page order. Pictures, fonts and words are copied byte for byte; the result is read again and must say the same on every page, else the original is stored. The end of the key says it: `-p<length>.pdf`. Files under 256 KB stay as they came.
+- **Existing notes** (`layNotes`, nightly clean-up or "clean up" on Admin Home): the note, its version, cards and AI passages stay; the old file is deleted one night later.
+- **Reader** (`components/note-file.ts`): the page on the screen first, then the rest as one stream in page order; a jump goes before everything. Only a page that is not here yet shows the ring. A lost connection is said in a line and the pages come by themselves.
+- **On the device:** the parts are in the website's own cache (Cache Storage), encrypted; the key comes from the server only after the plan check. A new file version drops the old copy; the last 12 other notes are kept. An open note has its plan checked again every 10 minutes, and without a check no page opens after 30.
+- **Real "general" note (31.6 MB, 45 pages), same line:** first opening, page 1: reader 96 to 97 s, now 4.8 s; panel 90 to 122 s, now 4.0 s. Second opening: reader 86 s, now 3.9 s; panel 132 s, now 1.7 s, nothing downloaded.
+- Proof: `live-pages.mjs read|rules|store [panel]`. In `live-lib` the test browser no longer loads its own updates, and `serve` empties the cache.

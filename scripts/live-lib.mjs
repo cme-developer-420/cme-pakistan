@@ -91,7 +91,7 @@ export class Session {
 export async function openBrowser() {
   const { spawn } = await import("node:child_process"), { mkdtempSync, rmSync, writeFileSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), dir = mkdtempSync(join(tmpdir(), "cme-live-"));
-  const chrome = spawn(process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", [...(process.env.HEADED ? ["--window-size=1460,1000"] : ["--headless=new"]), "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const chrome = spawn(process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", [...(process.env.HEADED ? ["--window-size=1460,1000"] : ["--headless=new"]), "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--disable-component-update", ...(process.env.NOQUIC ? ["--disable-quic"] : []), "--disable-background-networking", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const url = await new Promise((res, rej) => { let b = ""; chrome.stderr.on("data", (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error("chrome did not start")), 20000).unref(); });
   const ws = new WebSocket(url); await new Promise((x) => { ws.onopen = x; });
   let n = 0; const wait = new Map(), errors = [], dialogs = [];
@@ -106,12 +106,13 @@ export async function openBrowser() {
   const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n, t = setTimeout(() => rej(new Error(`no reply: ${method}`)), 60000); wait.set(id, (m) => { clearTimeout(t); m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result); }); ws.send(JSON.stringify({ id, method, params, sessionId: S })); });
   const { targetId } = await send("Target.createTarget", { url: "about:blank" }); S = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
   await send("Page.enable"); await send("Runtime.enable"); await send("DOM.enable");
+  const forget = () => send("Storage.clearDataForOrigin", { origin: new URL(BASE).origin, storageTypes: "cache_storage" }); // notes kept on the device
   const size = (width = 1440, height = 900, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile }); await size();
   const motion = (value) => send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] }); await motion("no-preference"); // not what this computer happens to be set to
   const js = async (expression) => { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n in ${expression.slice(0, 160)}`); return r.result.value; };
   const until = async (e, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await js(`!!(${e})`).catch(() => false)) return true; return false; };
   return {
-    serve: (urlPattern, bytes) => { file = bytes; return send("Fetch.enable", { patterns: [{ urlPattern }] }); }, unserve: () => send("Fetch.disable"),
+    serve: async (urlPattern, bytes) => { file = bytes; await forget(); return send("Fetch.enable", { patterns: [{ urlPattern }] }); }, unserve: async () => { await forget(); return send("Fetch.disable"); },
     js, until, size, motion, sleep, errors, dialogs, send, text: () => js("document.querySelector('main').innerText"),
     as: async (who) => { await send("Network.clearBrowserCookies"); for (const [name, value] of Object.entries(who.jar)) await send("Network.setCookie", { name, value, url: BASE }); },
     open: async (p) => { await send("Page.navigate", { url: BASE + p }); const r = await until("document.readyState === 'complete' && document.querySelector('main') && !document.querySelector('.sk')"); await sleep(900); return r; }, // the page is live once React has taken over

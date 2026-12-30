@@ -32,7 +32,7 @@ export async function ReaderShell({ r, aiLocked, source }: { r: Exclude<Readable
   return (
     <>
       <Crumbs items={place ? [["Notes", "/notes"], [place.block.title, `/notes?kind=${r.kind}&block=${place.block.id}`], [place.mod.title, `/notes?kind=${r.kind}&module=${place.mod.id}`], [place.subject.title, `/notes?kind=${r.kind}&subject=${place.subject.id}`]] : [["Notes", "/notes"]]} />
-      <Reader key={r.kind + r.id + r.topicId} url={r.url} source={source} start={start} topicId={place?.topic.id ?? null} paid={!aiLocked}
+      <Reader key={r.kind + r.id + r.topicId} file={r.file} source={source} start={start} topicId={place?.topic.id ?? null} paid={!aiLocked}
         notes={(own ?? []).map((n) => ({ id: n.id, body: n.body, quote: n.quote, at: n.updated_at }))} highlights={(marks ?? []).map((h) => ({ id: h.id, text: h.selected_text, at: h.created_at }))}
         prev={i > 0 ? hrefOf(line[i - 1]) : null} next={i >= 0 && line[i + 1] ? hrefOf(line[i + 1]) : null} tabs={tabs}
         title={<><span className="mini big" style={{ background: st.tint, color: st.color }}><Icon name={st.icon} size={28} /></span><div className="grow"><h1>{place?.topic.title ?? r.title}</h1><p>{`${r.title}${r.pages ? `, ${plural(r.pages, "page")}` : ""}`}</p></div></>}

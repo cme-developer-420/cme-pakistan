@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import {
   DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3";
@@ -51,6 +52,14 @@ export async function r2SignedUrl(key: string, seconds = 300): Promise<string> {
   return getSignedUrl(client, new GetObjectCommand({
     Bucket: bucket, Key: key, ResponseContentDisposition: "inline", ResponseCacheControl: "private, max-age=300",
   }), { expiresIn: seconds });
+}
+
+export type StoredFile = { url: string; name: string; key: string; size?: number };
+/** A note's PDF for the reader: a short link, the name of this file version, and the key of its copy on the student's device
+ *  (components/note-file.ts). The key opens nothing on the server. Check the plan first: without this answer the copy stays closed. */
+export async function r2File(key: string, seconds: number): Promise<StoredFile> {
+  const size = key.match(/-p(\d+)\.pdf$/);
+  return { url: await r2SignedUrl(key, seconds), name: key.split("/").pop()!, key: createHmac("sha256", process.env.R2_SECRET_ACCESS_KEY!).update(`device copy of ${key}`).digest("base64"), ...(size && { size: Number(size[1]) }) };
 }
 
 export type Picture = { url: string; w?: number; h?: number };
