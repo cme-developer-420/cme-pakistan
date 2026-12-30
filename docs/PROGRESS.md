@@ -410,3 +410,12 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - The panel is 44% wide (was 40%) and always ends inside the screen. Saved highlights are marked as in the Notes reader; the reading place is shared with it.
 - **For the team:** an A4 page with 10.5 pt text has lines wider than the panel at 15 px. PDFs with 14 pt body text (or A5 pages) fit without moving sideways on a computer.
 - Proof: `live-panel.mjs desk|phone`.
+
+## 30 Dec 2026: big PDFs in the background, sharp notes, confirm boxes, "Explain my mistake"
+- **Upload** (`components/send-file.ts`, `Sending.tsx`, `content/files.ts`): a big PDF is on its way from the moment it is chosen, in parts of 256 KB (more at once on a fast line). The note is saved at once and the sending goes on while the author works on other admin pages; the tab must stay open. Joining, reading, storing and the AI passages run after the answer (`after()`). A new PDF of a published note waits as a change with `file` in it and cannot be published before it was read; one without text comes back with the reason. The nightly clean-up says so when a file never arrived. Every preparation writes its times to `ops_log` (`note_file`). No migration.
+- **Notes reader** (`PdfViewer.tsx`): was drawn once, at most 2 dots per pixel, then stretched. Now dot for dot at the real width and screen, again when the page gets wider or two fingers enlarge it; far pages give their memory back. pdf.js gets its colour profiles, fonts, decoders and letter tables from `/pdfjs/<version>/`, copied from the package before `dev` and `build` (`scripts/pdfjs-files.mjs`).
+- **Freeze found on the way:** the invisible words were made inside the page, so the browser went through all styles for each word (10 s for three full pages). They are made outside now.
+- **Confirm boxes:** no browser pop-up is left in admin or the reader; every one says what happens and names the item (`components/Ask.tsx`, `ConfirmButton ask={...}`).
+- **Report a problem** has its name above the question; it was a bare warning sign.
+- **Explain my mistake** answers from the team's explanations of the question also without notes; notes of the same topic only add to it. Prompt `v5-to-confirm` (only this request changed).
+- Proof: `live-upload.mjs files|ask|explain`. `live-reading` takes the notes that are in the free preview now.

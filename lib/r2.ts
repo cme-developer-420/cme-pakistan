@@ -15,7 +15,7 @@ function r2(): R2 | null {
   cached = {
     bucket: R2_BUCKET,
     client: new S3Client({
-      region: "auto", endpoint,
+      region: "auto", endpoint, maxAttempts: 6, // R2 answers "internal error" now and then; the wait between tries grows
       credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY },
     }),
   };

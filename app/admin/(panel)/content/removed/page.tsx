@@ -24,7 +24,7 @@ export default async function RemovedPage() {
       <td>{canEdit && (
         <div className="inline-form">
           <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="restore" /><SubmitButton className="btn-ghost" busy="Restoring…">Restore</SubmitButton></form>
-          <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="purge" /><ConfirmButton message="Delete for good? The file, its text and its AI material are erased and this cannot be undone." className="btn-danger">Delete for good</ConfirmButton></form>
+          <form action={act[kind]}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="purge" /><ConfirmButton ask={{ title: "Delete for good?", text: `${NAME[kind]} “${title.slice(0, 80)}”: everything stored for it is erased, with its file or pictures. This cannot be undone.`, yes: "Delete for good", danger: true }} className="btn-danger">Delete for good</ConfirmButton></form>
         </div>)}</td></tr>
   );
   return (

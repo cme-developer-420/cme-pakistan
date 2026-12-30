@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import sharp from "sharp";
 import { S3Client, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
-import { svc, ok, done, markTest, mkUser, rmUser, Session, testId } from "./live-lib.mjs";
+import { indexed, svc, ok, done, markTest, mkUser, rmUser, Session, testId } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const exists = async (k) => { try { await s3.send(new HeadObjectCommand({ Bucket: env.R2_BUCKET, Key: k })); return true; } catch { return false; } };
@@ -57,14 +57,14 @@ try {
   ok("before publishing there is nothing for search or the AI", (await chunks()).length === 0);
   r = await A.get(`/admin/check/note/${note.id}`); ok("the author cannot open the checking page", r.status === 404, r.status);
   await B.submit(`/admin/check/note/${note.id}`, ">Publish<", {});
-  let live = (await svc.from("notes").select("status,reviewer_id,content_version").eq("id", note.id).single()).data, ch = await chunks();
-  ok("a second person publishes; the AI passages are there at once", live.status === "published" && live.reviewer_id === boss.id && ch.length === 3, ch.length);
+  await indexed(note.id, 3); let live = (await svc.from("notes").select("status,reviewer_id,content_version").eq("id", note.id).single()).data, ch = await chunks();
+  ok("a second person publishes; the AI passages follow within seconds", live.status === "published" && live.reviewer_id === boss.id && ch.length === 3, ch.length);
   r = await A.submit(`/admin/content/notes/${note.id}`, 'name="kind"', { kind: "revision", topic: two.id, title: "TEST Master Note v2", file: await pdf(5, true) });
   const now = (await svc.from("notes").select("title,kind,topic_id,r2_key").eq("id", note.id).single()).data, edit = (await svc.from("content_edits").select("id,payload").eq("target_id", note.id).eq("status", "waiting_for_checking").single()).data;
   ok("rename, new kind, move and new PDF of a published note wait for checking; students keep the old one", now.title === "TEST Master Note" && now.kind === "master" && now.topic_id === topicId && !!edit?.payload.r2_key, r.loc);
   r = await B.get(`/admin/check/edit/${edit.id}`); ok("the reviewer sees now and after, with both PDFs", /TEST Master Note v2/.test(r.text) && /TEST topic Renamed/.test(r.text) && (r.text.match(/Open the PDF/g) ?? []).length >= 2);
   await B.submit(`/admin/check/edit/${edit.id}`, ">Publish<", {});
-  const moved = (await svc.from("notes").select("title,kind,topic_id,r2_key,page_count,content_version").eq("id", note.id).single()).data; ch = await chunks();
+  await indexed(note.id, 5); const moved = (await svc.from("notes").select("title,kind,topic_id,r2_key,page_count,content_version").eq("id", note.id).single()).data; ch = await chunks();
   ok("published: title, kind, topic and PDF changed together", moved.title === "TEST Master Note v2" && moved.kind === "revision" && moved.topic_id === two.id && moved.page_count === 5, JSON.stringify(moved));
   ok("the replaced PDF is deleted from storage", !(await exists(now.r2_key)) && (await exists(moved.r2_key)));
   ok("AI passages follow: new topic, new version, new pages, none of the old ones", ch.length === 5 && ch.every((c) => c.topic_id === two.id && c.content_version === moved.content_version), JSON.stringify(ch.map((c) => c.content_version)));
@@ -73,7 +73,7 @@ try {
   await A.submit("/admin/content", tForm("TEST topic Renamed"), { title: "TEST topic Renamed", status: "active" });
   ok("topic shown again: the note is findable", (await askDb()).some((x) => x.source_id === note.id));
   await A.submit(`/admin/content/notes/${note.id}`, 'value="hide"', {}); ok("hidden note is out of AI retrieval", !(await askDb()).some((x) => x.source_id === note.id)); ok("hidden note: status and passages gone at once", (await svc.from("notes").select("status").eq("id", note.id).single()).data.status === "hidden" && (await chunks()).length === 0);
-  await A.submit(`/admin/content/notes/${note.id}`, 'value="unhide"', {}); ok("shown again: passages are back", (await chunks()).length === 5);
+  await A.submit(`/admin/content/notes/${note.id}`, 'value="unhide"', {}); ok("shown again: passages are back", await indexed(note.id, 5));
   r = await A.submit(`/admin/content/notes/${note.id}`, 'name="kind"', { kind: "master", topic: two.id, title: "TEST Master Note v2", file: await pdf(2, true) });
   const e2 = (await svc.from("content_edits").select("id,payload").eq("target_id", note.id).eq("status", "waiting_for_checking").single()).data;
   await B.submit(`/admin/check/edit/${e2.id}`, ">Send back<", { note: "TEST not yet" });

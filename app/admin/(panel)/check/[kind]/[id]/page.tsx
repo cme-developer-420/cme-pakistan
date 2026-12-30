@@ -37,7 +37,7 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     const { data: e } = await db.from("content_edits").select("*").eq("id", id).maybeSingle();
     if (!e) notFound();
     authorId = e.author_id; status = e.status === "waiting_for_checking" ? "waiting_for_checking" : e.status;
-    const p = e.payload as { key_point?: string | null; new_image_key?: string | null; remove_image?: boolean; new_explanation_image_key?: string | null; remove_explanation_image?: boolean; stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number };
+    const p = e.payload as { key_point?: string | null; new_image_key?: string | null; remove_image?: boolean; new_explanation_image_key?: string | null; remove_explanation_image?: boolean; stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number; file?: string };
     if (p.options) { // the changed question with the pictures it will have
       const { data: m } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key").eq("id", e.target_id).maybeSingle();
       const row = { stem: p.stem ?? "", key_point: p.key_point, image_r2_key: p.new_image_key ?? (p.remove_image ? null : m?.image_r2_key), explanation_image_r2_key: p.new_explanation_image_key ?? (p.remove_explanation_image ? null : m?.explanation_image_r2_key) };
@@ -45,7 +45,7 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     } else {
       const [{ data: n }, topics] = await Promise.all([db.from("notes").select("title,kind,topic_id,page_count,r2_key").eq("id", e.target_id).maybeSingle(), topicOptions()]);
       const path = (t?: string) => topics.find((x) => x.id === t)?.label ?? "", kindOf = (k?: string) => NOTE_KIND[k as NoteKind];
-      const rows = [["Title", n?.title, p.title], ["Kind", kindOf(n?.kind), kindOf(p.kind)], ["Topic", path(n?.topic_id), p.topic_id && path(p.topic_id)], ["PDF", await openPdf(n?.r2_key, n?.page_count), p.r2_key && (await openPdf(p.r2_key, p.page_count))]] as const;
+      const rows = [["Title", n?.title, p.title], ["Kind", kindOf(n?.kind), kindOf(p.kind)], ["Topic", path(n?.topic_id), p.topic_id && path(p.topic_id)], ["PDF", await openPdf(n?.r2_key, n?.page_count), p.r2_key ? await openPdf(p.r2_key, p.page_count) : p.file && "The new PDF is still being read"]] as const;
       body = <div className="card"><h2>{`Change to “${n?.title ?? "deleted notes"}”`}</h2><div className="table-wrap"><table className="t"><thead><tr><th /><th>Now</th><th>After publishing</th></tr></thead><tbody>{rows.map(([l, now, then]) => <tr key={l}><th scope="row">{l}</th><td>{now}</td><td>{then ? <b>{then}</b> : <span className="muted">No change</span>}</td></tr>)}</tbody></table></div></div>;
     }
   } else if (kind === "note") {

@@ -156,6 +156,11 @@ test("prompt carries the material-only rule, refusal sentence and mode line", ()
   assert.ok(m[0].content.includes("same language and script") && m[0].content.includes("medical terms in English"));
   assert.ok(m[1].content.includes("[1] Passage text") && m[1].content.includes("2 sentences maximum"));
 });
+test("explain my mistake: the team's explanations are CME material by themselves, and notes only add to them", () => {
+  const mcq = "CME-1: Stem\nA. One — correct. Team explanation: Because.\nStudent chose: B", ask = (passages) => A.buildMessages({ question: "Why is A correct?", mode: "normal", passages, mcq })[1].content;
+  for (const text of [ask([]), ask([{ n: 1, text: "A note." }])]) { const [material, rule] = text.split("\n\nThe team's explanations"); assert.ok(material.startsWith("CME material:") && material.includes("Team explanation: Because.")); assert.match(rule, /enough to answer/); }
+  assert.ok(ask([{ n: 1, text: "A note." }]).includes("[1] A note.") && !A.buildMessages({ question: "Q", mode: "normal", passages: [] })[1].content.includes("enough to answer"));
+});
 test("highlight match ignores spacing/case/soft hyphens but not different words", () => {
   assert.ok(A.squash("BNP is released from\nstretched  ventricles").includes(A.squash("bnp is released from stretched ventricles")));
   assert.ok(!A.squash("BNP is released from stretched ventricles").includes(A.squash("ANP is released")));

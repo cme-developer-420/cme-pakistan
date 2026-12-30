@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "./live-env.mjs";
-import { BASE, Session, done, mkUser, ok, rmUser, svc, testId } from "./live-lib.mjs";
+import { indexed, BASE, Session, done, mkUser, ok, rmUser, svc, testId } from "./live-lib.mjs";
 
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const TABLE = { mcq: "mcqs", note: "notes", card: "flashcards", edit: "content_edits" }, users = [], files = new Set(), batches = []; let topic;
@@ -39,7 +39,7 @@ try {
     const r = await B.submit(`/admin/check/${kind}/${id}`, ">Publish<"), after = await row(kind, id);
     ok(`superadmin publishes own ${name}`, after.status === "published" && after.author_id === boss.id && after.reviewer_id === boss.id && !!after.published_at, `${r.status} ${decodeURIComponent(r.loc ?? "").slice(0, 120)}`);
   }
-  ok("own question has a public ID; own notes have their AI passages", /^CME-\d+$/.test((await row("mcq", q)).public_id) && (await svc.from("content_chunks").select("id", { count: "exact", head: true }).eq("source_id", n.id)).count === 2);
+  ok("own question has a public ID; own notes have their AI passages", /^CME-\d+$/.test((await row("mcq", q)).public_id) && (await indexed(n.id, 2)));
   ok("the log says who wrote and who published it", (await svc.from("audit_log").select("actor_id,detail").eq("target_id", q).eq("action", "content.published")).data?.some((x) => x.detail.author_id === boss.id && x.detail.reviewer_id === boss.id));
 
   await B.submit(`/admin/content/mcqs/${q}`, 'name="stem"', { ...mcq, id: q, stem: "TEST own question changed" }); await B.submit(`/admin/content/notes/${n.id}`, 'name="kind"', { kind: "revision", topic, title: "TEST own notes changed" });

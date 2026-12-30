@@ -11,7 +11,7 @@ type Now = { id?: string; title?: string; kind?: NoteKind; topic?: string; live?
 /** One form for a new note and for changing one: its kind, its one topic, its title and its PDF. */
 export function NoteForm({ topics, kinds, now }: { topics: TopicOption[]; kinds: typeof NOTE_KIND; now: Now }) {
   return (
-    <ActionForm className="form card" action={now.id ? saveNote : createNote} bigFiles="/admin/content/upload">
+    <ActionForm className="form card" action={now.id ? saveNote : createNote} bigFiles="/admin/content/upload" later>
       {now.id && <input type="hidden" name="id" value={now.id} />}
       <fieldset className="kind-pick" data-name="Kind of notes"><legend>Kind of notes</legend>{(Object.entries(kinds) as [NoteKind, string][]).map(([k, l]) => <label key={k} className="check"><input type="radio" name="kind" value={k} defaultChecked={k === now.kind} required />{l}</label>)}</fieldset>
       <TopicSelect topics={topics} value={now.topic} />

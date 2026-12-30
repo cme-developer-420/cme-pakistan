@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { SubmitButton } from "./Form";
+import { SubmitButton, type Question } from "./Form";
 
-/** Asks one plain-language question before a destructive action submits. */
-export const ConfirmButton = ({ message, ...rest }: { message: string } & ComponentProps<typeof SubmitButton>) => <SubmitButton {...rest} confirm={message} />;
+/** Says in a box of the site what will happen, and acts only after the second press. */
+export const ConfirmButton = ({ ask, ...rest }: { ask: Question } & ComponentProps<typeof SubmitButton>) => <SubmitButton {...rest} confirm={ask} />;

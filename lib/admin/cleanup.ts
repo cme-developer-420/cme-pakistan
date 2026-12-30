@@ -42,6 +42,11 @@ export async function runCleanup(): Promise<CleanupReport> {
       } catch (e) { rep.failures.push(`payment screenshot ${p.id}: ${(e as Error).message}`); }
     }
   }
+  // A PDF that never arrived in full (the tab was closed), or whose reading was cut off: said in words, so the author chooses it again.
+  const old = new Date(Date.now() - 6 * 3_600_000).toISOString(), LOST = "The PDF did not arrive in full. Please choose it again.";
+  await db.from("notes").update({ text_status: "ready", text_error: LOST }).eq("text_status", "preparing").not("extracted_text", "is", null).lt("updated_at", old);
+  await db.from("notes").update({ text_status: "failed", text_error: LOST }).eq("text_status", "preparing").lt("updated_at", old);
+  await db.from("content_edits").update({ status: "sent_back", review_note: LOST }).eq("target_kind", "note").eq("status", "waiting_for_checking").not("payload->>file", "is", null).lt("created_at", old);
   // Yearly expiry reminders at 30/7/1 days (Pakistan dates). Students see the in-app renewal banner; email sending is
   // deferred until after the build (SMTP_* unset), so the due list is only counted here for Admin Home / ops_log.
   for (const d of [30, 7, 1]) {

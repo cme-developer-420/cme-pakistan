@@ -52,7 +52,7 @@ export default async function McqList({ searchParams }: { searchParams: Promise<
         ))}
         {!data?.length && <tr><td colSpan={5} className="muted">No questions here.</td></tr>}
       </tbody></table></div>
-      {drafts && !!data?.length && <div className="inline-form"><SubmitButton className="btn-primary" busy="Sending…" name="op" value="send">Send the ticked questions for checking</SubmitButton><SubmitButton className="btn-ghost" busy="Removing…" name="op" value="remove" confirm="Remove the ticked questions? You can restore them for a few days under Removed.">Remove the ticked questions</SubmitButton></div>}
+      {drafts && !!data?.length && <div className="inline-form"><SubmitButton className="btn-primary" busy="Sending…" name="op" value="send">Send the ticked questions for checking</SubmitButton><SubmitButton className="btn-ghost" busy="Removing…" name="op" value="remove" confirm={{ title: "Remove the ticked questions?", text: "Every draft you ticked on this page goes. You can restore them for a few days under Removed.", yes: "Remove", danger: true }}>Remove the ticked questions</SubmitButton></div>}
       </form>
       <div className="inline-form">{page > 1 && <Link className="btn-ghost" href={href(page - 1)}>Previous</Link>}<span>{`Page ${page} of ${pages}`}</span>{page < pages && <Link className="btn-ghost" href={href(page + 1)}>Next</Link>}</div>
     </div>

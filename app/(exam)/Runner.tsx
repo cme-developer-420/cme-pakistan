@@ -1,7 +1,8 @@
 "use client";
 
+import { Ask } from "@/components/Ask";
 import { SubmitButton } from "@/components/Form";
-import { startTransition, useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { AnswerState, Key, QItem } from "@/lib/student/quiz";
 import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, toggleBookmarkQuiet } from "@/lib/student/session-actions";
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
@@ -33,20 +34,6 @@ function leaving(area: RunnerProps["area"], mode: Mode, answered: number, unsave
   if (!answered) return `You have not answered anything yet, so nothing is lost.${lost}`;
   return mode === "tutor" ? `The ${many(answered)} you answered ${answered === 1 ? "is" : "are"} saved in your progress. This session itself ends here: the next one starts from the first question.${lost}`
     : `Your ${answered === 1 ? "answer" : many(answered, "answer")} will be lost. Practice Mode is marked only when you press Finish session.`;
-}
-
-/** One question with two answers, in the middle of the screen. Escape and the first button change nothing. */
-function Ask({ title, children, no, yes, danger, onNo, onYes }: { title: string; children: ReactNode; no: string; yes: string; danger?: boolean; onNo: () => void; onYes: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = box.current!, keep = (e: Event) => e.stopPropagation(); d.showModal();
-    d.addEventListener("pointerdown", keep); return () => { d.removeEventListener("pointerdown", keep); d.close(); }; // an open menu behind it stays as it is
-  }, []);
-  return (
-    <dialog ref={box} className="gate ask" aria-labelledby="ask-title" aria-describedby="ask-text" onCancel={(e) => { e.preventDefault(); onNo(); }}>
-      <h2 id="ask-title">{title}</h2><p id="ask-text">{children}</p>
-      <div><button type="button" className="btn" autoFocus onClick={onNo}>{no}</button><button type="button" className={danger ? "btn-danger" : "btn-ghost"} onClick={onYes}>{yes}</button></div>
-    </dialog>);
 }
 
 const secondsSince = (t: number) => Math.round((performance.now() - t) / 1000);
@@ -160,7 +147,7 @@ export function Runner(p: RunnerProps) {
   const submit = () => { const n = p.items.length, next = Array.from({ length: n - 1 }, (_, i) => (idx + 1 + i) % n).find((i) => !answers[p.items[i].id]?.o); if (next === undefined) end(); else go(next); };
   const clock = <span className={`clock${isMock && remaining !== null && remaining < 60000 ? " low" : ""}`} aria-live="off"><Icon name="timer" size={22} /><span><small>{isMock ? "Time remaining" : "Time used"}</small><b>{fmt(isMock && remaining !== null ? remaining : p.startedAgoMs + now)}</b></span></span>;
   const finishBtn = <SubmitButton type="button" className="finish" busy={isMock ? "Submitting…" : "Finishing…"} waiting={ending} onClick={end}><Icon name="flag" size={18} />{isMock ? "Submit exam" : "Finish session"}</SubmitButton>;
-  const icon = (name: "bookmark" | "flag" | "alert", on: boolean, label: string, act: () => void) => <button type="button" className="icon-btn" aria-pressed={on} aria-label={label} title={label} onClick={act}><Icon name={name} size={20} /></button>;
+  const icon = (name: "bookmark" | "flag", on: boolean, label: string, act: () => void) => <button type="button" className="icon-btn" aria-pressed={on} aria-label={label} title={label} onClick={act}><Icon name={name} size={20} /></button>;
 
   return (
     <div className="runner" data-mode={p.mode} data-view={view} data-notes={notesOpen ? "1" : "0"}>
@@ -192,7 +179,7 @@ export function Runner(p: RunnerProps) {
         <div className="q-meta"><span className="q-chip">{`Q${idx + 1}`}</span>{place && <span className="q-place">{place.mod}<Icon name="chev" size={13} />{place.topic}</span>}<span className="mcq-id" title="Quote this ID when you report a problem">{q.publicId}</span>
           {!isMock && icon("bookmark", marks.has(q.id), marks.has(q.id) ? "Remove from Bookmarks" : "Bookmark this question", toggleMark)}
           {icon("flag", flags.has(q.id), flags.has(q.id) ? "Remove the flag" : "Flag this question", toggleFlag)}
-          {!isMock && icon("alert", reporting, "Report a problem with this question", () => setReporting(!reporting))}</div>
+          {!isMock && <button type="button" className="link-btn report-btn" aria-expanded={reporting} onClick={() => setReporting(!reporting)}><Icon name="alert" size={17} />Report a problem</button>}</div>
         {reporting && (
           <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); sendReport(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
             <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}

@@ -9,6 +9,9 @@ out/
 build/
 dist/
 
+# copied from pdfjs-dist by scripts/pdfjs-files.mjs
+public/pdfjs/
+
 # env files (keep .env.example, never commit real values)
 .env
 .env.local

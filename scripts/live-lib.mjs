@@ -43,6 +43,8 @@ export async function mkStudent(plan = "free") {
   if (plan !== "free") { const s = await svc.from("subscriptions").insert({ student_id: u.id, plan, ends_at: new Date(Date.now() + 30 * 864e5).toISOString(), reason: "live check" }); if (s.error) throw s.error; }
   return u;
 }
+/** The AI passages of a note are made after the answer (they take seconds): waits for this many. */
+export async function indexed(id, count) { let n = -1; for (let i = 0; i < 40 && n !== count; i++) { if (i) await new Promise((r) => setTimeout(r, 500)); n = (await svc.from("content_chunks").select("id", { count: "exact", head: true }).eq("source_id", id)).count; } return n === count; }
 export const rmUser = async (u) => { const r = await svc.auth.admin.deleteUser(u.id); if (r.error) { await lockUser(u.id); console.log("note: test user kept because of the activity log, and locked:", u.email); } };
 
 export class Session {

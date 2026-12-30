@@ -9,6 +9,8 @@ const config: NextConfig = {
     { source: "/tutor", destination: "/quiz-builder", permanent: false },
     { source: "/read/chapter/:id", destination: "/notes", permanent: false },
   ],
+  // Files of the PDF reader: the version is in the address, so a browser keeps them.
+  headers: async () => [{ source: "/pdfjs/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }],
   // The Word template is read from disk by its download route.
   outputFileTracingIncludes: { "/admin/content/mcqs/import/template": ["./lib/admin/mcq-template.docx"] },
   images: { qualities: [75, 85, 92], imageSizes: [32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 480] },

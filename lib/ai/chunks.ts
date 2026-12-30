@@ -40,6 +40,8 @@ export async function indexSource(id: string): Promise<number> {
       if (vecs) batch.forEach((r, j) => { r.embedding = `[${vecs[j].join(",")}]`; });
     }
   }
+  const { data: now } = await db.from("notes").select("status, topic_id, content_version").eq("id", id).maybeSingle();
+  if (now && n && (now.status !== n.status || now.topic_id !== n.topic_id || now.content_version !== n.content_version)) return indexSource(id); // hidden or changed while the passages were made
   await db.from("content_chunks").delete().eq("source_type", "note").eq("source_id", id);
   for (let i = 0; i < rows.length; i += 200) {
     const part = rows.slice(i, i + 200);

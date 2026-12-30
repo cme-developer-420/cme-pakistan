@@ -207,7 +207,7 @@ try {
   try {
     await svc.from("ai_usage").delete().eq("student_id", monthly.id);
     r = await explainMcq(monthly, sess.id, seedMcq.id);
-    ok("explain-after-wrong answers with the MCQ's own explanations as a source and counts as 'explain'", r.ok && r.sources[0]?.label.startsWith("MCQ CME-") && calls.at(-1).user.includes("MCQ (already answered by the student)"),
+    ok("explain-after-wrong answers with the MCQ's own explanations as a source and counts as 'explain'", r.ok && r.sources[0]?.label.startsWith("MCQ CME-") && calls.at(-1).user.startsWith("CME material:\nMCQ with the explanations written by the CME team"),
       JSON.stringify(r).slice(0, 200));
     const { data: ex } = await svc.from("ai_usage").select("feature, count").eq("student_id", monthly.id);
     ok("explain usage recorded under feature 'explain'", ex?.some((e) => e.feature === "explain" && e.count === 1));

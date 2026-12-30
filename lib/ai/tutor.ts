@@ -52,14 +52,14 @@ async function gate(v: Viewer, feature: Feature): Promise<{ ok: true } | Extract
 }
 const refund = (v: Viewer, feature: Feature) => createAdminClient().rpc("ai_refund", { p_student: v.id, p_feature: feature });
 
-async function retrieve(v: Viewer, question: string, topicId: string | null, limit: number): Promise<Ctx[]> {
+async function retrieve(v: Viewer, question: string, topicId: string | null, limit: number, elsewhere = true): Promise<Ctx[]> {
   const db = createAdminClient();
   const terms = keywordTerms(question);
   // normalised text: a repeat that differs only in case/spacing gets the same passages, so the exact-match cache still hits
   const vec = embeddingsConfigured() ? await embed([normalizeQuestion(question)]).then((r) => r?.[0] ?? null).catch(() => null) : null;
   const run = (topic: string | null) => db.rpc("ai_retrieve", { p_terms: terms, p_embedding: vec ? `[${vec.join(",")}]` : null, p_topic: topic, p_limit: limit });
   let { data } = await run(topicId);
-  if (topicId && !(data ?? []).length) ({ data } = await run(null));
+  if (elsewhere && topicId && !(data ?? []).length) ({ data } = await run(null));
   type R = { source_type: string; source_id: string; topic_id: string; page_from: number; page_to: number; chunk_text: string; content_version: number; source_kind: NoteKind; source_title: string; topic_title: string };
   return ((data ?? []) as R[]).filter((r) => showsTo(v.email, r.topic_id)).map((r, i) => ({
     n: i + 1, text: r.chunk_text, id: r.source_id,
@@ -106,7 +106,7 @@ async function answerFrom(v: Viewer, feature: Feature, ctx: Ctx[], o: { question
   const raw = await chat(buildMessages({ question: o.question, mode: o.mode, passages: ctx.map((c) => ({ n: c.n, text: c.text })), highlight: o.highlight, mcq: o.mcq }),
     { maxTokens: MAX_TOKENS[o.mode], priority: v.plan === "yearly" ? "yearly" : "monthly" });
   const p = parseAnswer(raw, ctx.length);
-  const picked = p.refused ? [] : (p.used?.length ? ctx.filter((c) => p.used!.includes(c.n)) : ctx);
+  const picked = p.refused ? [] : (p.used?.length || o.mcq ? ctx.filter((c) => p.used?.includes(c.n)) : ctx);
   const seen = new Set<string>();
   const sources = p.refused ? [] : [...(o.extraSources ?? []), ...picked.map((c) => c.source)].filter((s) => (seen.has(s.label) ? false : (seen.add(s.label), true)));
   await db.from("ai_cache").upsert({ key_hash: key, answer: p.answer, sources, source_ids: [...new Set(ctx.map((c) => c.id))] }, { onConflict: "key_hash", ignoreDuplicates: true });
@@ -166,11 +166,15 @@ export async function explainMcq(v: Viewer, sessionId: string, mcqId: string): P
   const question = `Why is ${correct?.label ?? "the marked option"} correct${chose && chose.id !== correct?.id ? ` and why is my answer ${chose.label} wrong` : ""}?`;
   return finish(v, "explain", null, `${m?.public_id ?? "MCQ"}: ${question}`, async () => {
     if (!m || m.status !== "published" || !correct) return null;
+    const own: Source = { label: `MCQ ${m.public_id} explanations`, href: null };
     const mcqText = [`${m.public_id}: ${m.stem}`, ...opts.map((o) => `${o.label}. ${o.text} — ${o.is_correct ? "correct" : "wrong"}. Team explanation: ${o.explanation}`), `Student chose: ${chose?.label ?? "—"}`].join("\n");
-    const ctx = await retrieve(v, `${m.stem} ${correct.text}`, m.topic_id, 3);
-    return answerFrom(v, "explain", ctx, {
+    const ctx = await retrieve(v, `${m.stem} ${correct.text}`, m.topic_id, 3, false); // notes of this topic add to it when there are any
+    const r = await answerFrom(v, "explain", ctx, {
       question, mode: "normal", context: `mcq:${m.id}:${m.content_version}:${att.chosen_option_id}`, mcq: mcqText,
-      extraSources: [{ label: `MCQ ${m.public_id} explanations`, href: null }],
+      extraSources: [own],
     });
+    if (!r.refused) return r;
+    const say = (o: typeof correct, is: string) => `${o.label}. ${o.text} is ${is}. ${o.explanation}`; // the team's own words always answer this
+    return { ...r, refused: false, sources: [own], answer: [say(correct, "correct"), chose && chose.id !== correct.id && say(chose, "wrong")].filter(Boolean).join("\n\n") };
   });
 }

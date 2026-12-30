@@ -148,7 +148,7 @@ async function inkOf(page: PDFPageProxy, base: PageViewport): Promise<Ink> {
   return { x0: Math.max(0, (l - AIR) / w), y0: Math.max(0, (t - AIR) / h), x1: Math.min(1, (r + 1 + AIR) / w), y1: Math.min(1, (b + 1 + AIR) / h) };
 }
 
-/** In-site PDF reader: pages rendered on demand, selectable text, no download control. */
+/** In-site PDF reader: pages drawn on demand from the original file, selectable text, no download control. */
 export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHighlight, onNote }: Props) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
@@ -167,7 +167,8 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-        const t = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024 }); task = t;
+        const files = `/pdfjs/${pdfjs.version}`; // colour profiles, standard fonts, picture decoders and letter tables: without them a page is only close to the original (scripts/pdfjs-files.mjs)
+        const t = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024, wasmUrl: `${files}/wasm/`, iccUrl: `${files}/iccs/`, standardFontDataUrl: `${files}/standard_fonts/`, cMapUrl: `${files}/cmaps/` }); task = t;
         const loaded = await t.promise;
         const first = await loaded.getPage(1);
         const vp = first.getViewport({ scale: 1 });
@@ -259,47 +260,82 @@ export function PdfViewer({ url, aiLocked, source, start, compact, saved, onHigh
   );
 }
 
+const MOST = 16_000_000; // dots of one drawing: phones refuse larger ones
+
+/** Dots of the screen per pixel of the page: more on a phone, with browser zoom, on another screen, and while two fingers enlarge the page. */
+function useDots() {
+  const [dots, setDots] = useState(1);
+  useEffect(() => {
+    let wait = 0, view = window.visualViewport; try { view = window.parent.visualViewport; } catch { /* the page around it is not ours */ } // two fingers enlarge the page around the Tutor panel
+    const look = () => setDots((window.devicePixelRatio || 1) * (view?.scale ?? 1)), later = () => { clearTimeout(wait); wait = window.setTimeout(look, 200); };
+    look(); window.addEventListener("resize", later); view?.addEventListener("resize", later);
+    return () => { clearTimeout(wait); window.removeEventListener("resize", later); view?.removeEventListener("resize", later); };
+  }, []);
+  return dots;
+}
+
+/** The words of a page, to select and mark. Made outside the page and put in once they are ready: inside it the browser looks at every style again for each word, which froze a full page for ten seconds. */
+async function wordsOf(words: Awaited<ReturnType<PDFPageProxy["getTextContent"]>>, viewport: PageViewport) {
+  const { TextLayer } = await import("pdfjs-dist"), text = document.createElement("div"); text.className = "textLayer";
+  await new TextLayer({ textContentSource: words, container: text, viewport }).render(); return text;
+}
+
+/** Draws a page dot for dot at this scale. The canvas is a whole number of dots, so nothing is stretched. */
+function drawing(page: PDFPageProxy, scale: number, dots: number, el: HTMLElement) {
+  const r = el.getBoundingClientRect(), seen = r.bottom > 0 && r.top < innerHeight; // two fingers enlarge only what is on the screen
+  const vp = page.getViewport({ scale }), d = Math.min(seen ? dots : Math.min(dots, devicePixelRatio), Math.sqrt(MOST / (vp.width * vp.height))), canvas = document.createElement("canvas");
+  canvas.width = Math.floor(vp.width * d); canvas.height = Math.floor(vp.height * d); canvas.style.width = `${canvas.width / d}px`; canvas.style.height = `${canvas.height / d}px`;
+  return { canvas, d, job: page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: d !== 1 ? [d, 0, 0, d, 0, 0] : undefined }) };
+}
+
+/** A page of the Notes reader, as wide as its column. The words stay; the drawing is made again whenever the page gets wider or the screen shows more dots, and far away it gives its memory back. */
 function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: number; ratio: number; onExpired: () => void; onText: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), dots = useDots();
   const expired = useRef(onExpired), ready = useRef(onText); // stable: a new parent callback must not restart rendering
   useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [near, setNear] = useState(false), [width, setWidth] = useState(0), [size, setSize] = useState<{ w: number; h: number; share: number } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  const scale = size && width ? (width * size.share) / size.w : 0;
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    let fit: ResizeObserver | null = null;
-    // One render per element (guards React's double effect run in development and re-renders).
-    const io = new IntersectionObserver(async ([entry]) => {
-      if (!entry.isIntersecting || el.dataset.state) return;
-      el.dataset.state = "rendering"; io.disconnect();
+    const io = new IntersectionObserver((all) => setNear(all[all.length - 1].isIntersecting), { rootMargin: "800px 0px" }), wide = new ResizeObserver(() => setWidth(el.clientWidth)); io.observe(el); wide.observe(el); // full screen, a hidden side panel, the AI side panel
+    return () => { io.disconnect(); wide.disconnect(); };
+  }, []);
+
+  useEffect(() => { // once: how large the page is, and its words
+    const on = sheet.current; if (!near || size || !on) return;
+    let off = false;
+    (async () => {
       try {
-        const { TextLayer } = await import("pdfjs-dist");
-        const page = await doc.getPage(n);
-        const base = page.getViewport({ scale: 1 }), words = await page.getTextContent(), share = 1 - missingMargin(words.items, base.width);
-        const vp = page.getViewport({ scale: (el.clientWidth * share) / base.width });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
-        canvas.style.width = "100%"; canvas.style.height = "auto";
-        await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
-        if (!el.isConnected) return;
-        const text = document.createElement("div"), sheet = document.createElement("div"); text.className = "textLayer"; sheet.className = "pdf-sheet"; sheet.style.width = `${share * 100}%`; sheet.append(canvas, text);
-        el.style.setProperty("--total-scale-factor", String(vp.scale));
-        el.replaceChildren(sheet);
-        fit = new ResizeObserver(() => el.style.setProperty("--total-scale-factor", String((el.clientWidth * share) / base.width))); fit.observe(el); // the AI side panel narrows the page
-        await new TextLayer({ textContentSource: words, container: text, viewport: vp }).render();
-        el.dataset.state = "done"; ready.current();
-      } catch (e) {
-        delete el.dataset.state;
-        if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true);
-      }
-    }, { rootMargin: "800px 0px" });
-    io.observe(el);
-    return () => { io.disconnect(); fit?.disconnect(); };
-  }, [doc, n, attempt]);
+        const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), words = await page.getTextContent(), text = await wordsOf(words, base); if (off) return;
+        on.querySelector(".textLayer")?.remove(); on.append(text);
+        setSize({ w: base.width, h: base.height, share: 1 - missingMargin(words.items, base.width) }); ready.current();
+      } catch (e) { if (off) return; if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true); }
+    })();
+    return () => { off = true; };
+  }, [doc, n, near, size, attempt]);
+
+  useEffect(() => {
+    const el = ref.current, on = sheet.current; if (!el || !on) return;
+    const old = on.querySelector("canvas");
+    if (!near) { old?.remove(); return; }
+    if (!scale) return;
+    if (old) { old.style.width = "100%"; old.style.height = "100%"; } // stands in until the sharp one is ready
+    let off = false, job: { cancel: () => void } | null = null;
+    const wait = setTimeout(async () => {
+      try {
+        const page = await doc.getPage(n); if (off) return;
+        const made = drawing(page, scale, dots, el);
+        job = made.job; await made.job.promise; if (off) return;
+        on.querySelector("canvas")?.remove(); on.prepend(made.canvas);
+      } catch (e) { if (off) return; if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true); }
+    }, old ? 140 : 0);
+    return () => { off = true; clearTimeout(wait); job?.cancel(); };
+  }, [doc, n, near, scale, dots, attempt]);
+
   return (
     <figure className="pdf-wrap">
-      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${ratio}` }} aria-label={`Page ${n}`}>
+      <div ref={ref} className="pdf-page" style={{ aspectRatio: `1 / ${size && Math.abs(size.h / size.w - ratio) > 0.01 ? size.h / size.w : ratio}` }} aria-label={`Page ${n}`}>
+        <div ref={sheet} className="pdf-sheet" style={size ? { width: size.w * scale, height: size.h * scale, "--total-scale-factor": scale } as CSSProperties : undefined} />
         {failed && <button className="btn-ghost pdf-retry" onClick={() => { setFailed(false); setAttempt((x) => x + 1); }}>{`Page ${n} did not load. Try again`}</button>}
       </div>
       <figcaption>{n}</figcaption>
@@ -307,13 +343,11 @@ function Page({ doc, n, ratio, onExpired, onText }: { doc: PDFDocumentProxy; n: 
   );
 }
 
-const MOST = 16_000_000; // dots of one drawing: phones refuse larger ones
-
 /** A page of the Tutor Mode panel at any zoom. The drawing is made again for every zoom, so diagrams stay sharp; the empty paper around the print is not shown. */
 function ZoomPage({ doc, n, scale, guess, hold, onExpired, onText }: { doc: PDFDocumentProxy; n: number; scale: number; guess: Print; hold: (change: () => void) => void; onExpired: () => void; onText: () => void }) {
   const ref = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), expired = useRef(onExpired), ready = useRef(onText);
   useEffect(() => { expired.current = onExpired; ready.current = onText; }, [onExpired, onText]);
-  const [near, setNear] = useState(false), [size, setSize] = useState<{ w: number; h: number; ink: Ink } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  const dots = useDots(), [near, setNear] = useState(false), [size, setSize] = useState<{ w: number; h: number; ink: Ink } | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const { w, h } = size ?? guess, ink = size?.ink ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
 
   useEffect(() => {
@@ -330,26 +364,23 @@ function ZoomPage({ doc, n, scale, guess, hold, onExpired, onText }: { doc: PDFD
     let off = false, job: { cancel: () => void; promise: Promise<void> } | null = null;
     const wait = setTimeout(async () => {
       try {
-        const { TextLayer } = await import("pdfjs-dist"), page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
+        const page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
         if (!on.querySelector(".textLayer")) {
-          const [found, words] = await Promise.all([inkOf(page, base), page.getTextContent()]); if (off) return;
-          const text = document.createElement("div"); text.className = "textLayer"; on.append(text);
+          const [found, words] = await Promise.all([inkOf(page, base), page.getTextContent()]), text = await wordsOf(words, base); if (off) return;
+          on.append(text);
           hold(() => setSize({ w: base.width, h: base.height, ink: found }));
-          await new TextLayer({ textContentSource: words, container: text, viewport: base }).render(); ready.current();
-          if (off) return;
+          ready.current();
         }
-        const vp = page.getViewport({ scale }), dots = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(MOST / (vp.width * vp.height))), canvas = document.createElement("canvas");
-        canvas.width = Math.floor(vp.width * dots); canvas.height = Math.floor(vp.height * dots); canvas.style.width = `${canvas.width / dots}px`; canvas.style.height = `${canvas.height / dots}px`; // dot for dot, no stretching
-        job = page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dots !== 1 ? [dots, 0, 0, dots, 0, 0] : undefined }); await job.promise;
+        const made = drawing(page, scale, dots, el); job = made.job; await job.promise;
         if (off) return;
-        on.querySelector("canvas")?.remove(); on.prepend(canvas); el.dataset.drawn = String(Math.round(scale * dots * 100) / 100);
+        on.querySelector("canvas")?.remove(); on.prepend(made.canvas); el.dataset.drawn = String(Math.round(scale * made.d * 100) / 100);
       } catch (e) {
         if (off) return;
         if (/403|Unexpected server response/i.test(String(e))) expired.current(); else setFailed(true);
       }
     }, old ? 140 : 0);
     return () => { off = true; clearTimeout(wait); job?.cancel(); };
-  }, [doc, n, near, scale, attempt, hold]);
+  }, [doc, n, near, scale, dots, attempt, hold]);
 
   const px = (x: number) => Math.round(x * scale);
   return (

@@ -7,6 +7,7 @@ import { mcqPreview } from "@/lib/admin/preview";
 import { McqPreview } from "../McqPreview";
 import { topicOptions } from "@/lib/admin/hierarchy";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import type { Question } from "@/components/Form";
 import { McqForm } from "../McqForm";
 import { mcqLifecycle } from "../actions";
 
@@ -21,9 +22,16 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
   const topic = topics.find((t) => t.id === m.topic_id)?.label ?? "";
   const shown = await mcqPreview(m, m.mcq_options ?? []), canEdit = viewer.role === "author" || viewer.role === "superadmin";
   const options = [...(m.mcq_options ?? [])].sort((a: { position: number }, b: { position: number }) => a.position - b.position);
-  const life = (op: string, label: string, danger = false) => (
+  const what = `“${m.stem.slice(0, 80)}${m.stem.length > 80 ? "…" : ""}”`, ASK: Record<string, Question> = {
+    hide: { title: "Hide this question?", text: `${what} is hidden from students at once. You can show it again at any time.`, yes: "Hide" },
+    unhide: { title: "Show this question again?", text: `Students can see and practise ${what} again.`, yes: "Show" },
+    recall: { title: "Take this question back?", text: `${what} becomes a draft again and leaves the list of the reviewers.`, yes: "Take back" },
+    restore: { title: "Restore this question?", text: `${what} comes back. Students see it only after you show or publish it.`, yes: "Restore" },
+    remove: { title: "Remove this question?", text: `${what} is removed and students stop seeing it at once. You can restore it for a few days before it is deleted for good.`, yes: "Remove", danger: true },
+  };
+  const life = (op: string, label: string) => (
     <form action={mcqLifecycle} className="inline-form"><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} />
-      <ConfirmButton message={danger ? "Remove this question? Students stop seeing it at once. You can restore it for a few days before it is deleted for good." : "Continue?"} className={danger ? "btn-danger" : "btn-ghost"}>{label}</ConfirmButton></form>
+      <ConfirmButton ask={ASK[op]} className={ASK[op].danger ? "btn-danger" : "btn-ghost"}>{label}</ConfirmButton></form>
   );
   return (
     <>
@@ -44,7 +52,7 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
           {m.status === "hidden" && life("unhide", "Show to students again")}
           {m.status === "waiting_for_checking" && life("recall", "Take back to draft")}
           {m.status === "removed" && life("restore", "Restore")}
-          {m.status !== "removed" && life("remove", "Remove", true)}
+          {m.status !== "removed" && life("remove", "Remove")}
         </div>
       )}
     </>

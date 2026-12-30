@@ -46,9 +46,9 @@ export default async function StudentDetail({ params, searchParams }: { params: 
         <li>{`Devices: ${devices?.length ? devices.map((d) => `${d.device_class} (seen ${pktDay(d.last_seen_at)})`).join(", ") : "none signed in"}`}</li>
       </ul>
         <div className="inline-form">
-          <form action={resetDevices}><input type="hidden" name="id" value={id} /><ConfirmButton message="Sign this student out of both devices?" className="btn-ghost">Reset devices</ConfirmButton></form>
+          <form action={resetDevices}><input type="hidden" name="id" value={id} /><ConfirmButton ask={{ title: "Reset the devices?", text: `${p.display_name} is signed out on the laptop and the phone and can log in on new ones.`, yes: "Reset devices" }} className="btn-ghost">Reset devices</ConfirmButton></form>
           <form action={setSuspended}><input type="hidden" name="id" value={id} /><input type="hidden" name="suspend" value={p.account_status === "active" ? "1" : "0"} />
-            <ConfirmButton message={p.account_status === "active" ? "Suspend this account? They are signed out and cannot log in." : "Reactivate this account?"} className={p.account_status === "active" ? "btn-danger" : "btn-ghost"}>{p.account_status === "active" ? "Suspend account" : "Reactivate account"}</ConfirmButton></form>
+            <ConfirmButton ask={p.account_status === "active" ? { title: "Suspend this account?", text: `${p.display_name} is signed out and cannot log in until you reactivate the account.`, yes: "Suspend account", danger: true } : { title: "Reactivate this account?", text: `${p.display_name} can log in again.`, yes: "Reactivate account" }} className={p.account_status === "active" ? "btn-danger" : "btn-ghost"}>{p.account_status === "active" ? "Suspend account" : "Reactivate account"}</ConfirmButton></form>
         </div>
       </section>
       <section className="card"><h3>Plan</h3>

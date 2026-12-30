@@ -30,7 +30,7 @@ export function TopicEditor(p: Editor) {
           <SubmitButton busy={null} className="icon-btn boxed" name="dir" value="down" disabled={p.last} aria-label={`Move ${p.title} down`} title="Move down"><Icon name="down" size={18} /></SubmitButton></form>)}
       {p.id && (
         <form action={delAction} className="inline-form">{same}
-          <ConfirmButton className="btn-danger" busy="Deleting…" message={`Delete “${p.title}” for good? This works only when nothing is inside it.`}>Delete</ConfirmButton></form>)}
+          <ConfirmButton className="btn-danger" busy="Deleting…" ask={{ title: `Delete “${p.title}” for good?`, text: "This works only when nothing is inside it, and it cannot be undone.", yes: "Delete", danger: true }}>Delete</ConfirmButton></form>)}
       {note(m)}{note(mm)}{note(dm)}
     </div>
   );

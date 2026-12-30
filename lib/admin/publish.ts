@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { after } from "next/server";
 import { MCQ_PICTURES } from "@/lib/admin/images";
 import { r2Configured, r2Delete } from "@/lib/r2";
 import { indexSource } from "@/lib/ai/chunks";
@@ -10,6 +11,7 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
   const db = createAdminClient();
   const { data: e } = await db.from("content_edits").select("*").eq("id", editId).single();
   if (!e || e.status !== "waiting_for_checking") return "This change is no longer waiting.";
+  if ((e.payload as NoteChange).file) return "The new PDF of this change is still being read. Try again in a minute.";
   // Marking the edit published FIRST lets the database enforce who may publish it (own work: superadmin only).
   const { error: pubErr } = await db.from("content_edits").update({ status: "published", reviewer_id: reviewerId }).eq("id", editId);
   if (pubErr) return pubErr.message.includes("different reviewer") ? "You wrote this change, so someone else must publish it." : "Could not publish.";
@@ -31,8 +33,8 @@ export async function applyEdit(editId: string, reviewerId: string): Promise<str
   return null;
 }
 
-/** Only what changes is in it, so two changes to the same note never undo each other. */
-export type NoteChange = { title?: string; kind?: "master" | "revision"; topic_id?: string; r2_key?: string; page_count?: number; extracted_text?: string };
+/** `file` names a PDF that is still on its way (content/files.ts puts it in place of `file` once it was read). Only what changes is in it, so two changes to the same note never undo each other. */
+export type NoteChange = { title?: string; kind?: "master" | "revision"; topic_id?: string; r2_key?: string; page_count?: number; extracted_text?: string; file?: string };
 
 /** Writes a change to a note and lets everything that depends on it follow: the old file goes, its flashcards move with it,
  *  and the AI passages are rebuilt for the new version (the nightly clean-up retries a failure). */
@@ -47,6 +49,6 @@ export async function applyNote(id: string, change: NoteChange, reviewerId?: str
   if (error) return error.code === "23503" ? "The topic of this change no longer exists." : "Could not save. Nothing was changed.";
   if (r2_key && cur.r2_key && cur.r2_key !== r2_key && r2Configured()) await r2Delete(cur.r2_key);
   if (topic_id) await db.from("flashcards").update({ topic_id }).eq("note_id", id);
-  await indexSource(id).catch(() => null);
+  after(() => indexSource(id).catch(() => null)); // reading thousands of words again takes seconds: nobody waits for it
   return null;
 }

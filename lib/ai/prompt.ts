@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
  * starting proposal — TO CONFIRM after the test answers are seen (open item: exact answer-length rule).
  * Changing anything here must bump PROMPT_VERSION (old cache entries then never match).
  */
-export const PROMPT_VERSION = "v4-to-confirm";
+export const PROMPT_VERSION = "v5-to-confirm";
 
 /** Reply language follows the student's question (Faizan, 19 Dec 2026). Medical terms stay in English in every language. */
 export type Lang = "en" | "roman-urdu" | "urdu";
@@ -70,8 +70,8 @@ export function keywordTerms(q: string): string {
 export type Passage = { n: number; text: string };
 export function buildMessages(opts: { question: string; mode: Mode; passages: Passage[]; highlight?: { text: string; mode: HighlightMode } | null; mcq?: string | null }) {
   const material = opts.passages.map((p) => `[${p.n}] ${p.text}`).join("\n\n");
-  const parts = [`CME material:\n${material}`];
-  if (opts.mcq) parts.push(`MCQ (already answered by the student):\n${opts.mcq}`);
+  const parts = [`CME material:\n${opts.mcq ? `MCQ with the explanations written by the CME team (already answered by the student):\n${opts.mcq}${material ? `\n\n${material}` : ""}` : material}`];
+  if (opts.mcq) parts.push("The team's explanations of this MCQ are CME material and are enough to answer: say why the correct option is right and why the chosen one is wrong, from them. The numbered passages, when there are any, only add to them; list one under SOURCES only if you used it. This is an exam question, not a real patient, so do not refuse.");
   if (opts.highlight) parts.push(`Highlighted passage:\n"${opts.highlight.text}"\n${HIGHLIGHT_LINE[opts.highlight.mode]}`);
   parts.push(`Student question: ${opts.question}`);
   if (MODE_LINE[opts.mode]) parts.push(MODE_LINE[opts.mode]);

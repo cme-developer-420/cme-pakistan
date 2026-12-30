@@ -12,6 +12,6 @@ export default async function NewPlan() {
   return (
     <><Crumbs items={[["Planner", "/planner"]]} />
       <PageHead icon="calendar" title={plan ? "Edit plan" : "New plan"} text={plan ? "Changing the plan starts it again from today." : "A day-by-day plan for the topics you choose."}>
-        {plan && <form action={removePlan}><ConfirmButton message="Remove this study plan? Your progress in the topics is kept." className="btn-danger">Remove plan</ConfirmButton></form>}</PageHead>
+        {plan && <form action={removePlan}><ConfirmButton ask={{ title: "Remove this study plan?", text: "The days and their topics go. Your progress in the topics is kept.", yes: "Remove plan", danger: true }} className="btn-danger">Remove plan</ConfirmButton></form>}</PageHead>
       <PlanForm tree={tree} today={today} initial={plan ? { label: plan.label, topics: plan.items.map((i) => i.topic_id).filter((t) => known.has(t)), days: Math.max(1, daysBetween(today, plan.ends_on).length), type: plan.day_type, off: plan.off_dates } : { label: "My study plan", topics: [], days: 30, type: "mixed", off: [] }} /></>);
 }

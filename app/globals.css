@@ -368,9 +368,9 @@ table.t tbody tr:hover td { background: #f4f9ff; }
 .pdf-page { position: relative; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); overflow: hidden; }
 .pdf-page canvas { display: block; user-select: none; -webkit-user-select: none; }
 /* while a page is on its way: a turning ring and grey lines in its place, never a blank sheet */
-.pdf-page:is(.loading, :empty) { background: repeating-linear-gradient(#fff 0 22px, #edf3fb 22px 32px) 50% 90px / 82% calc(100% - 180px) no-repeat #fff; } .pdf-page.loading p, .pdf-page:empty::after { position: absolute; top: min(38%, 260px); left: 50%; transform: translateX(-50%); }
+.pdf-page:is(.loading, :not(.zoom, :has(canvas, .pdf-retry))) { background: repeating-linear-gradient(#fff 0 22px, #edf3fb 22px 32px) 50% 90px / 82% calc(100% - 180px) no-repeat #fff; } .pdf-page.loading p, .pdf-page:not(.loading, .zoom, :has(canvas, .pdf-retry))::after { position: absolute; top: min(38%, 260px); left: 50%; transform: translateX(-50%); }
 .pdf-page.loading p { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 18px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--border), 0 10px 22px -12px rgba(8, 44, 100, .4); font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--navy-800); } .pdf-page.loading .spin { width: 20px; height: 20px; color: var(--blue-600); }
-.pdf-page:empty::after { content: ""; width: 30px; height: 30px; margin-left: -15px; transform: none; border-radius: 50%; border: 3px solid var(--blue-600); border-right-color: transparent; animation: spin .7s linear infinite; }
+.pdf-page:not(.loading, .zoom, :has(canvas, .pdf-retry))::after { content: ""; width: 30px; height: 30px; margin-left: -15px; transform: none; border-radius: 50%; border: 3px solid var(--blue-600); border-right-color: transparent; animation: spin .7s linear infinite; }
 .pdf-sheet { position: absolute; left: 0; top: 0; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .textLayer { position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; transform-origin: 0 0; z-index: 1;
@@ -522,3 +522,4 @@ button.nav-link { width: 100%; background: none; border: 0; font: inherit; text-
 
 input[type="radio"], input[type="checkbox"] { accent-color: var(--navy-800); }
 input[type="file"]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-2); color: var(--navy-900); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sending { display: grid; gap: 8px; margin-bottom: 16px; } .sending p { margin: 0; } .sending .btn-ghost { justify-self: start; }
