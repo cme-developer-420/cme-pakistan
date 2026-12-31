@@ -1,5 +1,5 @@
 // Proof of the five jobs of 31 Dec 2026: Word formatting, the Student Review role, search to the topic, resume on every route,
-// and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|preview
+// hidden topics, and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|hidden|stale|preview
 // TEST content and TEST accounts only, all removed again. Needs migration 0027. Pictures go to docs/five-2026-12-31.
 // "word" reads TEST-formatting.docx and word-1.png from WORD_DIR (a Word file made in Microsoft Word, and a picture of it).
 import { mkdirSync } from "node:fs";
@@ -13,7 +13,7 @@ import { ANON, BASE, PASS, Session, URL_, done, mkUser, ok, openBrowser, rmUser,
 
 const PART = process.argv[2], OUT = join("docs", "five-2026-12-31"), WORD = process.env.WORD_DIR ?? "../bench/word"; mkdirSync(OUT, { recursive: true });
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT ?? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
-const users = [], keys = new Set(), browsers = [], topics = [];
+const users = [], keys = new Set(), browsers = [], topics = [], free = []; // free: what a part opened to Free students
 let second; // publishing takes a second person
 const checker = async () => (second ??= await person("ck", "reviewer"));
 const must = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -199,6 +199,69 @@ const parts = {
     ok("no script error in either browser", !lap.errors.length && !phone.errors.length, lap.errors[0] ?? phone.errors[0]);
   },
 
+  // ---------------------------------------------------------------- a hidden topic is gone for students, not for the team
+  async hidden() {
+    const au = await person("au", "author"), title = "TEST Wombat topic", secret = "quixotical", MARK = /TEST Wombat/, id = await topic(title);
+    const n = await notes(id, "master", "TEST Wombat notes", au, `TEST ${secret} words`), q = await mcq(id, "TEST Wombat question", au), sub = await subject();
+    const card = must(await svc.from("flashcards").insert({ topic_id: id, kind: "qa", front: "TEST Wombat card", back: "TEST", status: "waiting_for_checking", author_id: au.id }).select("id").single()).id;
+    must(await svc.from("flashcards").update({ status: "published", reviewer_id: (await checker()).id }).eq("id", card).select("id"));
+    free.push(n, q); must(await svc.from("free_preview").insert([{ kind: "note", item_id: n }, { kind: "mcq", item_id: q }]).select("item_id"));
+    const option = must(await svc.from("mcq_options").select("id").eq("mcq_id", q).eq("label", "A").single()).id;
+    const people = [];
+    for (const plan of ["free", "monthly", "yearly"]) { // each keeps things from the time when the topic was shown
+      const u = await person(plan, "student", plan), S = await enter(u);
+      const session = async (mode, done) => must(await svc.from("quiz_sessions").insert({ student_id: u.id, area: "qbank", mode, config: {}, question_ids: [q], answers: { [q]: { o: option } }, finished_at: done ? new Date().toISOString() : null }).select("id").single()).id;
+      const open = await session("tutor", false), past = await session("practice", true);
+      must(await svc.from("attempts").insert({ student_id: u.id, mcq_id: q, topic_id: id, chosen_option_id: option, is_correct: false, seconds: 5, mode: "practice", area: "qbank", session_id: past }).select("mcq_id"));
+      must(await svc.from("bookmarks").insert([{ student_id: u.id, target_type: "mcq", target_id: q }, { student_id: u.id, target_type: "note", target_id: n }]).select("id"));
+      must(await svc.from("highlights").insert({ student_id: u.id, note_id: n, selected_text: "TEST Wombat highlight" }).select("id"));
+      must(await svc.from("own_notes").insert({ student_id: u.id, topic_id: id, body: "TEST Wombat own line" }).select("id"));
+      people.push({ plan, u, S, open, past });
+    }
+    const A = await enter(au), show = async (status) => { await A.submit("/admin/content", `aria-label="Name of ${title}"`, { title, status }); return must(await svc.from("topics").select("status").eq("id", id).single()).status; };
+    const lists = ["/", "/browse", "/notes", "/qbank", "/flashcards", "/quiz-builder", "/planner/new", "/analytics", "/bookmarks", "/bookmarks?show=mistakes", "/bookmarks?show=notes", "/bookmarks?show=highlights", "/search?q=wombat", `/search?q=${secret}`];
+    const bp = must(await svc.from("subjects").select("module_id, modules!inner(block_id)").eq("id", sub).single()); lists.push(`/browse/${bp.modules.block_id}?module=${bp.module_id}&subject=${sub}`, `/qbank?subject=${sub}`, `/flashcards?subject=${sub}`);
+    ok("before hiding: the topic is in search for every plan", (await Promise.all(people.map(async (p) => MARK.test((await p.S.get("/search?q=wombat")).text)))).every(Boolean));
+    ok("the author hides the topic in the admin panel", (await show("hidden")) === "hidden");
+    for (const { plan, u, S, open, past } of people) {
+      const who = plan[0].toUpperCase() + plan.slice(1), seen = [];
+      for (const p of lists) if (MARK.test((await S.get(p)).text)) seen.push(p);
+      ok(`${who}: nowhere in ${lists.length} lists and searches`, !seen.length, seen.join(" "));
+      const links = [`/topic/${id}`, `/read/note/${n}`, `/read/topic/${id}?kind=master&embed=1`, `/flashcards/review?topic=${id}`, `/session/${open}`, `/session/${past}/result`, `/session/${past}`], got = [];
+      for (const p of links) { const r = await S.get(p); if (MARK.test(r.text) || /X-Amz-Signature/.test(r.text)) got.push(p.replace(/[0-9a-f-]{36}/g, "…")); }
+      for (const p of [`/qbank/start?topic=${id}&mode=tutor`, `/qbank/start?mcq=${q}&mode=tutor`, "/qbank/review/retry?mode=tutor"]) { const to = (await S.get(p)).loc ?? ""; const s = /\/session\/([0-9a-f-]{36})/.exec(to)?.[1]; if (s && must(await svc.from("quiz_sessions").select("question_ids").eq("id", s).single()).question_ids.includes(q)) got.push(p.replace(/[0-9a-f-]{36}/g, "…")); }
+      ok(`${who}: direct links show nothing and start nothing`, !got.length, got.join(" "));
+      const place = await fetch(`${BASE}/api/reading`, { method: "POST", headers: { cookie: S.hdr(), "content-type": "application/json" }, body: JSON.stringify({ note: n, page: 2, part: 0 }) });
+      const db = createClient(URL_, ANON, { auth: { persistSession: false } }); must(await db.auth.signInWithPassword({ email: u.email, password: PASS }));
+      const raw = await Promise.all([db.from("topics").select("id").eq("id", id), db.from("mcqs").select("stem").eq("topic_id", id), db.from("mcq_options").select("id").eq("mcq_id", q), db.from("notes").select("id").eq("topic_id", id), db.rpc("search_content", { q: "wombat" }), db.rpc("notes_catalog")]);
+      const rows = raw.map((r, i) => (r.data ?? []).filter((x) => i < 4 || x.id === n || x.id === id || x.topic_id === id).length);
+      ok(`${who}: the database gives nothing of it (topic, MCQ, options, notes, search, catalogue), and no place is saved`, rows.every((x) => !x) && place.status === 404, `${rows.join()} place ${place.status}`);
+    }
+    const panel = (await A.get("/admin/content")).text;
+    ok("the team still sees it in the panel, marked Hidden", panel.includes(title) && /status-pill hidden/.test(panel) && (await A.get(`/admin/content/mcqs/${q}`)).text.includes("TEST Wombat question"));
+    ok("the author shows it again", (await show("active")) === "active");
+    for (const { plan, S, past } of people) ok(`${plan}: everything is back`, MARK.test((await S.get("/search?q=wombat")).text) && (await S.get(`/topic/${id}`)).text.includes(title) && MARK.test((await S.get(`/session/${past}/result`)).text) && MARK.test((await S.get("/bookmarks?show=highlights")).text));
+  },
+
+  // ---------------------------------------------------------------- Save on an out-of-date form must not unhide
+  async stale() {
+    const au = await person("au", "author"), title = "TEST Stale topic", id = await topic(title), A = await enter(au), b = await screen(A);
+    const status = async () => must(await svc.from("topics").select("status").eq("id", id).single()).status, name = `Name of ${title}`;
+    const save = (t) => b.js(`(() => { const i = document.querySelector('input[aria-label="${name}"]'); i.form.querySelector('button').click(); })()`);
+    await b.open("/admin/content"); // the form opens saying Shown
+    must(await svc.from("topics").update({ status: "hidden" }).eq("id", id).select("id")); // hidden somewhere else
+    await b.fill(`input[aria-label="${name}"]`, `${title} renamed`); await save(); await b.until("document.body.innerText.includes('Saved.')", 30000);
+    const row = must(await svc.from("topics").select("status,title").eq("id", id).single());
+    ok("Save on an out-of-date form renames the topic but it stays hidden", row.status === "hidden" && row.title === `${title} renamed`, JSON.stringify(row));
+    await b.open("/admin/content"); await b.js(`(() => { const s = document.querySelector('input[aria-label="Name of ${title} renamed"]').form.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'active'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await b.js(`document.querySelector('input[aria-label="Name of ${title} renamed"]').form.querySelector('button').click()`); await b.until("document.body.innerText.includes('Shown to students')", 30000);
+    ok("choosing Shown on purpose still shows it", (await status()) === "active");
+    await b.open("/admin/content"); must(await svc.from("topics").update({ status: "hidden" }).eq("id", id).select("id")); must(await svc.from("topics").update({ status: "active" }).eq("id", id).select("id")); must(await svc.from("topics").update({ status: "hidden" }).eq("id", id).select("id"));
+    await b.js(`(() => { const s = document.querySelector('input[aria-label="Name of ${title} renamed"]').form.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'hidden'); s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('input[aria-label="Name of ${title} renamed"]').form.querySelector('button').click(); })()`); await b.until("document.body.innerText.includes('Hidden from students')", 30000);
+    ok("choosing Hidden on purpose hides it", (await status()) === "hidden");
+    ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+
   // ---------------------------------------------------------------- the superadmin's student preview
   async preview() {
     const boss = await person("boss", "superadmin"), au = await person("au", "author"), sr = await person("sr", "student_review");
@@ -248,9 +311,10 @@ try {
 } catch (e) { ok("the run finished", false, e.stack); }
 finally {
   for (const b of browsers) await b.close().catch(() => {});
+  if (free.length) await svc.from("free_preview").delete().in("item_id", free);
   const ids = async (table) => (topics.length ? ((await svc.from(table).select("id").in("topic_id", topics)).data ?? []).map((x) => x.id) : []);
   const [m, n, c] = [await ids("mcqs"), await ids("notes"), await ids("flashcards")], all = [...m, ...n, ...c], people = users.map((u) => u.id);
-  if (people.length) { await svc.from("review_reports").delete().in("reviewer_id", people); for (const t of ["quiz_sessions", "attempts", "note_positions", "topic_progress"]) await svc.from(t).delete().in("student_id", people); }
+  if (people.length) { await svc.from("review_reports").delete().in("reviewer_id", people); for (const t of ["quiz_sessions", "attempts", "note_positions", "topic_progress", "bookmarks", "highlights", "own_notes"]) await svc.from(t).delete().in("student_id", people); }
   if (all.length) { await svc.from("content_edits").delete().in("target_id", all); await svc.from("content_chunks").delete().in("source_id", all); await svc.from("attempts").delete().in("mcq_id", m); await svc.from("mcq_options").delete().in("mcq_id", m); }
   for (const t of ["flashcards", "notes", "mcqs", "topic_progress", "topics"]) if (topics.length) { const e = (await svc.from(t).delete().in(t === "topics" ? "id" : "topic_id", topics)).error; if (e) console.log("kept", t, e.message); }
   for (const u of users) for (const o of (await s3.send(new ListObjectsV2Command({ Bucket: env.R2_BUCKET, Prefix: `uploads/${u.id}/` }))).Contents ?? []) keys.add(o.Key);

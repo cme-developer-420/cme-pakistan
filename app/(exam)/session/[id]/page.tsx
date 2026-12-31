@@ -16,6 +16,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (!s) notFound();
   if (s.finished_at) redirect(`/session/${id}/result`);
   const items = await loadQuestions(s.question_ids);
+  if (!items.length) notFound(); // every question of it is closed now
   const answers = (s.answers ?? {}) as Record<string, AnswerState>;
   // Tutor: keys only for questions ALREADY answered (restores the screen after a refresh). Practice: never.
   const revealed: Record<string, { key: Awaited<ReturnType<typeof loadKeys>>[string]; chosen: string }> = {};

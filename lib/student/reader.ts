@@ -1,9 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2File, type StoredFile } from "@/lib/r2";
-import { plural, type NoteItem, type NoteKind } from "@/lib/student/catalog";
+import { getCatalog, plural, type NoteItem, type NoteKind } from "@/lib/student/catalog";
 import { requireViewer } from "@/lib/auth/session";
-import { showsTo } from "@/lib/student/test-content";
 
 const URL_SECONDS = 300; // short-lived; the viewer asks for a fresh one
 
@@ -24,7 +23,7 @@ export async function openNote(noteId: string): Promise<Readable> {
     db.from("notes").select("id, kind, title, topic_id, r2_key, page_count, status").eq("id", noteId).maybeSingle(),
   ]);
   if (!row || row.status !== "published" || !row.r2_key) return { state: "missing" };
-  if (!showsTo((await requireViewer()).email, row.topic_id)) return { state: "missing" };
+  if (!(await getCatalog()).topics.some((t) => t.id === row.topic_id)) return { state: "missing" }; // hidden topics (and what a live check made) are not there
   if (!allowed) return { state: "locked", kind: row.kind, id: row.id, title: row.title };
   return { state: "open", kind: row.kind, id: row.id, title: row.title, topicId: row.topic_id, file: await r2File(row.r2_key, URL_SECONDS), pages: row.page_count };
 }

@@ -7,6 +7,7 @@ import { PLAN_CONFIG } from "@/lib/plans";
 import { pktDate, pktMonthStart } from "@/lib/time";
 import type { Viewer } from "@/lib/auth/session";
 import { showsTo } from "@/lib/student/test-content";
+import { canRead } from "@/lib/student/quiz";
 
 export type Source = { label: string; href: string | null };
 export type Usage = { plan: Viewer["plan"]; dayUsed: number; dayLimit: number; monthUsed: number; monthLimit: number; overDaily: boolean };
@@ -158,6 +159,7 @@ export async function explainMcq(v: Viewer, sessionId: string, mcqId: string): P
   const db = createAdminClient();
   const { data: att } = await db.from("attempts").select("chosen_option_id").eq("student_id", v.id).eq("session_id", sessionId).eq("mcq_id", mcqId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!att) return { ok: false, code: "invalid", error: "Answer the question first." };
+  if (!(await canRead(mcqId))) return { ok: false, code: "invalid", error: "This question is not available any more." };
   const g = await gate(v, "explain");
   if (!g.ok) return g;
   const { data: m } = await db.from("mcqs").select("id, public_id, stem, topic_id, content_version, status, mcq_options(id, label, text, is_correct, explanation, position)").eq("id", mcqId).maybeSingle();

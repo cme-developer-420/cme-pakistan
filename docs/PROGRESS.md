@@ -453,3 +453,6 @@ Migration `0027` (run by Faizan) is needed before this code.
 - **One saved place** per note for Notes, Tutor Mode and search, on both devices. Fixed: a tab left open could keep its own older place when the other device moved back to a spot that tab had saved (e.g. Back to start). Places are now compared by the time they were saved.
 - **Student preview** (superadmin, Admin Home): Free, Monthly or Yearly, read-only. `proxy.ts` refuses every save, the database reads that account as a student (`preview_plan()`), a bar names the plan and leaves it.
 - Proof: `live-five.mjs word|role|search|resume|preview` (local only).
+
+## 31 Dec 2026, later: hidden topics close everywhere
+The empty "general anatomy" seen in search was set to Shown again (activity log), so search was right. Testing a really hidden topic found leaks: its MCQs stayed readable (database rule), and showed in old quizzes, results, wrong-answer retry, saved highlights, own notes and at a note's direct address. Migration `0028` closes the MCQs; the screens now follow it. Proof: `live-five.mjs hidden`, `db:proof`.

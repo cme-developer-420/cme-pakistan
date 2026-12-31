@@ -24,7 +24,8 @@ export async function startMock(fd: FormData) {
   const { data: mock } = await (await createClient()).from("mock_exams").select("id,title,time_limit_minutes").eq("id", mockId).eq("status", "published").maybeSingle();
   if (!mock || !showsTo(v.email, mock.id)) redirect("/mocks");
   const { data: qs } = await db.from("mock_exam_questions").select("mcq_id").eq("mock_id", mockId).order("position");
-  const ids = (qs ?? []).map((q) => q.mcq_id);
+  const all = (qs ?? []).map((q) => q.mcq_id), readable = new Set((await (await createClient()).from("mcqs").select("id").in("id", all)).data?.map((q) => q.id));
+  const ids = all.filter((id) => readable.has(id)); // a question of a hidden topic is not asked
   if (!ids.length) redirect("/mocks");
   const { data: sess } = await db.from("mock_sessions").insert({
     student_id: v.id, mock_id: mockId, question_ids: ids, total: ids.length, deadline_at: new Date(Date.now() + mock.time_limit_minutes * 60_000).toISOString(),

@@ -12,7 +12,7 @@ export default async function MockResult({ params }: { params: Promise<{ id: str
   const { data: s } = await createAdminClient().from("mock_sessions").select("*, mock_exams(title)").eq("id", id).eq("student_id", v.id).maybeSingle();
   if (!s) notFound();
   if (!s.submitted_at) redirect(`/mock/${id}`);
-  const [items, keys] = await Promise.all([loadQuestions(s.question_ids), loadKeys(s.question_ids)]);
+  const items = await loadQuestions(s.question_ids), keys = await loadKeys(items.map((i) => i.id)); // keys only for what may still be shown
   const answers = (s.answers ?? {}) as Record<string, AnswerState>;
   const taken = Math.min(new Date(s.submitted_at).getTime(), new Date(s.deadline_at).getTime()) - new Date(s.started_at).getTime();
   const mins = Math.floor(taken / 60000), secs = Math.floor((taken % 60000) / 1000);

@@ -443,6 +443,11 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   ok("after the rebuild it answers for its new topic only", (await ai(t2)).length === 1 && (await ai(topic)).length === 0);
   await su(`update topics set status='hidden' where id=$1`, [t2]);
   ok("a hidden topic takes its notes out of the API, catalogue, search and AI", !(await notes(U.paid)).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from notes_catalog()")).some((x) => x.id === noteIds[0]) && !(await notes(U.paid, "select id from search_content('secret')")).some((x) => x.id === noteIds[0]) && (await ai()).length === 0);
+  const mine = async (who) => (await as(who, "authenticated", "select id from mcqs where topic_id = $1", [topic], who === U.author ? "aal2" : "aal1")).rows?.length ?? 0, had = await mine(U.paid);
+  await su(`update topics set status='hidden' where id=$1`, [topic]);
+  const now = [await mine(U.paid), await mine(U.free), await mine(U.author)]; ok("0028: a hidden topic closes its questions to students, not to the team", had > 0 && !now[0] && !now[1] && now[2] >= had, `${had} before, then ${now}`);
+  await su(`update topics set status='active' where id=$1`, [topic]);
+  ok("0028: shown again, they are back", (await mine(U.paid)) === had);
   await su(`update topics set status='active' where id=$1`, [t2]); await su(`update subjects set status='hidden' where id=$1`, [sub]);
   ok("a hidden subject does the same for every topic in it", (await notes(U.paid)).length === 0 && (await finds(U.paid)) === 0 && (await ai()).length === 0);
   await su(`update subjects set status='active' where id=$1`, [sub]); await su(`update notes set status='hidden' where id=$1`, [noteIds[0]]);

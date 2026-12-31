@@ -21,6 +21,7 @@ export function TopicEditor(p: Editor) {
       <form action={action} className="inline-form node-form">
         {p.id ? same : <input type="hidden" name="subject_id" value={p.subject} />}
         <input name="title" defaultValue={p.title} placeholder={p.id ? undefined : name} aria-label={name} required maxLength={200} />
+        {p.id && <input type="hidden" name="was" value={p.status ?? "active"} />}
         {p.id && <select name="status" defaultValue={p.status ?? "active"} aria-label="Shown to students?"><option value="active">Shown</option><option value="hidden">Hidden</option></select>}
         <SubmitButton className="btn-ghost" busy={p.id ? "Saving…" : "Adding…"}>{p.id ? "Save" : "Add topic"}</SubmitButton>
       </form>

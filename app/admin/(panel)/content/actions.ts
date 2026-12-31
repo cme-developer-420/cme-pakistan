@@ -20,11 +20,15 @@ export async function saveTopic(_: Msg, fd: FormData): Promise<Msg> {
   if (!UUID.test(id || subject)) return { error: "Unknown topic." };
   const db = createAdminClient();
   if (id) {
-    const status = fd.get("status") === "hidden" ? "hidden" : "active";
-    const { data, error } = await db.from("topics").update({ title, status }).eq("id", id).select("id").maybeSingle();
+    // Shown or Hidden changes only when this form's choice differs from what it showed when it was opened: a page that is
+    // out of date (the topic was hidden meanwhile) saves the name and leaves the status as it is now.
+    const pick = fd.get("status") === "hidden" ? "hidden" : "active", changed = pick !== (fd.get("was") === "hidden" ? "hidden" : "active");
+    const { data, error } = await db.from("topics").update(changed ? { title, status: pick } : { title }).eq("id", id).select("status").maybeSingle();
     if (error) return { error: "Could not save." };
     if (!data) return { error: "Unknown topic." };
-    await audit(me.id, "structure.updated", "topics", id, { title, status });
+    await audit(me.id, "structure.updated", "topics", id, { title, status: data.status, status_changed: changed });
+    revalidatePath("/admin/content");
+    return { ok: `Saved. ${data.status === "hidden" ? "Hidden from" : "Shown to"} students.` };
   } else {
     const { data: last } = await db.from("topics").select("position").eq("subject_id", subject).order("position", { ascending: false }).limit(1).maybeSingle();
     const { data, error } = await db.from("topics").insert({ title, subject_id: subject, position: (last?.position ?? 0) + 1 }).select("id").single(); // new ones go to the end; the arrows move them

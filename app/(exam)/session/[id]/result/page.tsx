@@ -13,7 +13,7 @@ export default async function SessionResult({ params }: { params: Promise<{ id: 
   if (!s.finished_at) {
     return <p className="none boxed">This session is still open. <Link href={`/session/${id}`}>Go back to it</Link>.</p>;
   }
-  const [items, keys] = await Promise.all([loadQuestions(s.question_ids), loadKeys(s.question_ids)]); // session is finished: review allowed
+  const items = await loadQuestions(s.question_ids), keys = await loadKeys(items.map((i) => i.id)); // keys only for what may still be shown // session is finished: review allowed
   const wrong = items.some((q) => answers[q.id]?.o && answers[q.id].o !== keys[q.id]?.correctId), built = s.area === "quiz_builder";
   const home: [string, string] = built ? ["Quiz Builder", "/quiz-builder"] : ["MCQ Bank", "/qbank"];
   return <Results title="Results" trail={[home]} items={items} answers={answers} keys={keys}

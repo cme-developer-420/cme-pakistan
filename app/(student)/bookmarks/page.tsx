@@ -33,8 +33,8 @@ export default async function SavedWork({ searchParams }: { searchParams: Promis
   const rows = {
     marks: (marks ?? []).flatMap((m): Row[] => { const id = m.target_id as string; if (m.target_type === "mcq") return question(id, drop("mcq", id, "question")); const n = file(id); return n ? [{ id, icon: "file", href: open(n), title: n.title, where: line(n.topic_id), end: drop(m.target_type, id, n.title) }] : []; }),
     mistakes: wrong.flatMap((id) => question(id)),
-    notes: (own ?? []).map((n): Row => { const f = cat.notes.find((x) => x.topic_id === n.topic_id && !x.locked); return { id: n.id, icon: "pen", href: f ? open(f) : `/topic/${n.topic_id}`, title: cut(n.body), where: [line(n.topic_id), pktDay(n.updated_at)].filter(Boolean).join(", ") }; }),
-    highlights: (lines ?? []).map((h): Row => { const n = file(h.note_id); return { id: h.id, icon: "pen", href: n ? open(n) : null, title: cut(h.selected_text), where: [n?.title, pktDay(h.created_at)].filter(Boolean).join(", ") }; }),
+    notes: (own ?? []).filter((n) => placeOf(cat, n.topic_id)).map((n): Row => { const f = cat.notes.find((x) => x.topic_id === n.topic_id && !x.locked); return { id: n.id, icon: "pen", href: f ? open(f) : `/topic/${n.topic_id}`, title: cut(n.body), where: [line(n.topic_id), pktDay(n.updated_at)].filter(Boolean).join(", ") }; }),
+    highlights: (lines ?? []).flatMap((h): Row[] => { const n = file(h.note_id); return n ? [{ id: h.id, icon: "pen", href: open(n), title: cut(h.selected_text), where: `${n.title}, ${pktDay(h.created_at)}` }] : []; }),
   };
   const TABS = [["marks", "bookmark", "Bookmarks", "Nothing saved yet", "Save a note or a question and it waits for you here."], ["mistakes", "alert", "Mistake Book", "No mistakes to go over", "A question you answer wrongly waits here until you get it right."], ["notes", "pen", "My notes", "No notes written yet", "Notes you write beside the page are kept here."], ["highlights", "file", "Highlights", "Nothing highlighted yet", "Lines you highlight in the notes are kept here."]] as const;
   const at = TABS.find(([k]) => k === show) ?? TABS[0], list = rows[at[0]];
