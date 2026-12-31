@@ -1,0 +1,260 @@
+// Proof of the five jobs of 31 Dec 2026: Word formatting, the Student Review role, search to the topic, resume on every route,
+// and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|preview
+// TEST content and TEST accounts only, all removed again. Needs migration 0027. Pictures go to docs/five-2026-12-31.
+// "word" reads TEST-formatting.docx and word-1.png from WORD_DIR (a Word file made in Microsoft Word, and a picture of it).
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { S3Client, DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
+import { readFileSync } from "node:fs";
+import sharp from "sharp";
+import { env } from "./live-env.mjs";
+import { ANON, BASE, PASS, Session, URL_, done, mkUser, ok, openBrowser, rmUser, svc, testId } from "./live-lib.mjs";
+
+const PART = process.argv[2], OUT = join("docs", "five-2026-12-31"), WORD = process.env.WORD_DIR ?? "../bench/word"; mkdirSync(OUT, { recursive: true });
+const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT ?? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
+const users = [], keys = new Set(), browsers = [], topics = [];
+let second; // publishing takes a second person
+const checker = async () => (second ??= await person("ck", "reviewer"));
+const must = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
+const person = async (tag, role = "student", plan) => {
+  const u = await mkUser(`five${tag}`, role); users.push(u);
+  if (plan && plan !== "free") must(await svc.from("subscriptions").insert({ student_id: u.id, plan, ends_at: new Date(Date.now() + 864e5).toISOString(), reason: "TEST live-five" }));
+  return u;
+};
+const enter = (u, how = {}) => new Session(u).signIn({ mfa: u.role !== "student", ...how });
+const screen = async (S, phone = false) => { const b = await openBrowser(); browsers.push(b); await b.size(phone ? 390 : 1440, phone ? 844 : 900, phone); await b.as(S); return b; };
+const subject = async () => (must(await svc.from("subjects").select("id, modules!inner(title)").eq("title", "Physiology").eq("modules.title", "Foundation").single())).id;
+async function topic(title) { const id = must(await svc.from("topics").insert({ id: testId(), subject_id: await subject(), title, position: 960 }).select("id").single()).id; topics.push(id); return id; }
+/** A published set of notes with the 40 page TEST file. */
+async function notes(topicId, kind, title, author, text) {
+  const n = must(await svc.from("notes").insert({ topic_id: topicId, kind, title, r2_key: "pending", page_count: 40, text_status: "ready", extracted_text: text, author_id: author.id, status: "waiting_for_checking" }).select("id").single()).id, key = `notes/${n}/test.pdf`;
+  keys.add(key); await s3.send(new PutObjectCommand({ Bucket: env.R2_BUCKET, Key: key, Body: readFileSync("../bench/TEST-Book-Style-Notes.pdf"), ContentType: "application/pdf" }));
+  must(await svc.from("notes").update({ r2_key: key, status: "published", reviewer_id: (await checker()).id }).eq("id", n).select("id"));
+  must(await svc.from("content_chunks").insert({ source_type: "note", source_id: n, topic_id: topicId, page_from: 1, page_to: 1, chunk_index: 0, chunk_text: text }).select("id"));
+  return n;
+}
+/** One published question, B is right. */
+async function mcq(topicId, stem, author) {
+  const id = must(await svc.from("mcqs").insert({ topic_id: topicId, stem, status: "waiting_for_checking", author_id: author.id }).select("id").single()).id;
+  must(await svc.from("mcq_options").insert(["A", "B", "C", "D"].map((label) => ({ mcq_id: id, label, text: `TEST option ${label}`, explanation: `TEST explanation ${label}`, is_correct: label === "B" }))).select("id"));
+  must(await svc.from("mcqs").update({ status: "published", reviewer_id: (await checker()).id }).eq("id", id).select("id"));
+  return id;
+}
+const hidden = (html) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)].map((m) => [m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&")]));
+const formWith = (html, match) => [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(match));
+const post = (path, S, fields) => { const d = new FormData(); for (const [k, v] of Object.entries(fields)) d.append(k, v); return fetch(BASE + path, { method: "POST", body: d, headers: { cookie: S.hdr() }, redirect: "manual" }).then(async (r) => { await r.arrayBuffer(); return r.status; }); };
+
+const parts = {
+  // ---------------------------------------------------------------- Word import keeps the look of the file
+  async word() {
+    const id = await topic("TEST Topic Word look"), au = await person("au", "author"), re = await person("re", "reviewer"), st = await person("st", "student", "monthly");
+    const [A, R, S] = [await enter(au), await enter(re), await enter(st)], b = await screen(A);
+    await b.open(`/admin/content/mcqs/import?topic=${id}`); await b.file('form[aria-label="Import from Word"] input[type="file"]', join(process.cwd(), WORD, "TEST-formatting.docx"));
+    await b.until("[...document.querySelectorAll('main button')].some((x) => x.innerText.trim().startsWith('Check the document') && !x.disabled)"); await b.press("Check the document"); await b.until("document.querySelector('.import-found, .answer.bad')", 120000); await b.sleep(500);
+    ok("the file made in Microsoft Word reads without a problem", /1 question found/.test(await b.text()) && !(await b.js("document.querySelector('.import-problems, .answer.bad')")), (await b.text()).slice(0, 120));
+    await b.shot(join(OUT, "word-import-preview.webp"), true);
+    await b.press("Send for checking"); await b.until("location.search.includes('batch=') && document.querySelector('table.t tbody tr')", 60000);
+    let row = must(await svc.from("mcqs").select("id,stem,formatted,explanation_image_r2_key,image_r2_key").eq("topic_id", id).single());
+    keys.add(row.explanation_image_r2_key);
+    ok("formatting is stored beside the plain words, which hold no tags", row.formatted && !/[<>]/.test(row.stem) && !!row.explanation_image_r2_key);
+    await b.as(R); await b.open(`/admin/check/mcq/${row.id}`); await b.press("Publish"); await b.until("!location.pathname.includes('/mcq/')");
+    ok("a second person publishes it", must(await svc.from("mcqs").select("status").eq("id", row.id).single()).status === "published");
+    // ---- the student ----
+    await b.as(S); await b.size(900, 1100); await b.open(`/qbank/start?topic=${id}&mode=tutor`); await b.until("document.querySelector('.opts .opt')"); const at = await b.js("location.pathname + location.search"), before = (await S.get(at)).text;
+    ok("before an answer: no explanation, heading, table or wrong-answer text reaches the page", !/first paragraph|styled blue heading|TEST value 1|why A is wrong|bold key/.test(before));
+    await b.js("[...document.querySelectorAll('.opts .opt')].find((x) => x.querySelector('b').innerText === 'B.').click()"); await b.until("document.querySelector('.opt-box.correct .why-pic')?.complete && document.querySelector('.key-point')"); await b.sleep(1800);
+    const look = await b.js(`(() => { const why = document.querySelector('.opt-box.correct .why'), key = document.querySelector('.key-point'), rich = why.querySelector('.rich'), w = (e) => Number(getComputedStyle(e).fontWeight), blue = (e) => { const [r, g, b] = getComputedStyle(e).color.match(/\\d+/g).map(Number); return b > r + 60 && b > g + 40; };
+      const find = (t) => [...rich.querySelectorAll('span, b, strong, i, em, p, div')].filter((e) => e.textContent.trim() === t).at(-1);
+      return { styled: blue(find('TEST styled blue heading')), hand: blue(find('TEST blue bold heading made by hand')) && w(find('TEST blue bold heading made by hand')) >= 600, bold: w(find('bold phrase')) >= 600, italic: getComputedStyle(find('italic phrase')).fontStyle === 'italic',
+        bullets: rich.querySelectorAll('ul > li').length, numbers: rich.querySelectorAll('ol > li').length, rows: rich.querySelectorAll('table tr').length, paragraphs: rich.querySelectorAll(':scope > p').length, gap: parseFloat(getComputedStyle(rich.querySelector(':scope > p')).marginBottom),
+        picture: why.querySelector('.why-pic').naturalWidth > 0, key: [...key.querySelectorAll('strong')].some((e) => e.textContent.trim() === 'bold key' && w(e) >= 600), stem: [...document.querySelectorAll('.q-stem strong')].some((e) => e.textContent.trim() === 'correct' && w(e) >= 600), wrong: [...document.querySelectorAll('.why strong')].some((e) => e.textContent.trim() === 'bold word' && w(e) >= 600), option: [...document.querySelectorAll('.opts .opt *')].some((e) => e.textContent.trim() === 'two' && getComputedStyle(e).fontStyle === 'italic') }; })()`);
+    ok("student: both headings blue, the hand-made one bold", look.styled && look.hand, JSON.stringify(look));
+    ok("student: bold and italic in question, option, explanation, wrong answer and key point", look.bold && look.italic && look.stem && look.option && look.wrong && look.key, JSON.stringify(look));
+    ok("student: separate paragraphs with space, a real bullet list, a real numbered list, the table and the diagram", look.paragraphs >= 2 && look.gap > 4 && look.bullets === 3 && look.numbers === 2 && look.rows === 3 && look.picture, JSON.stringify(look));
+    await b.size(900, 1900); await b.sleep(400); await b.shot(join(OUT, "word-student.webp"), true);
+    await b.size(390, 844, true); await b.sleep(400); ok("it fits a phone", await b.js("document.documentElement.scrollWidth <= innerWidth")); await b.shot(join(OUT, "word-student-phone.webp"), true);
+    // ---- the file beside the site ----
+    const left = await sharp(join(WORD, "word-1.png")).resize({ width: 760 }).png().toBuffer(), right = await sharp(join(OUT, "word-student.webp")).resize({ width: 760 }).png().toBuffer(), [l, r] = [await sharp(left).metadata(), await sharp(right).metadata()];
+    await sharp({ create: { width: 1544, height: Math.max(l.height, r.height) + 44, channels: 3, background: "#8a94a6" } }).composite([{ input: Buffer.from('<svg width="1544" height="44" xmlns="http://www.w3.org/2000/svg"><g font-family="Arial" font-size="20" font-weight="700" fill="#fff"><text x="12" y="29">Microsoft Word file (page 1)</text><text x="796" y="29">Student view on the site</text></g></svg>'), top: 0, left: 0 }, { input: left, top: 44, left: 0 }, { input: right, top: 44, left: 784 }]).webp({ quality: 80 }).toFile(join(OUT, "word-beside-student.webp"));
+    // ---- an edit in the panel wins over the stored look ----
+    must(await svc.from("mcq_options").update({ explanation: "TEST plain text written later" }).eq("mcq_id", row.id).eq("label", "B").select("id"));
+    await b.size(); await b.open(at); await b.until("document.querySelector('.opt-box.correct .why')"); await b.sleep(900);
+    ok("a text changed later shows as changed, not the old formatted one", await b.js("(() => { const w = document.querySelector('.opt-box.correct .why'); return w.innerText.includes('TEST plain text written later') && !w.querySelector('table'); })()"));
+    ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- the Student Review role
+  async role() {
+    const id = await topic("TEST Topic Review"), au = await person("au", "author"), sr = await person("sr", "student_review"), boss = await person("boss", "superadmin"), st = await person("st", "student", "monthly");
+    const q = await mcq(id, "TEST review question", au), n = await notes(id, "master", "TEST review notes", au, "TEST review words");
+    const card = must(await svc.from("flashcards").insert({ topic_id: id, kind: "qa", front: "TEST review front", back: "TEST review back", status: "waiting_for_checking", author_id: au.id }).select("id").single()).id;
+    const [A, V, B] = [await enter(au), await enter(sr), await enter(boss)], b = await screen(V);
+    await b.open("/admin"); ok("the Student Review account lands on Review content", await b.until("location.pathname === '/admin/review'"));
+    const menu = await b.js("[...new Set([...document.querySelectorAll('a[href^=\"/admin\"]')].map((a) => a.getAttribute('href').split('?')[0]))]");
+    ok("its menu offers no students, content editing, checking, payments, settings or reports", !menu.some((h) => /students|content|check|settings|reports|payments/.test(h)), menu.join(" "));
+    await b.open(`/admin/review?topic=${id}`); ok("it sees the notes, the MCQ and the flashcard of a topic", /TEST review notes[\s\S]*TEST review question[\s\S]*TEST review front/.test(await b.text()));
+    await b.open(`/admin/review/note/${n}`); ok("notes are drawn in the site's reader", await b.until("document.querySelector('.pdf-wrap .textLayer span')", 60000));
+    ok("no download link or button on the screen", await b.js("!document.querySelector('a[download], a[href*=\".pdf\"]') && !/download/i.test(document.querySelector('main').innerText)")); await b.shot(join(OUT, "review-notes.webp"));
+    await b.open(`/admin/review/mcq/${q}`); ok("the MCQ reads with its answer and explanations, and no edit or publish button", await b.js("(() => { const t = document.querySelector('main').innerText; return t.includes('TEST explanation B') && ![...document.querySelectorAll('main button, main a')].some((x) => /publish|edit|save|delete|retire/i.test(x.innerText)); })()"));
+    // ---- report ----
+    await b.js("document.querySelector('input[value=\"wrong\"]').click()"); await b.fill('textarea[name="comment"]', "TEST option C is also true"); await b.press("Send report"); ok("it can report an item as not correct, with words", await b.until("location.search.includes('sent=1')"));
+    await b.open(`/admin/review/card/${card}`); await b.js("document.querySelector('input[value=\"wrong\"]').click()"); await b.press("Send report"); ok("'not correct' without saying what is wrong is refused", await b.until("document.querySelector('main .error')?.innerText.includes('Please write what is wrong')"));
+    await b.open(`/admin/review/card/${card}`); await b.js("document.querySelector('input[value=\"right\"]').click()"); await b.press("Send report"); await b.until("location.search.includes('sent=1')");
+    const rows = must(await svc.from("review_reports").select("kind,is_correct,comment,status").eq("reviewer_id", sr.id).order("created_at"));
+    ok("both reports are saved, the content itself is unchanged", rows.length === 2 && rows[0].kind === "mcq" && !rows[0].is_correct && rows[0].status === "open" && rows[1].status === "done" && must(await svc.from("mcqs").select("stem,status").eq("id", q).single()).stem === "TEST review question", JSON.stringify(rows));
+    for (const [who, S] of [["author", A], ["superadmin", B]]) { const r = await S.get("/admin/review/reports"); ok(`the ${who} sees the report`, r.status === 200 && r.text.includes("TEST option C is also true"), r.status); }
+    // ---- everything else is refused ----
+    const closed = ["/admin/students", `/admin/students/${st.id}`, "/admin/students/export", "/admin/settings", "/admin/content", `/admin/content/mcqs/${q}`, "/admin/content/mcqs/import", "/admin/content/mcqs/import/template", "/admin/content/notes/new", `/admin/content/notes/${n}`, "/admin/check", `/admin/check/mcq/${q}`, "/admin/review/reports"];
+    const got = []; for (const p of closed) { const r = await V.get(p); if (r.status === 200 && !/NEXT_REDIRECT|NEXT_HTTP_ERROR_FALLBACK|not-here|Page not found/.test(r.text) || /cme\.live\.fivest|TEST review question/.test(r.text) && !p.includes("/review")) got.push(`${p} ${r.status}`); }
+    ok(`${closed.length} pages of students, payments, settings, team, editing, publishing, download and reports are all refused`, !got.length, got.join("; "));
+    // the superadmin's own forms, sent with the reviewer's sign-in
+    const pending = await mcq(id, "TEST waiting question", au); must(await svc.from("mcqs").update({ status: "waiting_for_checking" }).eq("id", pending).select("id"));
+    const check = (await B.get(`/admin/check/mcq/${pending}`)).text, publish = formWith(check, ">Publish<");
+    for (const p of [`/admin/check/mcq/${pending}`, "/admin", "/admin/review"]) await post(p, V, hidden(publish));
+    ok("the superadmin's Publish form sent by Student Review publishes nothing", !!publish && must(await svc.from("mcqs").select("status").eq("id", pending).single()).status === "waiting_for_checking");
+    const report = must(await svc.from("review_reports").select("id").eq("reviewer_id", sr.id).eq("status", "open").single()).id, close = formWith((await B.get("/admin/review/reports")).text, report);
+    await post("/admin/review", V, hidden(close));
+    ok("it cannot close its own report", must(await svc.from("review_reports").select("status").eq("id", report).single()).status === "open");
+    // the database, asked directly with its own sign-in
+    const db = createClient(URL_, ANON, { auth: { persistSession: false } }); must(await db.auth.signInWithPassword({ email: sr.email, password: PASS }));
+    await db.from("mcqs").update({ stem: "TEST changed" }).eq("id", q); await db.from("mcqs").update({ status: "published", reviewer_id: sr.id }).eq("id", pending); await db.from("notes").delete().eq("id", n);
+    const peek = await Promise.all([db.from("profiles").select("id").neq("id", sr.id), db.from("payments").select("id"), db.from("review_reports").select("id"), db.from("subscriptions").select("id")]);
+    ok("the database itself refuses: no edit, publish or delete; no other people, payments or reports", must(await svc.from("mcqs").select("stem").eq("id", q).single()).stem === "TEST review question" && must(await svc.from("mcqs").select("status").eq("id", pending).single()).status === "waiting_for_checking" && !!must(await svc.from("notes").select("id").eq("id", n).maybeSingle()) && peek.every((r) => r.error || !r.data.length), peek.map((r) => r.error?.code ?? r.data.length).join());
+    // ---- the author and the superadmin still work ----
+    const mine = await screen(A); await mine.open("/admin/review/reports"); await mine.press("Mark as done"); await mine.sleep(2500); ok("the author closes the report", must(await svc.from("review_reports").select("status,handled_by").eq("id", report).single()).handled_by === au.id);
+    for (const [who, S, list] of [["author", A, ["/admin", `/admin/content?topic=${id}`, `/admin/content/mcqs/${q}`]], ["superadmin", B, ["/admin", "/admin/students", "/admin/settings", `/admin/check/mcq/${pending}`, "/admin/review"]]]) { const bad = []; for (const p of list) { const r = await S.get(p); if (r.status !== 200) bad.push(`${p} ${r.status}`); } ok(`the ${who}'s screens still open`, !bad.length, bad.join()); }
+    await b.as(B); await b.open(`/admin/check/mcq/${pending}`); await b.press("Publish"); await b.until("!location.pathname.includes('/mcq/')"); ok("the superadmin still publishes", must(await svc.from("mcqs").select("status").eq("id", pending).single()).status === "published");
+    ok("no script error in the browser", !b.errors.length && !mine.errors.length, b.errors[0] ?? mine.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- search leads to the topic
+  async search() {
+    const word = "Quokka", secret = "xylophonic", au = await person("au", "author"), paid = await person("paid", "student", "monthly"), free = await person("free");
+    const id = await topic(`TEST ${word} reflex`), m = await notes(id, "master", `TEST ${word} master notes`, au, `TEST the ${secret} pathway is written only here`), r = await notes(id, "revision", `TEST ${word} revision notes`, au, "TEST short words"); await mcq(id, "TEST search question", au);
+    const [P, F] = [await enter(paid), await enter(free)], b = await screen(P);
+    for (const phone of [false, true]) {
+      const who = phone ? "phone" : "computer"; await b.size(phone ? 390 : 1440, phone ? 844 : 900, phone);
+      await b.open(`/search?q=${word.toLowerCase()}`);
+      ok(`${who}: the topic is the first result, with Open topic, both notes and its MCQs`, await b.js(`(() => { const s = document.querySelector('main section'), li = s?.querySelector('li'); return s?.getAttribute('aria-label') === 'Topics' && li.innerText.includes('${word} reflex') && /Open topic[\\s\\S]*Master[\\s\\S]*Revision[\\s\\S]*1 MCQ/.test(li.innerText) && li.getBoundingClientRect().top < innerHeight; })()`));
+      await b.shot(join(OUT, `search-${who}.webp`));
+      console.log("      first result:", await b.js("document.querySelector('.topic-hits li')?.innerText.replace(/\\s+/g, ' ')"));
+      await b.js("[...document.querySelectorAll('.topic-hits a')].find((a) => a.innerText.trim() === 'Open topic').click()"); await b.until(`location.pathname === '/topic/${id}' && !document.querySelector('.sk')`); await b.sleep(900);
+      ok(`${who}: the topic opens with its notes and MCQs on the first screen`, await b.js(`(() => { const seen = (h) => [...document.querySelectorAll('main a')].some((a) => a.getAttribute('href')?.startsWith(h) && a.getBoundingClientRect().top < innerHeight && a.getClientRects().length); return seen('/read/note/${m}') && seen('/qbank/start?topic=${id}'); })()`));
+      await b.shot(join(OUT, `topic-${who}.webp`));
+      ok(`${who}: nothing slides sideways`, await b.js("document.documentElement.scrollWidth <= innerWidth"));
+    }
+    const timed = async (path) => { const all = []; for (let i = 0; i < 7; i++) { const t = performance.now(); await P.get(path); all.push(Math.round(performance.now() - t)); } return all.sort((x, y) => x - y)[3]; };
+    const found = await timed(`/search?q=${word}`), list = await timed("/notes"); // the line to the database sets both; search must not add much to it
+    ok("search is about as quick as the Notes list on the same line (median)", found < list * 1.5, `search ${found} ms, Notes ${list} ms`);
+    const byText = (await P.get(`/search?q=${secret}`)).text; ok("paid: words inside the notes lead to the topic and the note", byText.includes(`/topic/${id}`) && byText.includes(`/read/note/${m}`) && byText.includes("pathway is written"));
+    // ---- Free: locked content does not come through ----
+    const t = (await F.get(`/search?q=${word}`)).text, inside = (await F.get(`/search?q=${secret}`)).text;
+    ok("free: the topic shows, its notes and MCQs are locks to the plans, with no way in", t.includes(`/topic/${id}`) && !t.includes(`/read/note/${m}`) && !t.includes(`/read/note/${r}`) && !t.includes(`/qbank/start?topic=${id}`) && t.includes("lock-chip"));
+    ok("free: words from inside locked notes find nothing and show nothing", !inside.includes("pathway is written") && !inside.includes(`/read/note/${m}`) && inside.includes("Nothing found"));
+    ok("free: the topic page and the note address do not open the locked notes", !(await F.get(`/topic/${id}`)).text.includes(`/read/note/${m}`) && !/pdf-wrap|X-Amz-Signature/.test((await F.get(`/read/note/${m}`)).text));
+    ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- reading on where one stopped: Tutor Mode, search, two devices
+  async resume() {
+    const au = await person("au", "author"), st = await person("st", "student", "monthly"), id = await topic("TEST Numbat topic"), n = await notes(id, "master", "TEST Numbat notes", au, "TEST numbat words"); await mcq(id, "TEST numbat question", au);
+    const L = await enter(st), lap = await screen(L), Ph = await enter(st, { phone: true }), phone = await screen(Ph, true);
+    const rows = async () => must(await svc.from("note_positions").select("page,part,updated_at").eq("student_id", st.id).eq("note_id", n));
+    const saved = async (page) => { for (let i = 0; i < 30; i++) { const r = (await rows())[0]; if (r?.page === page) return true; await new Promise((x) => setTimeout(x, 300)); } return false; };
+    const DOC = "(document.querySelector('iframe.notes-frame')?.contentDocument ?? document)";
+    /** The page that fills most of the reading area. */
+    const at = (b) => b.js(`(() => { const d = ${DOC}, h = d.defaultView.innerHeight; let best = 0, page = 0; d.querySelectorAll('.pdf-page').forEach((p, i) => { const r = p.getBoundingClientRect(), seen = Math.min(r.bottom, h) - Math.max(r.top, 0); if (seen > best) { best = seen; page = i + 1; } }); return page; })()`);
+    const read = async (b, page) => { await b.js(`${DOC}.querySelectorAll('.pdf-page')[${page - 1}].scrollIntoView({ block: 'start', behavior: 'instant' })`); await b.sleep(200); await b.js(`(() => { const d = ${DOC}, p = d.querySelectorAll('.pdf-page')[${page - 1}]; let el = p.parentElement; while (el && !(el.scrollHeight > el.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; (el ?? d.defaultView).scrollBy({ top: p.getBoundingClientRect().height * 0.3, behavior: 'instant' }); })()`); return saved(page); };
+    const ready = (b) => b.until(`${DOC}.querySelectorAll('.pdf-page').length > 1 && ${DOC}.querySelector('.textLayer span')`, 60000).then(() => b.sleep(1500));
+    const notesRoute = async (b) => { await b.open(`/read/note/${n}`); await ready(b); };
+    const tutor = async (b) => { await b.open(`/qbank/start?topic=${id}&mode=tutor`); await b.until("document.querySelector('.opts .opt')"); if (!(await b.press("Open notes"))) await b.js("[...document.querySelectorAll('button')].find((x) => /open notes|^notes$/i.test(x.innerText.trim()))?.click()"); await b.until("document.querySelector('iframe.notes-frame')?.hasAttribute('data-ready')", 60000); await ready(b); };
+    const search = async (b) => { await b.open("/search?q=numbat"); await b.js(`document.querySelector('.topic-hits a[href="/read/note/${n}"]').click()`); await b.until("location.pathname.startsWith('/read/note/')"); await ready(b); };
+
+    await notesRoute(lap); ok("first opening starts at page 1", (await at(lap)) === 1); ok("Notes, laptop: page 3 is saved while reading", await read(lap, 3));
+    await tutor(lap); ok("Tutor Mode, laptop: the notes open at page 3, where the Notes section left them", (await at(lap)) === 3, await at(lap));
+    ok("Tutor Mode, laptop: page 7 is saved", await read(lap, 7));
+    ok("one saved place for this note, not two", (await rows()).length === 1);
+    await search(lap); ok("from search, laptop: page 7, where Tutor Mode left it", (await at(lap)) === 7, await at(lap));
+    await notesRoute(lap); ok("Notes, laptop: page 7", (await at(lap)) === 7, await at(lap));
+    await search(phone); ok("from search, phone: page 7 of the laptop", (await at(phone)) === 7, await at(phone));
+    ok("phone reads on to page 11", await read(phone, 11));
+    await tutor(phone); ok("Tutor Mode, phone: page 11", (await at(phone)) === 11, await at(phone)); await phone.shot(join(OUT, "resume-tutor-phone.webp"));
+    await tutor(lap); ok("Tutor Mode, laptop again: page 11 of the phone", (await at(lap)) === 11, await at(lap));
+    // ---- a laptop tab that stays open while the phone goes back to a place the laptop had already seen ----
+    await notesRoute(lap); await read(lap, 5); await lap.js("document.querySelector('.crumbs a[href=\"/notes\"]').click()"); await lap.until("location.pathname === '/notes'"); await lap.sleep(800);
+    await notesRoute(phone); await read(phone, 11);
+    await lap.js(`(document.querySelector('a[href="/read/note/${n}"]') ?? Object.assign(document.body.appendChild(document.createElement('a')), { href: '/read/note/${n}' })).click()`); await lap.until(`location.pathname.includes('${n}') && document.querySelector('.pdf-wrap')`); await ready(lap);
+    ok("a laptop tab left open: it goes where the phone is now, also when it has been there before", (await at(lap)) === 11, await at(lap));
+    // ---- the open tab went back to the start itself once; later the phone does the same ----
+    await notesRoute(lap); await lap.click(".read-place button"); await lap.sleep(2500); await read(lap, 5); await lap.js("document.querySelector('.crumbs a[href=\"/notes\"]').click()"); await lap.until("location.pathname === '/notes'"); await lap.sleep(800);
+    await notesRoute(phone); await read(phone, 9); await phone.click(".read-place button"); await phone.sleep(2500); await saved(1);
+    await lap.js(`(document.querySelector('a[href="/read/note/${n}"]') ?? Object.assign(document.body.appendChild(document.createElement('a')), { href: '/read/note/${n}' })).click()`); await lap.until(`location.pathname.includes('${n}') && document.querySelector('.pdf-wrap')`); await ready(lap);
+    ok("a laptop tab left open also follows the phone back to the start", (await at(lap)) === 1, await at(lap));
+    await read(phone, 11);
+    // ---- Back to start ----
+    await notesRoute(phone); await phone.click(".read-place button"); await phone.sleep(2500); ok("Back to start goes to page 1 and is kept", (await at(phone)) === 1 && (await saved(1)), JSON.stringify(await rows()));
+    await lap.open("/notes"); await tutor(lap); ok("after that, Tutor Mode on the laptop starts at page 1", (await at(lap)) === 1, await at(lap));
+    await search(lap); ok("and so does search", (await at(lap)) === 1, await at(lap));
+    ok("no script error in either browser", !lap.errors.length && !phone.errors.length, lap.errors[0] ?? phone.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- the superadmin's student preview
+  async preview() {
+    const boss = await person("boss", "superadmin"), au = await person("au", "author"), sr = await person("sr", "student_review");
+    const id = await topic("TEST Bilby topic"), n = await notes(id, "master", "TEST Bilby notes", au, "TEST bilby words"), q = await mcq(id, "TEST bilby question", au);
+    const waiting = await mcq(id, "TEST bilby waiting", au); must(await svc.from("mcqs").update({ status: "waiting_for_checking" }).eq("id", waiting).select("id"));
+    const [B, A, V] = [await enter(boss), await enter(au), await enter(sr)], b = await screen(B);
+    const trail = async () => Object.fromEntries(await Promise.all([["quiz_sessions", "student_id"], ["attempts", "student_id"], ["note_positions", "student_id"], ["topic_progress", "student_id"], ["daily_activity", "student_id"], ["bookmarks", "student_id"], ["payments", "student_id"], ["subscriptions", "student_id"], ["mock_sessions", "student_id"]].map(async ([t, c]) => [t, (await svc.from(t).select("*", { count: "exact", head: true }).eq(c, boss.id)).count])));
+    const before = await trail(), bar = () => b.js("document.querySelector('.preview-bar')?.innerText.replace(/\\s+/g, ' ') ?? ''");
+    for (const plan of ["free", "monthly", "yearly"]) {
+      const Plan = plan[0].toUpperCase() + plan.slice(1);
+      await b.open("/admin"); await b.js(`[...document.querySelectorAll('button[name="plan"]')].find((x) => x.value === '${plan}').click()`); await b.until("document.querySelector('.preview-bar')"); await b.sleep(900);
+      ok(`${plan}: the student dashboard opens under a banner that names the plan and has an exit`, new RegExp(`Preview: ${Plan} student[\\s\\S]*Exit preview`).test(await bar()), await bar()); await b.shot(join(OUT, `preview-${plan}.webp`));
+      B.jar.cme_preview = `${plan}.${boss.id}`;
+      const [plans, topicPage, note] = [(await B.get("/plans")).text, (await B.get(`/topic/${id}`)).text, (await B.get(`/read/note/${n}`)).text];
+      ok(`${plan}: the notes are ${plan === "free" ? "locked" : "open"}, as for a ${Plan} student`, plan === "free" ? !topicPage.includes(`/read/note/${n}`) && !/X-Amz-Signature|test\.pdf/.test(note) : topicPage.includes(`/read/note/${n}`) && /test\.pdf/.test(note));
+      ok(`${plan}: the banner stands on plans and notes too`, plans.includes("preview-bar") && note.includes("preview-bar"));
+      // ---- nothing changes ----
+      await b.open(`/read/note/${n}`); if (plan !== "free") { await b.until("document.querySelector('.textLayer span')", 60000); await b.js("document.querySelectorAll('.pdf-page')[4].scrollIntoView()"); await b.sleep(2500); }
+      await b.open(`/qbank/start?topic=${id}&mode=tutor`); ok(`${plan}: starting a quiz starts nothing`, await b.until("location.pathname === '/qbank'"), await b.js("location.pathname"));
+      await B.get("/qbank/review/retry"); await B.get("/plans/pay?plan=monthly&code=TESTCODE");
+      const tries = [];
+      for (const [path, init] of [["/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: n, page: 3, part: 0.2 }) }], [`/topic/${id}`, { method: "POST", headers: { "next-action": "0".repeat(40), "content-type": "text/plain" }, body: "[]" }], ["/plans/pay?plan=monthly", { method: "POST", body: new URLSearchParams({ a: "1" }) }], ["/login", { method: "POST", headers: { "next-action": "0".repeat(40), "content-type": "text/plain" }, body: "[]" }], ["/welcome", { method: "POST", body: new URLSearchParams({ a: "1" }) }], ["/admin/check", { method: "PUT" }], [`/admin/check/mcq/${waiting}`, { method: "DELETE" }]]) {
+        const r = await fetch(BASE + path, { ...init, redirect: "manual", headers: { cookie: B.hdr(), ...init.headers } }); await r.arrayBuffer(); if (r.status !== 403) tries.push(`${init.method} ${path} ${r.status}`); }
+      ok(`${plan}: every attempt to send something is refused by the server`, !tries.length, tries.join("; "));
+      const admin = await B.get("/admin"); ok(`${plan}: the admin panel is closed until the preview is left`, admin.status >= 300 && admin.status < 400 || /NEXT_REDIRECT/.test(admin.text), admin.status);
+      await b.open("/"); await b.js("[...document.querySelectorAll('.preview-bar a')].find((a) => a.innerText.includes('Exit')).click()"); ok(`${plan}: Exit preview leads back to the admin panel`, await b.until("location.pathname === '/admin' && !document.querySelector('.preview-bar')")); delete B.jar.cme_preview;
+    }
+    // the database, asked directly by the previewing superadmin
+    const db = createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { "x-cme-preview": "free" } } }); must(await db.auth.signInWithPassword({ email: boss.email, password: PASS }));
+    await db.from("mcqs").update({ status: "published", reviewer_id: boss.id }).eq("id", waiting);
+    ok("the database treats the previewing superadmin as a student: no publishing, no other people", must(await svc.from("mcqs").select("status").eq("id", waiting).single()).status === "waiting_for_checking" && !((await db.from("profiles").select("id").neq("id", boss.id)).data ?? []).length);
+    ok("after three previews the account has no new attempt, session, place, progress, bookmark or payment", JSON.stringify(await trail()) === JSON.stringify(before), JSON.stringify(await trail()));
+    ok("and the superadmin works as before", (await B.get("/admin/students")).status === 200);
+    // ---- nobody else ----
+    for (const [who, S, u] of [["author", A, au], ["Student Review", V, sr]]) {
+      const status = await post("/admin/student-preview", S, { plan: "yearly" }), jar = (await fetch(`${BASE}/admin/student-preview`, { method: "POST", body: new URLSearchParams({ plan: "yearly" }), headers: { cookie: S.hdr() }, redirect: "manual" })).headers.getSetCookie().join();
+      S.jar.cme_preview = `yearly.${u.id}`; const page = await S.get("/");
+      ok(`${who}: cannot start the preview, and a forged cookie does nothing`, !/cme_preview=yearly/.test(jar) && !page.text.includes("preview-bar"), `${status} ${page.status}`); delete S.jar.cme_preview;
+    }
+    ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+};
+
+try {
+  if (!parts[PART]) throw new Error("say which part: " + Object.keys(parts).join(" "));
+  await parts[PART]();
+} catch (e) { ok("the run finished", false, e.stack); }
+finally {
+  for (const b of browsers) await b.close().catch(() => {});
+  const ids = async (table) => (topics.length ? ((await svc.from(table).select("id").in("topic_id", topics)).data ?? []).map((x) => x.id) : []);
+  const [m, n, c] = [await ids("mcqs"), await ids("notes"), await ids("flashcards")], all = [...m, ...n, ...c], people = users.map((u) => u.id);
+  if (people.length) { await svc.from("review_reports").delete().in("reviewer_id", people); for (const t of ["quiz_sessions", "attempts", "note_positions", "topic_progress"]) await svc.from(t).delete().in("student_id", people); }
+  if (all.length) { await svc.from("content_edits").delete().in("target_id", all); await svc.from("content_chunks").delete().in("source_id", all); await svc.from("attempts").delete().in("mcq_id", m); await svc.from("mcq_options").delete().in("mcq_id", m); }
+  for (const t of ["flashcards", "notes", "mcqs", "topic_progress", "topics"]) if (topics.length) { const e = (await svc.from(t).delete().in(t === "topics" ? "id" : "topic_id", topics)).error; if (e) console.log("kept", t, e.message); }
+  for (const u of users) for (const o of (await s3.send(new ListObjectsV2Command({ Bucket: env.R2_BUCKET, Prefix: `uploads/${u.id}/` }))).Contents ?? []) keys.add(o.Key);
+  for (const Key of keys) if (Key) await s3.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key }));
+  for (const u of users) await rmUser(u);
+}
+console.log(BASE); done();

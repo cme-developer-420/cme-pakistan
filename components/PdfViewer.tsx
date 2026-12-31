@@ -10,7 +10,7 @@ import { NoteFile } from "./note-file";
 import type { StoredFile } from "@/lib/r2";
 
 /** A place in a note: the page, and how far down it (0 to 1). The same line on a laptop and on a phone. */
-export type Place = { page: number; part: number };
+export type Place = { page: number; part: number; at?: string }; // at: when the server saved it
 
 type Props = {
   file: StoredFile;      // short-lived link and device key, issued by the server after the plan check
@@ -56,8 +56,8 @@ function paint(box: HTMLElement, saved: string[]) {
 
 /** The newest place per note in this tab: going back inside the website shows a page that was made before the last save. */
 const newest = new Map<string, Place>();
-/** Places this tab was given or has sent. The server names another one: it was read further on another device, and that place counts. */
-const known = new Set<string>(), keyOf = (id: string, p: Place) => `${id} ${p.page} ${p.part.toFixed(3)}`;
+/** A place from the server counts when it was saved after the one this tab holds: it was read on since, here or on another device. */
+const later = (a: Place, b: Place) => !b.at || Date.parse(a.at ?? "") > Date.parse(b.at);
 /** The save on its way. The next one waits for it, so a slow old place never arrives after a newer one. */
 const saves = { last: Promise.resolve() };
 
@@ -93,16 +93,16 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
   useEffect(() => {
     if (!doc) return;
     let wait = 0, kept = opened.current ? newest.get(id) ?? first.current : first.current;
-    const given = first.current, from = given && !known.has(keyOf(id, given)) ? given : newest.get(id) ?? given;
-    if (given) known.add(keyOf(id, given)); if (from) newest.set(id, from);
+    const given = first.current, mine = newest.get(id), from = given && (!mine || later(given, mine)) ? given : mine ?? given;
+    if (from) newest.set(id, from);
     const send = (now = false) => { // now: the page is closing and cannot wait
-      clearTimeout(wait); wait = 0; const p = newest.get(id); if (!p || (kept && p.page === kept.page && Math.abs(p.part - kept.part) < 0.003)) return;
-      kept = p; known.add(keyOf(id, p)); const post = () => fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: id, ...p }), keepalive: true }).then((r) => { if (!r.ok) kept = null; }, () => { kept = null; });
+      clearTimeout(wait); wait = 0; const p = newest.get(id); if (!source.startsWith("note:") || !p || (kept && p.page === kept.page && Math.abs(p.part - kept.part) < 0.003)) return;
+      kept = p; const post = () => fetch("/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: id, page: p.page, part: p.part }), keepalive: true }).then((r) => { if (!r.ok) kept = null; else { const now = newest.get(id), at = r.headers.get("x-saved-at"); if (now && at) now.at = at; } }, () => { kept = null; });
       saves.last = now ? post() : saves.last.then(post);
     };
     const here = (): Place | null => { const p = spot(line()); return p && { page: p.page, part: Math.round(p.part * 1000) / 1000 }; };
     const read = () => { if (compact && Math.abs((box.current?.scrollTop ?? 0) - held.current) < 2) return; const p = here(); if (!p) return; held.current = -1;
-      newest.set(id, p); setAt(p); clearTimeout(wait); wait = window.setTimeout(() => send(), 800);
+      newest.set(id, { ...p, at: newest.get(id)?.at }); setAt(p); clearTimeout(wait); wait = window.setTimeout(() => send(), 800);
     };
     const hidden = () => { if (document.visibilityState === "hidden" && wait) send(true); }, close = () => { if (wait) send(true); };
     const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
@@ -110,7 +110,7 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
     if (!opened.current && from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); const p = here() ?? from; kept = p; setAt(p); setResumed(p); }); // a big screen may show the end of a short note before reaching the line: opening it is not reading, so the saved place stays
     document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", close);
     return () => { document.removeEventListener("scroll", read, true); document.removeEventListener("fullscreenchange", screen); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", close); if (wait) send(); };
-  }, [box, doc, id, go, line, spot, compact]);
+  }, [box, doc, id, go, line, spot, compact, source]);
 
   return { at, resumed: resumed?.page === at.page && Math.abs(resumed.part - at.part) < 0.03, toStart: () => go({ page: 1, part: 0 }), hold };
 }
@@ -214,6 +214,7 @@ export function PdfViewer({ file, aiLocked, source, start, compact, saved, onHig
   useEffect(() => {
     const el = box.current; if (!el) return;
     const onUp = () => {
+      if (source.startsWith("review:")) return; // a team reader: no highlights and no AI
       const sel = window.getSelection(); const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
       if (!sel || !text || text.length < 3 || !el.contains(sel.anchorNode)) return setAsk(null);
       const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
@@ -221,7 +222,7 @@ export function PdfViewer({ file, aiLocked, source, start, compact, saved, onHig
     };
     el.addEventListener("mouseup", onUp); el.addEventListener("touchend", onUp);
     return () => { el.removeEventListener("mouseup", onUp); el.removeEventListener("touchend", onUp); };
-  }, [half]);
+  }, [half, source]);
 
   const opening = !doc && (error || lost
     ? <div className="card empty"><h2>This file could not be opened</h2><p>Check your connection, then load it again.</p><button className="btn-primary" onClick={() => { setError(false); setLost(false); setAgain((x) => x + 1); router.refresh(); }}>Load again</button></div>

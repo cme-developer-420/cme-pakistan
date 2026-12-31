@@ -11,7 +11,7 @@ import { addSupportNote, grantPlan, resetDevices, setSuspended } from "../action
 const pkt = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 
 export default async function StudentDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; granted?: string }> }) {
-  await requireAdmin(["operations", "superadmin"]);
+  await requireAdmin(["superadmin"]);
   const { id } = await params; const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = createAdminClient();

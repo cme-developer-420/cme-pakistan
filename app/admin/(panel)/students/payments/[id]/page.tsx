@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 /** Screenshot + transaction ID + amount side by side; the screenshot only through a 5-minute signed link. */
 export default async function PaymentCheck({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
-  await requireAdmin(["operations", "superadmin"]);
+  await requireAdmin(["superadmin"]);
   const { id } = await params; const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = createAdminClient();

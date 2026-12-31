@@ -1,6 +1,6 @@
 // Import goes straight to Check & Publish, "Publish all", one waiting change per item, no length limits, and the AI Tutor
 // button in Tutor Mode. TEST accounts and TEST rows in a TEST topic only, all removed again with their files.
-//   node --experimental-strip-types scripts/live-publish.mjs          (local server on port 3000)
+//   node --experimental-strip-types scripts/live-publish.mjs          (local server on port 3000; BASE=https://... checks the live site)
 // The real team's waiting items are on the same list: before every press of "Publish all" everything that is not of this
 // run is taken out of the form, and the run stops if that does not hold.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { env } from "./live-env.mjs";
 import { BASE, Session, done, mkUser, ok, openBrowser, rmUser, svc, testId } from "./live-lib.mjs";
 import { makeDocx, question } from "./make-docx.mjs";
 
-if (!BASE.includes("localhost")) throw new Error("local only");
+const HOST = BASE.includes("localhost") ? "" : "live-"; // screenshots of a live run keep their own names
 const OUT = join("docs", "publish-2026-12-30"); mkdirSync(OUT, { recursive: true });
 const s3 = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
@@ -97,7 +97,7 @@ try {
   ok("twelve listed; nothing opened: refused", r.listed === 12 && /at least 3/i.test(r.url) && (await ours()).every((x) => x.status === W), r.url);
   for (const q of qs.slice(0, 2)) await b.open(`/admin/check/mcq/${q.id}`); r = await publishAll(all);
   ok("two opened: still refused", /you opened 2/.test(r.url) && (await ours()).every((x) => x.status === W), r.url);
-  await b.open(`/admin/check/mcq/${qs[2].id}`); await b.open("/admin/check"); await b.shot(join(OUT, "check-publish-all.webp"));
+  await b.open(`/admin/check/mcq/${qs[2].id}`); await b.open("/admin/check"); await b.shot(join(OUT, HOST + "check-publish-all.webp"));
   r = await publishAll(all);
   qs = await rows("mcqs", "id,status,stem,key_point,public_id,reviewer_id");
   ok("three opened: one press publishes all ten questions, the notes and the flashcard", (await ours()).every((x) => x.status === "published") && /all=12/.test(r.url) && !/not=/.test(r.url), r.url);
@@ -111,21 +111,21 @@ try {
   await b.js("document.querySelectorAll('.opts .opt')[1].click()"); await b.until("document.querySelector('.key-point')"); await b.sleep(1500);
   const shown = await b.js("document.querySelector('.runner-main').textContent");
   ok("the student reads all of it: stem, option, explanation, why-others-wrong, key point", ["stem", "option", "explanation", "why", ...(open26 ? ["key"] : [])].every((k) => shown.includes(`END-${k}`)));
-  ok("no sideways scrolling with the long texts", await b.js("document.documentElement.scrollWidth <= innerWidth")); await b.shot(join(OUT, "student-long-texts.webp"), true);
+  ok("no sideways scrolling with the long texts", await b.js("document.documentElement.scrollWidth <= innerWidth")); await b.shot(join(OUT, HOST + "student-long-texts.webp"), true);
 
   // ---- the doctor button: corner with notes closed, top bar with notes open, gliding between ----
   await b.open(`/session/${(await b.js("location.pathname")).split("/").pop()}`); await b.until("document.querySelector('.doctor')"); await b.sleep(1000);
   const spot = () => b.js("(() => { const r = document.querySelector('.doctor').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), fromRight: Math.round(innerWidth - r.right), fromBottom: Math.round(innerHeight - r.bottom) }; })()");
   const glide = async (press) => { await b.js("(() => { window.__d = []; const t0 = performance.now(); const f = () => { const r = document.querySelector('.doctor').getBoundingClientRect(); __d.push(Math.round(r.y)); if (performance.now() - t0 < 1500) requestAnimationFrame(f); }; requestAnimationFrame(f); })()"); await b.js(press); await b.sleep(1700); const d = await b.js("window.__d"), steps = new Set(d).size, jump = Math.max(0, ...d.map((v, i) => Math.abs(v - (d[i - 1] ?? v)))); return { steps, jump, way: Math.abs(d.at(-1) - d[0]) }; };
-  const closed = await spot(); await b.shot(join(OUT, "doctor-notes-closed.webp"));
+  const closed = await spot(); await b.shot(join(OUT, HOST + "doctor-notes-closed.webp"));
   const up = await glide("[...document.querySelectorAll('.notes-closed button')].find((x) => x.getClientRects().length).click()"); await b.until("document.querySelector('.notes-frame[data-ready]')", 60000); await b.sleep(1500);
-  const open = await spot(); await b.shot(join(OUT, "doctor-notes-open.webp"));
+  const open = await spot(); await b.shot(join(OUT, HOST + "doctor-notes-open.webp"));
   const down = await glide("document.querySelector('[aria-label=\"Close notes\"]').click()"); const again = await spot();
   ok("notes closed: bottom right corner", closed.fromRight <= 20 && closed.fromBottom <= 80 && closed.w === 68, JSON.stringify(closed));
   ok("notes open: in the top bar", open.y <= 20 && open.w === 48, JSON.stringify(open));
   ok("closing the notes brings it back to the same corner", JSON.stringify(again) === JSON.stringify(closed), JSON.stringify(again));
   ok("it glides both ways, no jump", [up, down].every((g) => g.way > 300 && g.steps >= 8 && g.jump < g.way / 2), JSON.stringify({ up, down }));
-  await b.motion("reduce"); const still = await glide("[...document.querySelectorAll('.notes-closed button')].find((x) => x.getClientRects().length).click()"); ok("reduced motion: it moves at once", still.steps <= 3, JSON.stringify(still)); await b.motion("no-preference");
+  await b.motion("reduce"); const still = await glide("[...document.querySelectorAll('.notes-closed button')].find((x) => x.getClientRects().length).click()"); ok("reduced motion: it moves at once", still.way > 300 && still.steps <= 3, JSON.stringify(still)); await b.motion("no-preference");
 
   // ---- the same item changed twice: one waiting change ----
   const changed = qs[4].id, edit = { ...one, id: changed, intent: "submit" };

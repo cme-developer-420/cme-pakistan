@@ -38,8 +38,8 @@ export default async function ReviewItem({ params, searchParams }: { params: Pro
     authorId = e.author_id; status = e.status === "waiting_for_checking" ? "waiting_for_checking" : e.status;
     const p = e.payload as { key_point?: string | null; new_image_key?: string | null; remove_image?: boolean; new_explanation_image_key?: string | null; remove_explanation_image?: boolean; stem?: string; options?: Opt[]; title?: string; kind?: NoteKind; topic_id?: string; r2_key?: string; page_count?: number; file?: string };
     if (p.options) { // the changed question with the pictures it will have
-      const { data: m } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key").eq("id", e.target_id).maybeSingle();
-      const row = { stem: p.stem ?? "", key_point: p.key_point, image_r2_key: p.new_image_key ?? (p.remove_image ? null : m?.image_r2_key), explanation_image_r2_key: p.new_explanation_image_key ?? (p.remove_explanation_image ? null : m?.explanation_image_r2_key) };
+      const { data: m } = await db.from("mcqs").select("image_r2_key, explanation_image_r2_key, formatted").eq("id", e.target_id).maybeSingle();
+      const row = { formatted: m?.formatted, stem: p.stem ?? "", key_point: p.key_point, image_r2_key: p.new_image_key ?? (p.remove_image ? null : m?.image_r2_key), explanation_image_r2_key: p.new_explanation_image_key ?? (p.remove_explanation_image ? null : m?.explanation_image_r2_key) };
       body = <div className="card"><McqPreview {...(await mcqPreview(row, p.options))} /></div>;
     } else {
       const [{ data: n }, topics] = await Promise.all([db.from("notes").select("title,kind,topic_id,page_count,r2_key").eq("id", e.target_id).maybeSingle(), topicOptions()]);

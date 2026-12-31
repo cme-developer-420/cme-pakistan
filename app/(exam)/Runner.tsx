@@ -8,6 +8,7 @@ import { answerTutor, finishSession, reportMcq, savePracticeAnswer, setMark, tog
 import { saveMockAnswer, submitMock } from "@/lib/student/mock-actions";
 import { Icon } from "@/components/Icon";
 import { McqOptions, McqPicture } from "@/components/McqOptions";
+import { Rich } from "@/components/Rich";
 import { openTutor } from "@/components/TutorPanel";
 import { useLeaveGuard } from "./useLeaveGuard";
 
@@ -185,7 +186,7 @@ export function Runner(p: RunnerProps) {
         {reporting && (
           <form className="form report" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); sendReport(async () => { const r = await reportMcq(q.id, String(f.get("reason"))); setMsg(r.error ?? ""); if (r.ok) { setReporting(false); say(`We have your report on ${q.publicId}`); } }); }}>
             <label>{`What is wrong with ${q.publicId}?`}<textarea name="reason" required maxLength={1000} rows={3} /></label><SubmitButton className="btn" busy="Sending…" waiting={reported}>Send report</SubmitButton></form>)}
-        <p className="q-stem">{q.stem}</p>
+        {q.rich ? <Rich className="q-stem" blocks={q.rich} /> : <p className="q-stem">{q.stem}</p>}
         {q.image && <McqPicture className="q-img" pic={q.image} alt="Figure for this question" />}
         <McqOptions key={q.id} options={q.options} chosen={chosen} answer={rev?.key} waiting={isTutor && saving === "saving"} onChoose={choose} />
         {isTutor && !rev && saving === "saving" && answers[q.id]?.o && <p className="muted small" role="status">Checking your answer</p>}

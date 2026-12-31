@@ -30,8 +30,8 @@ export async function openNote(noteId: string): Promise<Readable> {
 }
 
 /** Where this student stopped in a note, on whichever device (RLS: own rows only). */
-export async function stoppedAt(noteId: string): Promise<{ page: number; part: number } | null> {
-  const { data } = await (await createClient()).from("note_positions").select("page, part").eq("note_id", noteId).maybeSingle();
+export async function stoppedAt(noteId: string): Promise<{ page: number; part: number; at: string } | null> {
+  const { data } = await (await createClient()).from("note_positions").select("page, part, at:updated_at").eq("note_id", noteId).maybeSingle();
   return data;
 }
 

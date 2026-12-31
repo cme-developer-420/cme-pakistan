@@ -1,10 +1,10 @@
-// Usage: node scripts/make-admin.mjs <email> <author|reviewer|operations|superadmin|student>
+// Usage: node scripts/make-admin.mjs <email> <author|reviewer|student_review|superadmin|student>
 // Run by Faizan on his laptop (uses .env.local). First superadmin must be set this way.
 import { createClient } from "@supabase/supabase-js";
 import { env } from "./live-env.mjs";
 const [email, role] = process.argv.slice(2);
-if (!email || !["author", "reviewer", "operations", "superadmin", "student"].includes(role)) {
-  console.error("Usage: node scripts/make-admin.mjs <email> <author|reviewer|operations|superadmin|student>"); process.exit(1);
+if (!email || !["author", "reviewer", "student_review", "superadmin", "student"].includes(role)) {
+  console.error("Usage: node scripts/make-admin.mjs <email> <author|reviewer|student_review|superadmin|student>"); process.exit(1);
 }
 const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const { data: list, error } = await db.auth.admin.listUsers({ perPage: 1000 });

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { PREVIEW_COOKIE, previewPlan } from "@/lib/auth/preview";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deviceIsActive } from "@/lib/auth/device";
@@ -10,10 +11,11 @@ export type Viewer = {
   id: string;
   email: string;
   name: string;
-  role: "student" | "author" | "reviewer" | "operations" | "superadmin";
+  role: "student" | "author" | "reviewer" | "student_review" | "superadmin";
   plan: Plan;
   year: string;
   hasCode: boolean; // an authenticator app is set up on this account
+  preview?: Plan; // a superadmin looking at the website as a student on this plan: nothing may be saved
 };
 
 /**
@@ -46,9 +48,11 @@ export const requireViewer = cache(async function requireViewer(): Promise<Viewe
     await supabase.auth.signOut({ scope: "local" }); // the device that was replaced, not the one that took its place
     redirect("/login?error=device_signed_out");
   }
+  const preview = profile.role === "superadmin" ? previewPlan((await cookies()).get(PREVIEW_COOKIE)?.value, id) : null;
   return {
+    ...(preview && { preview }),
     id: data.user.id, email: data.user.email ?? "", name: profile.display_name,
-    role: profile.role, year: profile.year,
+    role: preview ? "student" : profile.role, year: profile.year,
     hasCode: !!data.user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified"),
     plan: (plan === "monthly" || plan === "yearly" ? plan : "free") as Plan,
   };

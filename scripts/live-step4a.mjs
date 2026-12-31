@@ -4,7 +4,7 @@ import { svc, ok, done, markTest, mkUser, rmUser, Session, totp } from "./live-l
 const users = []; let topicId;
 try {
   const student = await mkUser("student"); const author = await mkUser("author", "author");
-  const reviewer = await mkUser("reviewer", "reviewer"); const ops = await mkUser("ops", "operations"); const boss = await mkUser("boss", "superadmin");
+  const reviewer = await mkUser("reviewer", "reviewer"); const ops = await mkUser("ops", "superadmin"); const boss = await mkUser("boss", "superadmin");
   users.push(student, author, reviewer, ops, boss);
   const S = await new Session(student).signIn();
   for (const p of ["/admin", "/admin/content", "/admin/content/mcqs", "/admin/check", "/admin/students", "/admin/settings", "/admin/mfa"]) {
@@ -104,13 +104,13 @@ try {
   ok("settings change is in the audit log", sa.length >= 1);
   const O = await new Session(ops).signIn({ mfa: true });
   const sl = await O.get("/admin/students");
-  ok("operations sees Students list with signup details", sl.status === 200 && /TEST student/.test(sl.text) && /Test College/.test(sl.text));
+  ok("a superadmin sees Students list with signup details", sl.status === 200 && /TEST student/.test(sl.text) && /Test College/.test(sl.text));
   await O.submit(`/admin/students/${student.id}`, 'name="days"', { plan: "monthly", days: "30", reason: "TEST offline payment" });
   const { data: g } = await svc.from("subscriptions").select("plan,reason,granted_by").eq("student_id", student.id);
   ok("manual plan grant (reason logged, granted_by set)", g?.length === 1 && g[0].granted_by === ops.id && g[0].reason === "TEST offline payment");
   await O.submit(`/admin/students/${student.id}`, 'name="suspend"', {});
   const { data: sp } = await svc.from("profiles").select("account_status").eq("id", student.id).single();
-  ok("operations suspends a student", sp.account_status === "suspended");
+  ok("a superadmin suspends a student", sp.account_status === "suspended");
   const sus = await S.get("/");
   ok("suspended student is refused immediately", sus.status >= 300 && /login/.test(sus.loc ?? ""));
 } finally {

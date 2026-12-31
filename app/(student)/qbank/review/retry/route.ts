@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 /** Wrong-only retry: a new session made of the questions the student last got wrong. */
 export async function GET(req: NextRequest) {
   const v = await requireViewer();
+  if (v.preview) return NextResponse.redirect(new URL("/qbank/review", req.url)); // starting a session saves one
   const mode = req.nextUrl.searchParams.get("mode") === "practice" ? "practice" : "tutor";
   const wrong = [...(await studentPools(v.id)).wrong];
   const { data } = wrong.length ? await (await createClient()).from("mcqs").select("id").in("id", wrong.slice(0, 500)) : { data: [] };

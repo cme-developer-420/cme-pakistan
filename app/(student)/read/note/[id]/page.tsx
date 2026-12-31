@@ -13,6 +13,6 @@ export default async function ReadNote({ params }: { params: Promise<{ id: strin
   void getCatalog(); // the shell needs it: read it while the note is checked
   const r = await openNote(id);
   if (r.state === "missing") notFound();
-  if (r.state === "open") await bumpActivity(viewer.id, "notes_opened");
+  if (r.state === "open" && !viewer.preview) await bumpActivity(viewer.id, "notes_opened");
   return <ReaderShell r={r} aiLocked={viewer.plan === "free"} source={`note:${id}`} />;
 }

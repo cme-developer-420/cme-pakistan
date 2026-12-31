@@ -6,25 +6,25 @@ import { createClient } from "@supabase/supabase-js";
 import { ANON, BASE, PASS, Session, URL_, done, lockUser, mkUser, ok, svc, testId, totp } from "./live-lib.mjs";
 
 const NIL = "00000000-0000-4000-8000-000000000000", users = [], T = (r) => r.text.replaceAll("<!-- -->", "");
-const W = ["author"], R = ["reviewer"], O = ["operations"]; // a superadmin opens all of them
-const PAGES = [["/admin", [...W, ...R, ...O]], ["/admin/content", [...W, ...R]], ["/admin/content/mcqs", [...W, ...R]], ["/admin/content/notes", [...W, ...R]], ["/admin/content/flashcards", [...W, ...R]], ["/admin/content/mocks", [...W, ...R]], ["/admin/content/removed", [...W, ...R]],
+const W = ["author"], R = ["reviewer"], O = ["student_review"]; // a superadmin opens all of them
+const PAGES = [["/admin", [...W, ...R]], ["/admin/review", O], ["/admin/review/reports", W], ["/admin/content", [...W, ...R]], ["/admin/content/mcqs", [...W, ...R]], ["/admin/content/notes", [...W, ...R]], ["/admin/content/flashcards", [...W, ...R]], ["/admin/content/mocks", [...W, ...R]], ["/admin/content/removed", [...W, ...R]],
   ["/admin/content/mcqs/new", W], ["/admin/content/mcqs/import", W], ["/admin/content/notes/new", W], ["/admin/content/flashcards/new", W], ["/admin/content/preview", R], ["/admin/check", R],
-  ["/admin/students", O], ["/admin/students?tab=payments", O], ["/admin/students?tab=promo", O], ["/admin/students/export", O], ["/admin/settings", []]];
+  ["/admin/students", []], ["/admin/students?tab=payments", []], ["/admin/students?tab=promo", []], ["/admin/students/export", []], ["/admin/settings", []]];
 const fields = (form) => [...form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)].map((m) => [m[1], (m[2] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&")]);
 const formOn = (html, match) => [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((f) => f.includes(match));
 
 try {
-  const [boss, author, reviewer, ops, student] = await Promise.all([["roles-boss", "superadmin"], ["roles-author", "author"], ["roles-reviewer", "reviewer"], ["roles-ops", "operations"], ["roles-student", "student"]].map(([t, r]) => mkUser(t, r))); users.push(boss, author, reviewer, ops, student);
+  const [boss, author, reviewer, ops, student] = await Promise.all([["roles-boss", "superadmin"], ["roles-author", "author"], ["roles-reviewer", "reviewer"], ["roles-ops", "student_review"], ["roles-student", "student"]].map(([t, r]) => mkUser(t, r))); users.push(boss, author, reviewer, ops, student);
   const [B, A, V, P] = await Promise.all([boss, author, reviewer, ops].map((u) => new Session(u).signIn({ mfa: true })));
-  const team = [["author", A, author], ["reviewer", V, reviewer], ["operations", P, ops]];
+  const team = [["author", A, author], ["reviewer", V, reviewer], ["student_review", P, ops]];
 
   // ---- every address ----
   const boss_ = await Promise.all(PAGES.map(async ([p]) => [p, (await B.get(p)).status])); ok(`superadmin: all ${PAGES.length} addresses open`, boss_.every(([, s]) => s === 200), boss_.filter(([, s]) => s !== 200).join(" "));
   for (const [role, s] of team) {
-    const got = await Promise.all(PAGES.map(async ([p, who]) => [p, (await s.get(p)).status, who.includes(role) ? 200 : 404])), bad = got.filter(([, a, b]) => a !== b);
+    const got = await Promise.all(PAGES.map(async ([p, who]) => [p, (await s.get(p)).status, who.includes(role) ? 200 : p === "/admin" && role === "student_review" ? 307 : 404])), bad = got.filter(([, a, b]) => a !== b);
     ok(`${role}: opens its own ${got.filter((x) => x[2] === 200).length} addresses, the other ${got.filter((x) => x[2] === 404).length} are "not found"`, !bad.length, bad.map((x) => x.join(" ")).join(" | "));
-    const home = T(await s.get("/admin")), links = [...new Set([...home.matchAll(/href="(\/admin[^"?#]*)/g)].map((m) => m[1]))], wrong = links.filter((l) => { const row = PAGES.find(([p]) => p === l); return row && !row[1].includes(role); });
-    ok(`${role}: the home page and menu link only to what this role may open`, links.length > 1 && !wrong.length && !/Last backup|Not set up yet/i.test(home), wrong.join(" "));
+    const home = T(await s.get(role === "student_review" ? "/admin/review" : "/admin")), links = [...new Set([...home.matchAll(/href="(\/admin[^"?#]*)/g)].map((m) => m[1]))], wrong = links.filter((l) => { const row = PAGES.find(([p]) => p === l); return row && !row[1].includes(role); });
+    ok(`${role}: the home page and menu link only to what this role may open`, links.length > 0 && !wrong.length && !/Last backup|Not set up yet/i.test(home), wrong.join(" "));
   }
 
   // ---- the forms of the others, replayed ----
@@ -34,9 +34,9 @@ try {
   const FORMS = [
     ["rename a topic", W, "/admin/content", 'aria-label="Name of TEST topic roles"', { title: "TEST topic roles HACKED", status: "hidden" }],
     ["publish", R, `/admin/check/mcq/${mcq}`, ">Publish<", {}],
-    ["give a plan", O, `/admin/students/${student.id}`, 'name="days"', { plan: "yearly", days: "365", reason: "TEST roles" }],
-    ["reset devices", O, `/admin/students/${student.id}`, "Reset devices", {}],
-    ["create a promo code", O, "/admin/students?tab=promo", "Create code", { code: "TESTROLESHACK", discount: "100", applies_to: "both", max_uses: "5", expires: "2027-12-31" }],
+    ["give a plan", [], `/admin/students/${student.id}`, 'name="days"', { plan: "yearly", days: "365", reason: "TEST roles" }],
+    ["reset devices", [], `/admin/students/${student.id}`, "Reset devices", {}],
+    ["create a promo code", [], "/admin/students?tab=promo", "Create code", { code: "TESTROLESHACK", discount: "100", applies_to: "both", max_uses: "5", expires: "2027-12-31" }],
     ["change the payment details", [], "/admin/settings", 'name="bank_details"', { bank_details: "HACKED", contact_number: "03000000000" }],
     ["give a role", [], "/admin/settings", 'name="email"', { email: student.email, role: "superadmin" }],
   ];
@@ -55,7 +55,7 @@ try {
   const [da, dv, dp, dn] = await Promise.all([rows(author), rows(reviewer), rows(ops), rows(author, false)]);
   ok("author, direct to the database: waiting content yes; payments, people, devices, log no", da.waiting === 1 && !da.payments && !da.people && !da.devices && !da.log, JSON.stringify(da));
   ok("reviewer, direct to the database: the same", dv.waiting === 1 && !dv.payments && !dv.people && !dv.devices && !dv.log, JSON.stringify(dv));
-  ok("operations, direct to the database: people yes; unpublished content and log no", dp.people > 0 && !dp.waiting && !dp.log, JSON.stringify(dp));
+  ok("student review, direct to the database: no people, payments, devices, unpublished content or log", !dp.people && !dp.payments && !dp.devices && !dp.waiting && !dp.log, JSON.stringify(dp));
   ok("author without the code, direct to the database: nothing at all", Object.values(dn).every((x) => !x), JSON.stringify(dn));
 
   // ---- nobody publishes their own work ----
@@ -64,7 +64,7 @@ try {
 
   // ---- the team list and changing a role ----
   let r = await B.get("/admin/settings"); const list = T(r).match(/<ul class="team">[\s\S]*?<\/ul>/)?.[0] ?? "", shut = (await svc.from("profiles").select("id").neq("role", "student").neq("account_status", "active")).data.map((x) => x.id), mails = (await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.filter((u) => shut.includes(u.id)).map((u) => u.email);
-  ok("team list: every open member with name, email and role; no closed account", [[boss, "Superadmin"], [author, "Author"], [reviewer, "Reviewer"], [ops, "Operations"]].every(([u, n]) => { const li = list.split("<li").find((x) => x.includes(u.email)); return li?.includes(`TEST ${u.email.split(".")[2]}`) && li.includes(n); }) && !mails.some((m) => list.includes(m)), `${shut.length} closed accounts not listed`);
+  ok("team list: every open member with name, email and role; no closed account", [[boss, "Superadmin"], [author, "Author"], [reviewer, "Reviewer"], [ops, "Student Review"]].every(([u, n]) => { const li = list.split("<li").find((x) => x.includes(u.email)); return li?.includes(`TEST ${u.email.split(".")[2]}`) && li.includes(n); }) && !mails.some((m) => list.includes(m)), `${shut.length} closed accounts not listed`);
   ok("Settings: no backup line and nothing in its place", !/backup/i.test(T(r)));
   const role = async () => (await svc.from("profiles").select("role").eq("id", student.id).single()).data.role;
   r = await B.submit("/admin/settings", 'name="email"', { email: student.email, role: "author", code: "000000" }); ok("a role with a wrong code: refused", (await role()) === "student" && /not correct/.test(r.text));

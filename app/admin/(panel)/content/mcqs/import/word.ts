@@ -11,6 +11,7 @@ import { stemHash } from "@/lib/admin/import";
 import { fileFrom } from "@/lib/admin/parts";
 import type { Shown } from "@/lib/admin/preview";
 import { parseMcqs, type WordMcq } from "@/lib/admin/word";
+import { answered } from "@/lib/rich";
 import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/admin";
 import { r2Configured, r2Delete } from "@/lib/r2";
@@ -70,8 +71,8 @@ export async function importWord(_: WordState, fd: FormData): Promise<WordState>
 
   if (fd.get("intent") !== "import") return {
     topic, found: await Promise.all(list.map(async (q) => ({
-      name: q.name, problems: q.problems, stem: q.stem, image: await small(q.drawn.stem), options: q.options.map((o) => ({ id: o.label, label: o.label, text: o.text })),
-      answer: { correctId: q.correct, explanations: Object.fromEntries(q.options.map((o) => [o.label, o.explanation])), image: await small(q.drawn.why), keyPoint: q.keyPoint || undefined },
+      name: q.name, problems: q.problems, stem: q.stem, rich: q.formatted.stem, image: await small(q.drawn.stem), options: q.options.map((o) => ({ id: o.label, label: o.label, text: o.text, rich: q.formatted.o?.[o.label]?.text })),
+      answer: { correctId: q.correct, explanations: Object.fromEntries(q.options.map((o) => [o.label, o.explanation])), image: await small(q.drawn.why), keyPoint: q.keyPoint || undefined, rich: answered(q.formatted, q.keyPoint, q.options.map((o) => ({ ...o, id: o.label }))) },
     }))),
   };
 
@@ -87,7 +88,7 @@ export async function importWord(_: WordState, fd: FormData): Promise<WordState>
     if (e0) throw e0;
     batch = b.id;
     const rows = good.map((q, i) => ({ q, id: randomUUID(), at: new Date(began + i).toISOString() })); // one after the other, so lists keep the order of the document
-    const { error: e1 } = await db.from("mcqs").insert(rows.map(({ q, id, at }) => ({ id, topic_id: topic, stem: q.stem, key_point: q.keyPoint || null, image_r2_key: pics.get(q)![0], explanation_image_r2_key: pics.get(q)![1], author_id: me.id, status: "draft", import_batch_id: batch, created_at: at })));
+    const { error: e1 } = await db.from("mcqs").insert(rows.map(({ q, id, at }) => ({ id, topic_id: topic, stem: q.stem, key_point: q.keyPoint || null, formatted: q.formatted, image_r2_key: pics.get(q)![0], explanation_image_r2_key: pics.get(q)![1], author_id: me.id, status: "draft", import_batch_id: batch, created_at: at })));
     if (e1) throw e1;
     const { error: e2 } = await db.from("mcq_options").insert(rows.flatMap(({ q, id }) => q.options.map((o, i) => ({ ...o, mcq_id: id, position: i }))));
     // Whole only now: all of them go to Check & Publish together, as one batch.

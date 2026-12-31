@@ -58,7 +58,7 @@ every table, default deny. Indicative tables — keep names clear, add
 - `profiles` — id (auth user), display name, **WhatsApp number, college,
   university, year** (signup fields, locked 18 Dec 2026 night: Name,
   email, WhatsApp, college, university, year), role (student/author/
-  reviewer/operations/superadmin), created_at.
+  reviewer/student_review/superadmin), created_at.
 - `subscriptions` — student_id, plan (free/monthly/yearly), status,
   starts_at, ends_at, source payment_id. Current plan derived server-side.
 - `payments` — student_id, plan requested, amount, method (bank/easypaisa),

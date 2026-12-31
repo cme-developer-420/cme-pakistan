@@ -9,13 +9,13 @@ const SENTENCES: Record<string, string> = {
   "content.waiting_for_checking": "sent for checking", "content.draft": "moved back to draft",
   "settings.changed": "changed a setting", "payment.verified": "verified a payment", "payment.rejected": "rejected a payment",
   "plan.activated": "activated a plan", "team.role_changed": "changed a team role", "profile.access_changed": "changed access",
-  "team.device_remembered": "let a device skip the code for 30 days", "team.devices_forgotten": "made devices ask for the code again",
+  "team.device_remembered": "let a device skip the code for 30 days", "team.devices_forgotten": "made devices ask for the code again", "review.reported": "sent a review report", "team.preview_started": "previewed the website as a student",
 };
 const GUIDE: Record<AdminRole, string> = {
   superadmin: "Everything: students, payments, promo codes, content, publishing, settings and the team.",
   author: "Topics, notes, MCQs, mock exams and flashcards, and sending them for checking. Nothing else.",
   reviewer: "Reads the content, checks it and publishes what others wrote.",
-  operations: "Students, payments, devices and promo codes. No content, no settings.",
+  student_review: "Reads notes, MCQs and flashcards and reports whether they are right. Cannot change, publish or download anything.",
 };
 
 export default async function SettingsPage() {
@@ -42,7 +42,7 @@ export default async function SettingsPage() {
         <ContactForm s={s} />
         <section className="card" aria-label="Team members and roles">
           <h2>Team members and roles</h2>
-          <TeamForms team={team} roles={(["superadmin", "author", "reviewer", "operations"] as AdminRole[]).map((r) => [r, ROLE_NAME[r], GUIDE[r]])} />
+          <TeamForms team={team} roles={(["superadmin", "author", "reviewer", "student_review"] as AdminRole[]).map((r) => [r, ROLE_NAME[r], GUIDE[r]])} />
         </section>
 
         <section className="card">

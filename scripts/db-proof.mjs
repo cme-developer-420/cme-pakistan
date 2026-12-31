@@ -450,27 +450,40 @@ ok("students cannot read rate_hits", !!r.error || r.rows?.[0]?.n === 0, JSON.str
   await su(`update notes set status='published' where id=$1`, [noteIds[0]]);
   ok("chapters are closed to students", !!(await as(U.paid, "authenticated", "select id from textbook_chapters")).error && !!(await as(U.paid, "authenticated", "select chapter_id from chapter_topics")).error);
   // each role reads its own part and nothing else (0022)
-  const roles = {}; for (const [i, role] of ["operations", "superadmin"].entries()) { roles[role] = `a0000000-0000-0000-0000-0000000000c${i}`; await su(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [roles[role], JSON.stringify({ name: `TEST ${role}` })]); await su(`update profiles set role=$2 where id=$1`, [roles[role], role]); }
+  const roles = {}; for (const [i, role] of ["student_review", "superadmin"].entries()) { roles[role] = `a0000000-0000-0000-0000-0000000000c${i}`; await su(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [roles[role], JSON.stringify({ name: `TEST ${role}` })]); await su(`update profiles set role=$2 where id=$1`, [roles[role], role]); }
   Object.assign(roles, { author: U.author, reviewer: U.reviewer });
   await su(`insert into topics (subject_id, title, status) values ($1,'TEST hidden topic','hidden')`, [sub]); await su(`insert into ops_log (kind, ok) values ('cleanup', true)`);
   const PART = { students: ["profiles where id <> auth.uid()", "payments", "subscriptions where student_id <> auth.uid()"], content: ["mcqs where status <> 'published'", "notes where status <> 'published'", "topics where status <> 'active'"], owner: ["audit_log", "ops_log", "site_settings where key = 'payment_screenshot_retention_days'"] };
   await su(`insert into notes (topic_id, kind, title) values ($1,'revision','TEST draft')`, [topic]);
-  const SEES = { author: ["content"], reviewer: ["content"], operations: ["students"], superadmin: ["students", "content", "owner"] };
+  const SEES = { author: ["content"], reviewer: ["content"], student_review: [], superadmin: ["students", "content", "owner"] };
   for (const [role, id] of Object.entries(roles)) for (const [part, list] of Object.entries(PART)) {
     const got = []; for (const t of list) got.push(((await as(id, "authenticated", `select 1 from ${t}`, undefined, "aal2")).rows ?? []).length > 0);
     ok(`${role} asking the database directly ${SEES[role].includes(part) ? "reads" : "gets nothing of"} ${part}`, got.every((x) => x === SEES[role].includes(part)), got.join());
   }
   for (const [role, id] of Object.entries(roles)) { const rows = []; for (const t of Object.values(PART).flat()) rows.push(((await as(id, "authenticated", `select 1 from ${t}`)).rows ?? []).length); ok(`${role} with the password only, without the code, reads none of it`, rows.every((x) => x === 0), rows.join()); }
   // the remembered admin code
-  const remember = () => su(`insert into devices (student_id, device_class, fingerprint_hash, code_remembered_until) values ($1,'laptop','fp-code', now() + interval '30 days') on conflict do nothing`, [roles.operations]).then(() => su(`update devices set code_remembered_until = now() + interval '30 days' where student_id=$1`, [roles.operations]));
-  const kept = async () => (await su(`select code_remembered_until u from devices where student_id=$1`, [roles.operations]))[0].u !== null;
-  await remember(); ok("the browser can neither read nor set the remembered code", !!(await as(roles.operations, "authenticated", "select code_remembered_until from devices", undefined, "aal2")).error && !!(await as(roles.operations, "authenticated", "update devices set code_remembered_until = now()", undefined, "aal2")).error && await kept());
-  await su(`update profiles set display_name='TEST ops' where id=$1`, [roles.operations]); ok("changing the name keeps it", await kept());
-  await su(`update profiles set role='reviewer' where id=$1`, [roles.operations]); ok("a new role forgets it", !(await kept()));
-  await remember(); await su(`update auth.users set encrypted_password='x' where id=$1`, [roles.operations]); ok("a new password forgets it", !(await kept()));
-  await remember(); await su(`update profiles set account_status='suspended' where id=$1`, [roles.operations]); ok("a suspended account forgets it", !(await kept()));
+  const remember = () => su(`insert into devices (student_id, device_class, fingerprint_hash, code_remembered_until) values ($1,'laptop','fp-code', now() + interval '30 days') on conflict do nothing`, [roles.student_review]).then(() => su(`update devices set code_remembered_until = now() + interval '30 days' where student_id=$1`, [roles.student_review]));
+  const kept = async () => (await su(`select code_remembered_until u from devices where student_id=$1`, [roles.student_review]))[0].u !== null;
+  await remember(); ok("the browser can neither read nor set the remembered code", !!(await as(roles.student_review, "authenticated", "select code_remembered_until from devices", undefined, "aal2")).error && !!(await as(roles.student_review, "authenticated", "update devices set code_remembered_until = now()", undefined, "aal2")).error && await kept());
+  await su(`update profiles set display_name='TEST review' where id=$1`, [roles.student_review]); ok("changing the name keeps it", await kept());
+  await su(`update profiles set role='reviewer' where id=$1`, [roles.student_review]); ok("a new role forgets it", !(await kept()));
+  await remember(); await su(`update auth.users set encrypted_password='x' where id=$1`, [roles.student_review]); ok("a new password forgets it", !(await kept()));
+  await remember(); await su(`update profiles set account_status='suspended' where id=$1`, [roles.student_review]); ok("a suspended account forgets it", !(await kept()));
   ok("a student with a second factor is still a student", (await as(U.paid, "authenticated", "select id from profiles", undefined, "aal2")).rows.length === 1);
   const keys = (await as(U.paid, "authenticated", "select key from site_settings")).rows.map((x) => x.key);
+  // ---- 0027: Operations is gone; the superadmin's preview; formatting stays with the server ----
+  await su(`update profiles set role='superadmin' where id=$1`, [roles.superadmin]);
+  ok("0027: nobody can be given the Operations role any more", !!(await suTry(`update profiles set role='operations' where id=$1`, [roles.student_review])).error);
+  const preview = async (who, plan, sql) => { await db.exec(`select set_config('request.headers', '${plan ? `{"x-cme-preview":"${plan}"}` : ""}', false)`); try { return await as(who, "authenticated", sql, undefined, "aal2"); } finally { await db.exec(`select set_config('request.headers', '', false)`); } };
+  const plan = async (who, p) => (await preview(who, p, "select my_plan() p")).rows[0].p, drafts = async (who, p) => (await preview(who, p, "select id from mcqs where status <> 'published'")).rows.length, locked = async (who, p) => (await preview(who, p, "select id from notes")).rows.length;
+  ok("0027: the preview gives the superadmin the chosen plan", (await plan(roles.superadmin, "free")) === "free" && (await plan(roles.superadmin, "monthly")) === "monthly" && (await plan(roles.superadmin, "yearly")) === "yearly");
+  ok("0027: in preview nothing unpublished, no people and no log", (await drafts(roles.superadmin, "")) > 0 && (await drafts(roles.superadmin, "yearly")) === 0 && (await preview(roles.superadmin, "yearly", "select id from profiles where id <> auth.uid()")).rows.length === 0 && ((await preview(roles.superadmin, "yearly", "select 1 from audit_log")).rows ?? []).length === 0);
+  ok("0027: free preview sees fewer notes than monthly", (await locked(roles.superadmin, "free")) < (await locked(roles.superadmin, "monthly")));
+  ok("0027: the header does nothing for anyone else", (await plan(U.free, "monthly")) === (await plan(U.free, "")) && (await locked(U.free, "monthly")) === (await locked(U.free, "")) && (await plan(U.paid, "free")) === (await plan(U.paid, "")) && (await plan(roles.student_review, "yearly")) === "free");
+  ok("0027: a paid student cannot read the formatting (it holds explanations)", !!(await as(U.paid, "authenticated", "select formatted from mcqs")).error);
+  ok("0027: review reports are closed to the browser", !!(await as(roles.student_review, "authenticated", "select 1 from review_reports", undefined, "aal2")).error && !!(await as(roles.superadmin, "authenticated", "select 1 from review_reports", undefined, "aal2")).error);
+  ok("0027: a report that says wrong must say what", !!(await suTry(`insert into review_reports (reviewer_id, kind, item_id, is_correct) values ($1,'mcq',gen_random_uuid(),false)`, [roles.student_review])).error && !(await suTry(`insert into review_reports (reviewer_id, kind, item_id, is_correct) values ($1,'mcq',gen_random_uuid(),true)`, [roles.student_review])).error);
+  const again = readFileSync("supabase/migrations/0027_formatting_review_preview.sql", "utf8"); let e27 = null; try { await db.exec(again); } catch (x) { e27 = x.message; } ok("0027 can run twice", !e27, e27);
   ok("students read only the settings their screens show", keys.includes("bank_details") && !keys.includes("flashcard_new_per_day") && !keys.some((k) => /retention|purge|mock_default|bookmark/.test(k)) && !!(await as(U.paid, "authenticated", "select updated_by from site_settings")).error, keys.join());
 }
 

@@ -13,9 +13,10 @@ placeholder and report — do not invent.
   content.
 - **Admin — reviewer** — reviews and publishes content. Author and medical
   reviewer are separate roles; whoever writes cannot publish it themselves.
-- **Admin — operations** — verifies payments, activates plans, sees student
-  plan/expiry/usage, handles wrong-content reports. (Who holds this role is
-  open; the panel must support it.)
+- **Admin — Student Review** — a student hired to check content. Reads notes,
+  MCQs and flashcards in the panel and reports whether each is correct. Cannot
+  edit, publish, download, or see students, payments or settings. Payments,
+  plans and student accounts are handled by the superadmin (31 Dec 2026).
 - Admin accounts require extra verification (MFA). Every admin action is
   audit-logged with who and when.
 

@@ -139,10 +139,12 @@ build it in the same clean style.
 - Talk number; bank account details; Easypaisa details (empty = payment
   page shows "details coming soon", never invented details).
 - Team members (24 Dec 2026): real members only, with name, email and role.
-  Superadmin (the founders): everything. Author: topics, notes, MCQs, mocks,
+  Superadmin (the founders): everything, and the read-only student preview. Author: topics, notes, MCQs, mocks,
   flashcards, sending for checking; nothing else. Reviewer: reads content,
-  checks and publishes what others wrote. Operations: students, payments,
-  device reset, promo codes. Only a superadmin changes roles, and every
+  checks and publishes what others wrote. Student Review: reads notes, MCQs
+  and flashcards in the panel and writes a report (correct or not, and what is
+  wrong); no download, editing, publishing, students, payments or settings.
+  Students, payments, device reset and promo codes are superadmin only. Only a superadmin changes roles, and every
   role, contact, payment or settings change asks for a fresh MFA code.
 - MFA: a device may be remembered for 30 days. The code is asked again on a
   new device, after a password change and after a role change.

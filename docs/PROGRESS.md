@@ -444,3 +444,12 @@ The free 10,000-neuron allocation was used up by the model test runs. Nothing be
 - **Limits removed** (migration `0026`): key point 500, card front 1000 and back 2000, difficulty 40, source 80, learning objectives 60 lines of 500, send-back note 500.
 - **AI Tutor button:** in its corner while the notes are closed, in the top bar while they are open, and it glides between.
 - Proof: `live-publish.mjs` (local only).
+
+## 31 Dec 2026: Word formatting, Student Review, search to the topic, one saved place, student preview
+Migration `0027` (run by Faizan) is needed before this code.
+- **Word import keeps the look** (`lib/rich.ts`, `components/Rich.tsx`, `mcqs.formatted`): blue and bold headings, paragraphs, bullet and numbered lists, tables and diagrams, in question, options, explanation, why-wrong and key point. Stored as blocks, never HTML; shown only while its words still match the plain text, so an edit in the panel wins. Questions imported before stay as they are.
+- **Student Review** replaces Operations: reads notes, MCQs and flashcards in the panel, reports correct / not correct. Author and superadmin see the reports. Students and payments are superadmin only.
+- **Search** lists topics first, each with Open topic, its notes and its MCQs (locks on Free).
+- **One saved place** per note for Notes, Tutor Mode and search, on both devices. Fixed: a tab left open could keep its own older place when the other device moved back to a spot that tab had saved (e.g. Back to start). Places are now compared by the time they were saved.
+- **Student preview** (superadmin, Admin Home): Free, Monthly or Yearly, read-only. `proxy.ts` refuses every save, the database reads that account as a student (`preview_plan()`), a bar names the plan and leaves it.
+- Proof: `live-five.mjs word|role|search|resume|preview` (local only).

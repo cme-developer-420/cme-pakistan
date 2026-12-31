@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { isMissingFn, normalizePromo, REJECT_REASONS } from "@/lib/plans";
 
-const OPS = ["operations", "superadmin"] as const;
+const OPS = ["superadmin"] as const;
 
 async function guardStudent(id: string) {
   const { data } = await createAdminClient().from("profiles").select("id, role").eq("id", id).single();

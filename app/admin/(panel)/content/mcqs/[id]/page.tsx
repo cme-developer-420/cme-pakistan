@@ -46,6 +46,7 @@ export default async function EditMcq({ params, searchParams }: { params: Promis
       </div>
       {sp.saved && <p className="status-ok">Saved.</p>}
       {sp.edit && <p className="status-ok">Your change was sent for checking. Students still see the current version.</p>}
+      {m.formatted && canEdit && <p className="muted small">This question keeps its formatting from Word. A part you change here shows as plain text; the parts you leave stay formatted.</p>}
       {m.review_note && <p className="notice">{`Reviewer’s note: ${m.review_note ?? ""}`}</p>}
       {p && !sp.edit && <p className="notice">A change to this question is waiting for checking. It is what you see below; sending again replaces it.</p>}
       {canEdit && (m.status === "draft" || m.status === "published" || m.status === "hidden")

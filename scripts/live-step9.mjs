@@ -56,8 +56,8 @@ try {
   const unsigned = await fetch(`https://${env.R2_BUCKET}.${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${pay.screenshot_r2_key}`);
   ok("screenshot cannot be fetched without a signed link", unsigned.status === 400 || unsigned.status === 403, unsigned.status);
 
-  // Admin (operations + MFA).
-  const ops = await mkUser("ops", "operations"); users.push(ops);
+  // Admin (superadmin + MFA).
+  const ops = await mkUser("ops", "superadmin"); users.push(ops);
   const A = await new Session(ops).signIn({ mfa: true });
   r = await A.get("/admin/students?tab=payments");
   ok("admin queue lists the waiting payment with transaction ID", r.status === 200 && r.text.includes(txn));

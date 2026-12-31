@@ -9,9 +9,9 @@ const day = (t: string | null) => (t ? new Intl.DateTimeFormat("en-CA", { timeZo
 // Quote every cell; a leading = + - @ would run as a formula in Excel, so it is neutralised.
 const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""')}"`;
 
-/** CSV of the student list with the same plan filter / search as the Students page (operations + superadmin). */
+/** CSV of the student list with the same plan filter / search as the Students page (superadmin). */
 export async function GET(req: Request) {
-  const me = await requireAdmin(["operations", "superadmin"]);
+  const me = await requireAdmin(["superadmin"]);
   const sp = new URL(req.url).searchParams;
   const plan = ["free", "monthly", "yearly"].includes(sp.get("plan") ?? "") ? sp.get("plan")! : null;
   const q = (sp.get("q") ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 80) || null;

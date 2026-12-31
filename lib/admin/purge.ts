@@ -7,7 +7,7 @@ export async function purgeMcq(id: string) {
   if (!m) return false;
   for (const key of [m.image_r2_key, m.explanation_image_r2_key]) if (key) await r2Delete(key);
   await db.from("mcq_options").delete().eq("mcq_id", id);
-  await db.from("mcqs").update({ stem: "[deleted]", key_point: null, image_r2_key: null, explanation_image_r2_key: null, purged_at: new Date().toISOString() }).eq("id", id);
+  await db.from("mcqs").update({ stem: "[deleted]", key_point: null, formatted: null, image_r2_key: null, explanation_image_r2_key: null, purged_at: new Date().toISOString() }).eq("id", id);
   return true;
 }
 

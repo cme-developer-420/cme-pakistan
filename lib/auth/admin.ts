@@ -3,9 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { codeRemembered } from "@/lib/auth/device";
 import { allowRate, requireViewer, type Viewer } from "@/lib/auth/session";
 
-export type AdminRole = "author" | "reviewer" | "operations" | "superadmin";
-const ADMIN_ROLES: AdminRole[] = ["author", "reviewer", "operations", "superadmin"];
-export const ROLE_NAME: Record<AdminRole, string> = { author: "Author", reviewer: "Reviewer", operations: "Operations", superadmin: "Superadmin" };
+export type AdminRole = "author" | "reviewer" | "student_review" | "superadmin";
+const ADMIN_ROLES: AdminRole[] = ["author", "reviewer", "student_review", "superadmin"];
+export const ROLE_NAME: Record<AdminRole, string> = { author: "Author", reviewer: "Reviewer", student_review: "Student Review", superadmin: "Superadmin" };
 
 export type AdminViewer = Viewer & { role: AdminRole };
 
@@ -19,6 +19,7 @@ export type AdminViewer = Viewer & { role: AdminRole };
  */
 export async function requireAdmin(allowed: AdminRole[] = ADMIN_ROLES, opts?: { allowWithoutMfa?: boolean }): Promise<AdminViewer> {
   const viewer = await requireViewer();
+  if (viewer.preview) redirect("/"); // the admin panel is left with "Exit preview"
   if (!ADMIN_ROLES.includes(viewer.role as AdminRole)) notFound();
   if (!allowed.includes(viewer.role as AdminRole)) notFound();
   if (!opts?.allowWithoutMfa) {

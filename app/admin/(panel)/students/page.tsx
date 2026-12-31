@@ -14,7 +14,7 @@ const PLAN_FOR = { monthly: "Monthly", yearly: "Yearly", both: "Monthly + Yearly
 type StudentRow = { id: string; display_name: string; email: string; whatsapp: string; college: string; university: string; year: string; account_status: string; created_at: string; plan: string; plan_starts_at: string | null; plan_ends_at: string | null; total: number };
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; page?: string; done?: string; plan?: string; error?: string }> }) {
-  await requireAdmin(["operations", "superadmin"]);
+  await requireAdmin(["superadmin"]);
   const sp = await searchParams;
   const db = createAdminClient();
   const tab = sp.tab === "reports" ? "reports" : sp.tab === "payments" ? "payments" : sp.tab === "promo" ? "promo" : "list";

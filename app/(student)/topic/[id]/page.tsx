@@ -40,8 +40,6 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
 
       <div className="split wide-left">
         <div className="stack">
-          {topic.learning_objectives.length > 0 && (
-            <section className="callout"><h2>After this topic you should be able to</h2><ul>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
           {GROUPS.map(([kind, label]) => {
             const items = notes.filter((n) => n.kind === kind);
             if (!items.length) return null;
@@ -60,6 +58,8 @@ export default async function TopicHub({ params }: { params: Promise<{ id: strin
               </section>);
           })}
           {notes.length === 0 && <p className="none boxed">No notes are published for this topic.</p>}
+          {topic.learning_objectives.length > 0 && (
+            <section className="callout"><h2>After this topic you should be able to</h2><ul>{topic.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul></section>)}
         </div>
 
         <aside className="card" aria-label="MCQs and completion">

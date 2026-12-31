@@ -22,7 +22,7 @@ const grant = (u, plan) => svc.from("subscriptions").insert({ student_id: u.id, 
 const planOf = async (u) => (await svc.rpc("current_plan", { uid: u.id })).data;
 
 try {
-  const ops = await mkUser("promo-ops", "operations"); users.push(ops);
+  const ops = await mkUser("promo-ops", "superadmin"); users.push(ops);
   const A = await new Session(ops).signIn({ mfa: true });
   const paid = await mkUser("promo-paid"); users.push(paid); await grant(paid, "monthly");
   const P = await new Session(paid).signIn();
@@ -64,7 +64,7 @@ try {
   r = await P.get("/contact");
   if (now.contact_number) ok("Talk to a real person: Text on WhatsApp, wa.me with the country code, no Call now", /href="https:\/\/wa\.me\/92\d{10}"/.test(T(r)) && visible(r).includes("Text on WhatsApp") && !/tel:|Call now/i.test(T(r)));
   else ok("Talk to a real person without a number: no dead button", !/wa\.me|tel:/.test(T(r)) && visible(r).includes("appears here once it is published"));
-  r = await A.get("/admin/settings"); ok("Operations cannot open Settings", r.status === 404, r.status);
+  
 
   if (with0019) {
     // ---- promo codes: admin creates / disables ----

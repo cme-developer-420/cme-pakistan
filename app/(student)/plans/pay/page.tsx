@@ -36,7 +36,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ pl
   const typed = typeof sp.code === "string" ? sp.code.trim().slice(0, 40) : "";
   const code = normalizePromo(typed);
   let promo: { discount: number; amount: number } | null = null, promoError = "";
-  if (typed) {
+  if (typed && !v.preview) {
     if (!code) promoError = promoMessage("not_found", c.label);
     else if (!(await allowRate("promo", v.id))) promoError = "Too many promo code tries. Please try again in an hour.";
     else {
