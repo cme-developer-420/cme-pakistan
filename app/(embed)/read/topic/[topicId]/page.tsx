@@ -28,7 +28,7 @@ export default async function TopicNotesPanel({ params, searchParams }: { params
           <Link key={i.id} href={`?kind=${kind}&embed=1&item=${i.id}`} className="chip" aria-selected={i.id === pick.id}>{i.title}{i.locked && <Icon name="lock" size={13} />}</Link>))}</nav>)}
       {!r || r.state !== "open"
         ? <div className="empty"><p><b>{pick.title}</b></p><p>{`${NOTE_KIND[kind]} are part of the paid plans.`}</p><LockedLink label="See plans" /></div>
-        : <PdfViewer key={pick.id} file={r.file} aiLocked={viewer.plan === "free"} source={`note:${pick.id}`} start={start} saved={(marks?.data ?? []).map((h) => h.selected_text)} compact />}
+        : <PdfViewer key={pick.id} file={r.file} aiLocked={viewer.plan === "free"} source={`${viewer.preview ? "review" : "note"}:${pick.id}`} start={start} saved={(marks?.data ?? []).map((h) => h.selected_text)} compact />}
     </>
   );
 }

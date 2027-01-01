@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Ask } from "@/components/Ask";
 import { SubmitButton } from "@/components/Form";
 import { startTransition, useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -16,7 +17,7 @@ type Mode = "tutor" | "practice" | "mock";
 type Revealed = Record<string, { key: Key; chosen: string }>;
 export type RunnerProps = {
   sessionId: string; mode: Mode; area: "mock" | "qbank" | "quiz_builder"; items: QItem[]; initial: Record<string, AnswerState>; revealed: Revealed;
-  bookmarked: string[]; flagged: string[]; startedAgoMs: number; remainingMs: number | null; aiLocked?: boolean; places: Record<string, { mod: string; topic: string }>;
+  bookmarked: string[]; flagged: string[]; preview?: boolean; startedAgoMs: number; remainingMs: number | null; aiLocked?: boolean; places: Record<string, { mod: string; topic: string }>;
 };
 
 const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ":" : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`; };
@@ -28,8 +29,9 @@ const HOME = { mock: "/mocks", qbank: "/qbank", quiz_builder: "/quiz-builder" } 
 const many = (n: number, one = "question") => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** What really happens to the answers when this attempt is left now. */
-function leaving(area: RunnerProps["area"], mode: Mode, answered: number, unsaved: boolean): string {
+function leaving(area: RunnerProps["area"], mode: Mode, answered: number, unsaved: boolean, preview?: boolean): string {
   const lost = unsaved ? " Your last answer was not saved." : "";
+  if (preview) return "This is a preview: nothing you did here was saved.";
   if (area === "mock") return `Your answers are saved, but the time keeps running. You can come back from Mock Exams until it is over.${lost}`;
   if (area === "quiz_builder") return `Your answers are saved. You can continue from Quiz Builder, under My quizzes.${lost}`;
   if (!answered) return `You have not answered anything yet, so nothing is lost.${lost}`;
@@ -40,8 +42,10 @@ function leaving(area: RunnerProps["area"], mode: Mode, answered: number, unsave
 const secondsSince = (t: number) => Math.round((performance.now() - t) / 1000);
 
 export function Runner(p: RunnerProps) {
+  const router = useRouter();
   const [idx, setIdx] = useState(() => { const i = p.items.findIndex((q) => !p.initial[q.id]?.o); return i < 0 ? 0 : i; });
   const [answers, setAnswers] = useState(p.initial);
+  const answersRef = useRef(p.initial); useEffect(() => { answersRef.current = answers; });
   const [revealed, setRevealed] = useState<Revealed>(p.revealed);
   const [marks, setMarks] = useState(new Set(p.bookmarked));
   const [flags, setFlags] = useState(new Set(p.flagged));
@@ -85,7 +89,9 @@ export function Runner(p: RunnerProps) {
   const move = (i: number) => { if (i > idx && !answers[q.id]?.o) setSkipped((x) => new Set(x).add(q.id)); go(i); };
   const remaining = p.remainingMs !== null ? p.remainingMs - now : null;
   const submitting = useRef(false), guard = useLeaveGuard(submitting, HOME[p.area]), [ending, setEnding] = useState(false), [handIn, setHandIn] = useState(false), [reported, sendReport] = useTransition();
-  const finish = useCallback(() => { if (submitting.current) return; submitting.current = true; setEnding(true); start(() => { (isMock ? submitMock(p.sessionId) : finishSession(p.sessionId)); }); }, [isMock, p.sessionId]);
+  const finish = useCallback(() => { if (submitting.current) return; submitting.current = true; setEnding(true);
+    if (p.preview) { router.push(`/preview/result?mode=${p.mode}&q=${p.items.map((i) => i.id).join(",")}&a=${p.items.flatMap((i) => (answersRef.current[i.id]?.o ? [`${i.id}.${answersRef.current[i.id].o}`] : [])).join(",")}`); return; } // the result page only reads
+    start(() => { (isMock ? submitMock(p.sessionId) : finishSession(p.sessionId)); }); }, [isMock, p.sessionId, p.preview, p.mode, p.items, router]);
   useEffect(() => { if (isMock && remaining !== null && remaining <= 0) finish(); }, [isMock, remaining, finish]);
 
   const say = (text: string, bad?: boolean) => setNote((x) => ({ text, bad, n: (x?.n ?? 0) + 1 }));
@@ -97,6 +103,7 @@ export function Runner(p: RunnerProps) {
     setConf(v);
     const o = answers[q.id]?.o; if (!o || isTutor) return;
     setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], c: v } }));
+    if (p.preview) return;
     start(async () => {
       const r = isMock ? await saveMockAnswer(p.sessionId, q.id, o, null, { seconds: 0, confidence: v }) : await savePracticeAnswer(p.sessionId, q.id, o, { seconds: 0, confidence: v });
       say(r.ok ? `Saved: ${CONFIDENCE[v - 1].toLowerCase()}` : NOT_SAVED, !r.ok);
@@ -107,6 +114,12 @@ export function Runner(p: RunnerProps) {
     setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], o: optionId, c: conf ?? a[q.id]?.c } }));
     setSaving("saving");
     start(async () => {
+      if (p.preview) { // the key is only read, from a route that refuses everyone but a previewing superadmin; nothing is stored
+        if (!isTutor) { setSaving("saved"); return; }
+        const r = await fetch(`/preview/data?op=key&mcq=${q.id}`).then((x) => (x.ok ? x.json() : null), () => null) as Record<string, Key> | null;
+        if (!r?.[q.id]) { setSaving("error"); setMsg("Could not check the answer."); setAnswers((a) => { const c = { ...a }; delete c[q.id]; return c; }); return; }
+        setRevealed((x) => ({ ...x, [q.id]: { key: r[q.id], chosen: optionId } })); setSaving("saved"); return;
+      }
       if (isTutor) {
         const r = await answerTutor(p.sessionId, q.id, optionId, { seconds: seconds(), confidence: conf });
         if (r.error || !r.key) { setSaving("error"); setMsg(r.error ?? "Could not check the answer."); setAnswers((a) => { const c = { ...a }; delete c[q.id]; return c; }); return; }
@@ -123,12 +136,12 @@ export function Runner(p: RunnerProps) {
   };
   const toggleFlag = () => {
     const on = !flags.has(q.id); setFlags((f) => { const n = new Set(f); on ? n.add(q.id) : n.delete(q.id); return n; });
-    start(async () => { if (isMock) await saveMockAnswer(p.sessionId, q.id, null, on); else await setMark(p.sessionId, q.id, "flag", on); });
+    if (!p.preview) start(async () => { if (isMock) await saveMockAnswer(p.sessionId, q.id, null, on); else await setMark(p.sessionId, q.id, "flag", on); });
   };
-  const toggleMark = () => start(async () => { const r = await toggleBookmarkQuiet(q.id); setMarks((m) => { const n = new Set(m); r.on ? n.add(q.id) : n.delete(q.id); return n; }); say(r.error ?? (r.on ? "Saved to Bookmarks" : "Removed from Bookmarks"), !!r.error); });
+  const toggleMark = () => p.preview ? setMarks((m) => { const n = new Set(m); if (!n.delete(q.id)) n.add(q.id); return n; }) : start(async () => { const r = await toggleBookmarkQuiet(q.id); setMarks((m) => { const n = new Set(m); r.on ? n.add(q.id) : n.delete(q.id); return n; }); say(r.error ?? (r.on ? "Saved to Bookmarks" : "Removed from Bookmarks"), !!r.error); });
   const openNotes = () => {
     setNotesOpen(true); setView("n");
-    if (!revealed[q.id] && !answers[q.id]?.o) { setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], a: 1 } })); start(async () => { await setMark(p.sessionId, q.id, "assisted", true); }); }
+    if (!p.preview && !revealed[q.id] && !answers[q.id]?.o) { setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], a: 1 } })); start(async () => { await setMark(p.sessionId, q.id, "assisted", true); }); }
   };
 
   const status = (id: string) => {
@@ -192,7 +205,7 @@ export function Runner(p: RunnerProps) {
         {isTutor && !rev && saving === "saving" && answers[q.id]?.o && <p className="muted small" role="status">Checking your answer</p>}
         {rev && <p className="sr-only" role="status">{`${rev.chosen === rev.key.correctId ? "Correct." : "Wrong."} The correct answer is ${q.options.find((x) => x.id === rev.key.correctId)?.label ?? "marked"}.`}</p>}
         {isTutor && rev && rev.chosen !== rev.key.correctId && (
-          p.aiLocked
+          p.preview ? null : p.aiLocked
             ? <a className="btn-ghost explain-btn" href="/plans"><Icon name="lock" size={16} />AI explanation is on paid plans</a>
             : <button className="btn-ghost explain-btn" onClick={() => {
                 if (explained.has(q.id)) return openTutor();
@@ -229,7 +242,7 @@ export function Runner(p: RunnerProps) {
               <p className="notes-wait" role="status"><i className="spin" />Opening the notes…</p>
             </div>)}
         </aside>)}
-      {guard.asking && <Ask title="Are you sure you want to leave?" no="Stay" yes="Leave" danger onNo={guard.stay} onYes={guard.leave}>{leaving(p.area, p.mode, answeredCount, saving === "error")}</Ask>}
+      {guard.asking && <Ask title="Are you sure you want to leave?" no="Stay" yes="Leave" danger onNo={guard.stay} onYes={guard.leave}>{leaving(p.area, p.mode, answeredCount, saving === "error", p.preview)}</Ask>}
       {handIn && !guard.asking && <Ask title={isMock ? "Submit the exam?" : "Finish this session?"} no="Go back" yes={isMock ? "Submit exam" : "Finish session"} onNo={() => setHandIn(false)} onYes={() => { setHandIn(false); finish(); }}>{reminder}</Ask>}
       <div className="toast-area" role="status">{note && <span key={note.n} className={`toast${note.bad ? " bad" : ""}`}><Icon name={note.bad ? "alert" : "check"} size={16} />{note.text}</span>}</div>
     </div>

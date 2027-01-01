@@ -8,22 +8,26 @@ import { markCard, nextCard, rateCard, type StudyCard, type StudyScope } from "@
 import type { CardTally } from "@/lib/student/cards";
 import { FlipCard, isTyping, letGo, SetStrip } from "../FlipCard";
 
+type Next = { card: StudyCard | null; error?: string };
 const RATINGS = [[1, "Again"], [2, "Hard"], [3, "Good"], [4, "Easy"]] as const;
 
 /** One card: think, flip it, say how it went. A click, a tap or Space flips it, as often as wanted; 1 to 4 rate it once the answer was seen. */
-export function Study({ scope, first, total, back, newLeft, head, tally }: { scope: StudyScope; first: StudyCard | null; total: number; back: string; newLeft: boolean; head: ReactNode; tally: CardTally }) {
+export function Study({ scope, first, total, back, newLeft, head, tally, preview }: { scope: StudyScope; first: StudyCard | null; total: number; back: string; newLeft: boolean; head: ReactNode; tally: CardTally; preview?: boolean }) {
   const [card, setCard] = useState(first), [turned, setTurned] = useState(false), [seen, setSeen] = useState(false), [n, setN] = useState(0), [skipped, setSkipped] = useState<string[]>([]);
   const [prev, setPrev] = useState<StudyCard | null>(null), [looking, setLooking] = useState(false), [msg, setMsg] = useState(""), [pending, start] = useTransition(), [x, setX] = useState(tally);
   const shown = looking ? prev : card;
 
+  const ahead = (skip: string[]) => fetch(`/preview/data?op=next&scope=${encodeURIComponent(JSON.stringify(scope))}&skip=${skip.join(",")}`).then((r) => r.json() as Promise<Next>).catch(() => ({ card: null, error: "The next card did not load." } as Next));
   const fresh = () => { setTurned(false); setSeen(false); };
   const flip = useCallback(() => { if (!shown) return; setTurned((t) => !t); if (!looking) setSeen(true); }, [shown, looking]);
 
-  const load = (skip: string[]) => start(async () => { const r = await nextCard(scope, skip); setCard(r.card); fresh(); setMsg(r.error ?? ""); });
+  const load = (skip: string[]) => start(async () => { const r = preview ? await ahead(skip) : await nextCard(scope, skip); setCard(r.card); fresh(); setMsg(r.error ?? ""); });
   const rate = useCallback((g: number) => { if (!card || !seen || pending || looking) return;
-    start(async () => { const r = await rateCard(card.id, g, card.last, scope, skipped); if (!r.ok) { setMsg(r.error ?? ""); return; } setPrev(card); if (r.tally) setX(r.tally); setN((k) => k + 1); setCard(r.next ?? null); fresh(); setMsg(""); }); }, [card, seen, pending, looking, scope, skipped]);
+    if (preview) { const s = [...skipped, card.id]; setSkipped(s); setPrev(card); setN((k) => k + 1); load(s); return; } // look only: no rating is stored, the next card just comes
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load only reads this look and the set
+    start(async () => { const r = await rateCard(card.id, g, card.last, scope, skipped); if (!r.ok) { setMsg(r.error ?? ""); return; } setPrev(card); if (r.tally) setX(r.tally); setN((k) => k + 1); setCard(r.next ?? null); fresh(); setMsg(""); }); }, [card, seen, pending, looking, scope, skipped, preview]);
   const later = () => { if (looking) { setLooking(false); return setTurned(seen); } if (!card || pending) return; const s = [...skipped, card.id]; setSkipped(s); load(s); };
-  const mark = () => { if (!shown || pending) return; const on = !shown.marked, put = (c: StudyCard | null) => (c?.id === shown.id ? { ...c, marked: on } : c); setCard(put); setPrev(put); start(async () => { if (!(await markCard(shown.id, on)).ok) setMsg("The mark was not saved. Please try again."); }); };
+  const mark = () => { if (!shown || pending) return; const on = !shown.marked, put = (c: StudyCard | null) => (c?.id === shown.id ? { ...c, marked: on } : c); setCard(put); setPrev(put); if (preview) return; start(async () => { if (!(await markCard(shown.id, on)).ok) setMsg("The mark was not saved. Please try again."); }); };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

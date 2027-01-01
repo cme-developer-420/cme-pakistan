@@ -1,5 +1,5 @@
 // Proof of the five jobs of 31 Dec 2026: Word formatting, the Student Review role, search to the topic, resume on every route,
-// hidden topics, and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|hidden|stale|preview
+// hidden topics, and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|hidden|stale|preview|inside
 // TEST content and TEST accounts only, all removed again. Needs migration 0027. Pictures go to docs/five-2026-12-31.
 // "word" reads TEST-formatting.docx and word-1.png from WORD_DIR (a Word file made in Microsoft Word, and a picture of it).
 import { mkdirSync } from "node:fs";
@@ -280,7 +280,7 @@ const parts = {
       ok(`${plan}: the banner stands on plans and notes too`, plans.includes("preview-bar") && note.includes("preview-bar"));
       // ---- nothing changes ----
       await b.open(`/read/note/${n}`); if (plan !== "free") { await b.until("document.querySelector('.textLayer span')", 60000); await b.js("document.querySelectorAll('.pdf-page')[4].scrollIntoView()"); await b.sleep(2500); }
-      await b.open(`/qbank/start?topic=${id}&mode=tutor`); ok(`${plan}: starting a quiz starts nothing`, await b.until("location.pathname === '/qbank'"), await b.js("location.pathname"));
+      await b.open(`/qbank/start?topic=${id}&mode=tutor`); ok(`${plan}: starting a quiz opens a look-only run, not a saved session`, await b.until("location.pathname === '/preview/session'"), await b.js("location.pathname"));
       await B.get("/qbank/review/retry"); await B.get("/plans/pay?plan=monthly&code=TESTCODE");
       const tries = [];
       for (const [path, init] of [["/api/reading", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: n, page: 3, part: 0.2 }) }], [`/topic/${id}`, { method: "POST", headers: { "next-action": "0".repeat(40), "content-type": "text/plain" }, body: "[]" }], ["/plans/pay?plan=monthly", { method: "POST", body: new URLSearchParams({ a: "1" }) }], ["/login", { method: "POST", headers: { "next-action": "0".repeat(40), "content-type": "text/plain" }, body: "[]" }], ["/welcome", { method: "POST", body: new URLSearchParams({ a: "1" }) }], ["/admin/check", { method: "PUT" }], [`/admin/check/mcq/${waiting}`, { method: "DELETE" }]]) {
@@ -301,6 +301,46 @@ const parts = {
       S.jar.cme_preview = `yearly.${u.id}`; const page = await S.get("/");
       ok(`${who}: cannot start the preview, and a forged cookie does nothing`, !/cme_preview=yearly/.test(jar) && !page.text.includes("preview-bar"), `${status} ${page.status}`); delete S.jar.cme_preview;
     }
+    ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- inside the student preview: Tutor Mode, Practice, flashcards, and nothing saved
+  async inside() {
+    const boss = await person("inboss", "superadmin"), au = await person("inau", "author");
+    const id = await topic("TEST Inside topic"), n = await notes(id, "master", "TEST Inside notes", au, "TEST inside words"), q1 = await mcq(id, "TEST inside question one", au), q2 = await mcq(id, "TEST inside question two", au);
+    const cards = [];
+    for (const t of ["one", "two"]) { const c = must(await svc.from("flashcards").insert({ topic_id: id, kind: "qa", front: `TEST inside card ${t}`, back: `TEST inside back ${t}`, status: "waiting_for_checking", author_id: au.id }).select("id").single()).id; must(await svc.from("flashcards").update({ status: "published", reviewer_id: (await checker()).id }).eq("id", c).select("id")); cards.push(c); }
+    const B = await enter(boss), b = await screen(B);
+    const tables = [["quiz_sessions", "student_id"], ["attempts", "student_id"], ["note_positions", "student_id"], ["topic_progress", "student_id"], ["daily_activity", "student_id"], ["bookmarks", "student_id"], ["flashcard_reviews", "student_id"], ["highlights", "student_id"], ["own_notes", "student_id"], ["study_plans", "student_id"], ["payments", "student_id"], ["subscriptions", "student_id"], ["mock_sessions", "student_id"], ["ai_conversations", "student_id"]];
+    const trail = async () => Object.fromEntries(await Promise.all(tables.map(async ([t, c]) => { const r = await svc.from(t).select("*", { count: "exact", head: true }).eq(c, boss.id); return [t, r.error ? "n/a" : r.count]; })));
+    const before = await trail(), text = () => b.js("document.body.innerText"), click = (what) => b.js(`(() => { const hit = [...document.querySelectorAll('button, [role=radio], label, a')].filter((x) => x.innerText?.includes(${JSON.stringify(what)}) && x.getClientRects().length).sort((x, y) => x.innerText.length - y.innerText.length).filter((x, i, a) => x.innerText.length === a[0].innerText.length).pop(); hit?.click(); return !!hit; })()`);
+    await b.open("/admin"); await b.js(`[...document.querySelectorAll('button[name="plan"]')].find((x) => x.value === 'monthly').click()`); await b.until("document.querySelector('.preview-bar')"); await b.sleep(900);
+    // Tutor Mode
+    await b.open(`/qbank?topic=${id}`); await b.sleep(900); await b.shot(join(OUT, "inside-1-topic.webp"));
+    await b.open(`/qbank/start?topic=${id}&mode=tutor`); ok("Tutor Mode opens on the question", await b.until("document.body.innerText.includes('TEST inside question')"), (await text()).slice(0, 200));
+    const stem = (await text()).includes("question one") ? "one" : "two"; await b.shot(join(OUT, "inside-2-tutor-question.webp"));
+    ok("it shows the options and the preview banner, and no answer yet", /TEST option A/.test(await text()) && /TEST option D/.test(await text()) && !/TEST explanation/.test(await text()) && await b.js("!!document.querySelector('.preview-bar')"));
+    await click("TEST option A"); ok("answering shows the right answer and the explanation", await b.until("document.body.innerText.includes('TEST explanation')"), (await text()).slice(0, 300)); await b.shot(join(OUT, "inside-3-tutor-explained.webp"));
+    await click("Open notes"); ok("the notes open beside the question and show the pages", await b.until("document.querySelector('iframe.notes-frame')"));
+    const frameText = () => b.js("(() => { try { const d = document.querySelector('iframe.notes-frame').contentDocument; return d.body.innerText + ' | pages:' + d.querySelectorAll('canvas, img').length; } catch { return 'x'; } })()");
+    ok("the notes pages are drawn in the frame (not still opening)", await b.until("(() => { try { const d = document.querySelector('iframe.notes-frame').contentDocument; return !d.body.innerText.includes('Opening the notes') && d.querySelectorAll('canvas, img').length > 0; } catch { return false; } })()"), await frameText());
+    await b.shot(join(OUT, "inside-4-tutor-notes.webp"));
+    await click("Next"); ok("Next moves to the other question", await b.until(`document.body.innerText.includes('question ${stem === "one" ? "two" : "one"}')`)); await b.shot(join(OUT, "inside-5-tutor-next.webp"));
+    // Practice
+    await b.open(`/qbank/start?topic=${id}&mode=practice`); ok("Practice Mode opens", await b.until("document.body.innerText.includes('TEST inside question')"));
+    await click("TEST option B"); await b.sleep(900); ok("Practice shows no answer before the end", !/TEST explanation/.test(await text())); await b.shot(join(OUT, "inside-6-practice.webp"));
+    await click("Next"); await b.sleep(600); await click("TEST option A"); await b.sleep(600);
+    await click("Finish session"); await b.sleep(600); await click("Finish session"); ok("finishing shows the result without saving", await b.until("location.pathname === '/preview/result' && document.body.innerText.includes('right')"), await b.js("location.href")); await b.shot(join(OUT, "inside-7-practice-result.webp"));
+    // Flashcards
+    await b.open(`/flashcards/review?topic=${id}`); ok("Review all shows a card", await b.until("document.body.innerText.includes('TEST inside')"), (await text()).slice(0, 200)); const first = (await text()).match(/card (one|two)/)?.[1];
+    await click("Next"); await b.sleep(1500); await click("Next"); await b.sleep(900); await b.shot(join(OUT, "inside-8-cards-review.webp"));
+    await b.open(`/flashcards/study?topic=${id}`); ok("Study shows a card", await b.until("document.body.innerText.includes('TEST inside card')")); const one = (await text()).match(/card (one|two)/)?.[1];
+    await click("Show answer"); ok("flipping shows the back", await b.until("document.body.innerText.includes('TEST inside back')")); await b.until("[...document.querySelectorAll('.rate')].some((x) => !x.disabled && x.innerText.includes('Good'))"); await click("Good"); await b.until(`document.body.innerText.includes("card ${one === "one" ? "two" : "one"}")`);
+    ok("rating moves on to the other card", (await text()).includes(`card ${one === "one" ? "two" : "one"}`), (await text()).slice(0, 200)); await b.shot(join(OUT, "inside-9-cards-study.webp"));
+    // the server refuses every write, and the account has nothing new
+    for (const path of ["/api/reading", "/qbank", "/flashcards/study"]) { const r = await fetch(BASE + path, { method: "POST", body: "{}", headers: { cookie: `${B.hdr()}; cme_preview=monthly.${boss.id}`, "content-type": "application/json" }, redirect: "manual" }); ok(`a write to ${path} while previewing is refused`, r.status === 403, r.status); }
+    const keyAsStudent = await fetch(`${BASE}/preview/data?op=key&mcq=${q1}`, { headers: { cookie: B.hdr() }, redirect: "manual" }); ok("the preview data route refuses an admin who is not previewing", keyAsStudent.status === 404, keyAsStudent.status);
+    const after = await trail(); ok("the account has no new session, attempt, position, progress, bookmark, card grade, note, highlight, plan or payment", JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ before, after }));
     ok("no script error in the browser", !b.errors.length, b.errors[0]);
   },
 };

@@ -456,3 +456,10 @@ Migration `0027` (run by Faizan) is needed before this code.
 
 ## 31 Dec 2026, later: hidden topics close everywhere
 The empty "general anatomy" seen in search was set to Shown again (activity log), so search was right. Testing a really hidden topic found leaks: its MCQs stayed readable (database rule), and showed in old quizzes, results, wrong-answer retry, saved highlights, own notes and at a note's direct address. Migration `0028` closes the MCQs; the screens now follow it. Proof: `live-five.mjs hidden`, `db:proof`.
+
+## 1 Jan 2027: student preview works inside Tutor Mode, Practice and flashcards
+- Before: in preview `/qbank/start` went back to the MCQ Bank (starting a session saves a row) and every button inside Tutor Mode or flashcards is a save, so `proxy.ts` refused it and the screen stayed empty.
+- Now `/qbank/start` in preview opens `/preview/session`, the same Runner built from the link with no session row. Answers are checked with `GET /preview/data?op=key` (previewing superadmin only, 404 for everyone else, only questions that plan may read). Practice finishes on `/preview/result`, built from the link. Flashcards: Review all (`op=card`) and Study (`op=next`); rating and marking only move on or mark on the screen. Notes beside the question open with source `review:` (no saved place, no AI menu).
+- Every save still fails at the server: `proxy.ts` answers 403 to every write while the preview cookie is set. Nothing new is needed in the database.
+- Not in preview: mock exams, Quiz Builder start, AI Tutor / "Explain with AI" (hidden), bookmarks, highlights, own notes.
+- Proof: `live-five.mjs inside` (19 checks, pictures `docs/five-2026-12-31/inside-*.webp`).

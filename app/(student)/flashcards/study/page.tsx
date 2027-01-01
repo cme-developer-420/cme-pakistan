@@ -23,6 +23,6 @@ export default async function StudyPage({ searchParams }: { searchParams: Promis
   const back = subject ? `/flashcards?subject=${subject.id}` : mod ? `/flashcards?module=${mod.id}` : block ? `/flashcards?block=${block.id}` : `/flashcards${set ? `?show=${set}` : ""}`;
   return (
     <><Crumbs items={[["Flashcards", "/flashcards"], ...(block && mod ? [[block.title, `/flashcards?block=${block.id}`] as [string, string]] : []), ...(mod && subject ? [[mod.title, `/flashcards?module=${mod.id}`] as [string, string]] : []), ...(subject && topic ? [[subject.title, `/flashcards?subject=${subject.id}`] as [string, string]] : [])]} />
-      <Study scope={scope} first={first.card} total={Math.max(queue, first.card ? 1 : 0)} back={back} newLeft={x.fresh > 0 && set !== "due" && left === 0} tally={x}
+      <Study preview={v.preview !== undefined} scope={scope} first={first.card} total={Math.max(queue, first.card ? 1 : 0)} back={back} newLeft={x.fresh > 0 && set !== "due" && left === 0} tally={x}
         head={<><span className="mini big" style={st ? { background: st.tint, color: st.color } : undefined}><Icon name={st?.icon ?? "cards"} size={26} /></span><div className="grow"><h1>{title}</h1><p>{[block?.title, mod?.title, subject?.title].filter(Boolean).join(", ") || "From every block"}</p></div></>} /></>);
 }

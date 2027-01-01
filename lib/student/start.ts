@@ -29,6 +29,19 @@ export async function topicsInScope(scope: { topic?: string; subject?: string; m
   return cat.topics.filter((t) => subjectIds.includes(t.subject_id)).map((t) => t.id);
 }
 
+/** The questions a "start" link asks for (/qbank/start?topic=…&mode=…): one question, or the topics in a scope, or the wrong ones of it. */
+export async function idsForStart(p: URLSearchParams, studentId: string): Promise<string[]> {
+  const id = (k: string) => { const x = p.get(k); return x && /^[0-9a-f-]{36}$/.test(x) ? x : undefined; };
+  if (id("mcq")) {
+    const { data } = await (await createClient()).from("mcqs").select("id, topic_id").eq("id", id("mcq")!).maybeSingle();
+    return data && (await topicsInScope({ topic: data.topic_id })).length ? [data.id] : [];
+  }
+  const ids = await mcqIdsForTopics(await topicsInScope({ topic: id("topic"), subject: id("subject"), module: id("module"), block: id("block") }));
+  if (p.get("pool") !== "wrong") return ids;
+  const pools = await studentPools(studentId);
+  return ids.filter((x) => pools.wrong.has(x));
+}
+
 /** The student's pools for Quiz Builder / retry: previously wrong, bookmarked, already seen. */
 export async function studentPools(studentId: string) {
   const db = createAdminClient();

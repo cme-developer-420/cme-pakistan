@@ -7,15 +7,15 @@ import { reviewCard, type CardFace } from "@/lib/student/card-actions";
 import { FlipCard, isTyping, letGo, SetStrip } from "../FlipCard";
 
 /** Review all: every card of a topic in order, as often as wanted. There is nothing to grade, and nothing is saved. */
-export function Browse({ topic, first, total, back, head }: { topic: string; first: CardFace; total: number; back: string; head: ReactNode }) {
+export function Browse({ topic, first, total, back, head, preview }: { topic: string; first: CardFace; total: number; back: string; head: ReactNode; preview?: boolean }) {
   const [at, setAt] = useState(0), [card, setCard] = useState<CardFace | null>(first), [turned, setTurned] = useState(false), [seen, setSeen] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const kept = useRef(new Map<number, { t: number; card: Promise<CardFace | null> }>()); // asked for once: Next waits for the request already on its way, Previous needs none
   const get = useCallback((n: number) => {
     const have = kept.current.get(n); if (have && Date.now() - have.t < 9 * 60_000) return have.card; // the address of a picture lasts ten minutes
-    const card = reviewCard(topic, n).then((r) => r.card).catch(() => null); kept.current.set(n, { t: Date.now(), card });
+    const card = (preview ? fetch(`/preview/data?op=card&topic=${topic}&n=${n}`).then((r) => r.json() as Promise<{ card: CardFace | null }>) : reviewCard(topic, n)).then((r) => r.card).catch(() => null); kept.current.set(n, { t: Date.now(), card });
     void card.then((c) => { if (!c) kept.current.delete(n); });
     return card;
-  }, [topic]);
+  }, [topic, preview]);
   useEffect(() => { kept.current.set(0, { t: Date.now(), card: Promise.resolve(first) }); }, [first]);
 
   // Its own "busy", not a transition: a transition would also wait for the card fetched ahead and lose a quick press of Next.
