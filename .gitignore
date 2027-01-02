@@ -36,3 +36,4 @@ next-env.d.ts
 
 # test pictures are never committed
 docs/five-2026-12-31/inside-*.webp
+docs/five-2026-12-31/find-*.webp

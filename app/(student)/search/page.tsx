@@ -13,7 +13,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [cat, open, res] = await Promise.all([getCatalog(), getOpenTopics(), q.length >= 2 ? (await createClient()).rpc("search_content", { q }) : { data: [] }]);
   // Only what the catalogue shows this student.
   const hits = ((res.data ?? []) as Hit[]).filter((h) => (h.kind === "topic" ? placeOf(cat, h.id) : cat.notes.some((n) => n.id === h.id)));
-  const has = (s: string) => q.length >= 2 && s.toLowerCase().includes(q.toLowerCase());
+  // A name is found by its words: "Transport Across Cell Membrane" finds "Transport across the cell membrane", whatever the spaces, dashes and little words.
+  const words = (s: string) => s.normalize("NFKC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w && !["a", "an", "the", "of", "and"].includes(w));
+  const asked = words(q);
+  const has = (s: string) => { if (q.length < 2) return false; const a = words(s).join(" "); return s.toLowerCase().includes(q.toLowerCase()) || (asked.length > 0 && asked.every((w) => a.includes(w))); };
   const line = (id: string | null) => { const p = placeOf(cat, id); return p ? `${p.topic.title}, ${p.subject.title}` : ""; };
 
   const curriculum: Row[] = [
@@ -28,7 +31,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     return { key: id, href: n.locked ? null : `/read/note/${id}`, title: n.title, where: [NOTE_KIND[n.kind], line(n.topic_id)].filter(Boolean).join(", "), snippet: text?.snippet };
   });
   // Topics by name first (the closest name on top), then the topics in which the words were found in notes.
-  const rank = (s: string) => { const a = s.toLowerCase(), b = q.toLowerCase(); return a === b ? 0 : a.startsWith(b) ? 1 : 2; };
+  const rank = (s: string) => { const a = words(s).join(" "), b = asked.join(" "); return a === b ? 0 : a.startsWith(b) ? 1 : a.includes(b) ? 2 : 3; };
   const named = cat.topics.filter((t) => has(t.title)).sort((a, b) => rank(a.title) - rank(b.title));
   const topics = [...new Set([...named.map((t) => t.id), ...found.map((h) => h.topic_id)])].flatMap((id) => placeOf(cat, id) ?? []).slice(0, 20);
   const groups = [["Notes", notes], ["Modules and subjects", curriculum]] as const;

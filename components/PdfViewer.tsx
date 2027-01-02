@@ -64,7 +64,11 @@ const saves = { last: Promise.resolve() };
 /** Opens the note where the student stopped, and keeps the place while they read. Works in the window, in full screen and in the Tutor Mode panel. */
 function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy | null, source: string, start: Place | null, compact?: boolean) {
   const [at, setAt] = useState<Place>({ page: 1, part: 0 }), [resumed, setResumed] = useState<Place | null>(null), first = useRef(start), id = source.split(":")[1];
-  const line = useCallback(() => (compact ? (box.current?.getBoundingClientRect().top ?? 0) + 12 : document.fullscreenElement ? 12 : 84), [box, compact]); // the line under the top bar where reading happens
+  const line = useCallback(() => { // the line under the bars at the top, where reading happens
+    if (compact) return (box.current?.getBoundingClientRect().top ?? 0) + 12;
+    const bar = box.current?.closest(".reader")?.querySelector<HTMLElement>(".reader-tools"); // the reader controls, which stay on screen
+    return bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + 12 : document.fullscreenElement ? 12 : 84;
+  }, [box, compact]);
   const held = useRef(-1), opened = useRef(false); // where the panel itself put the page: that is not reading
   /** The place at a height of the screen. A page of the panel shows only a part of its sheet (y0 to y1), so the place means the same line everywhere. */
   const spot = useCallback((y: number): Place | null => {
@@ -101,11 +105,12 @@ function usePlace(box: RefObject<HTMLDivElement | null>, doc: PDFDocumentProxy |
       saves.last = now ? post() : saves.last.then(post);
     };
     const here = (): Place | null => { const p = spot(line()); return p && { page: p.page, part: Math.round(p.part * 1000) / 1000 }; };
-    const read = () => { if (compact && Math.abs((box.current?.scrollTop ?? 0) - held.current) < 2) return; const p = here(); if (!p) return; held.current = -1;
+    let shown = document.fullscreenElement; // entering or leaving full screen scrolls to the top by itself, before it says so: that is not reading
+    const read = () => { if ((!compact && document.fullscreenElement !== shown) || (compact && Math.abs((box.current?.scrollTop ?? 0) - held.current) < 2)) return; const p = here(); if (!p) return; held.current = -1;
       newest.set(id, { ...p, at: newest.get(id)?.at }); setAt(p); clearTimeout(wait); wait = window.setTimeout(() => send(), 800);
     };
     const hidden = () => { if (document.visibilityState === "hidden" && wait) send(true); }, close = () => { if (wait) send(true); };
-    const screen = () => { const p = newest.get(id); if (p) requestAnimationFrame(() => go(p)); }; // full screen scrolls for itself, from its own top
+    const screen = () => { const p = newest.get(id); requestAnimationFrame(() => { if (p) go(p); shown = document.fullscreenElement; }); }; // full screen scrolls for itself, from its own top
     if (!opened.current) requestAnimationFrame(() => { opened.current = true; }); // the same file with a fresh link: the student is already reading
     if (!opened.current && from && (from.page > 1 || from.part >= 0.01)) requestAnimationFrame(() => { go(from); const p = here() ?? from; kept = p; setAt(p); setResumed(p); }); // a big screen may show the end of a short note before reaching the line: opening it is not reading, so the saved place stays
     document.addEventListener("scroll", read, { capture: true, passive: true }); document.addEventListener("fullscreenchange", screen); document.addEventListener("visibilitychange", hidden); window.addEventListener("pagehide", close);

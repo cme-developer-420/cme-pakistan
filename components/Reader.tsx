@@ -30,8 +30,9 @@ export function Reader(p: Props) {
   const step = (href: string | null, icon: "back" | "chev", label: string) => href ? <Link className="icon-btn boxed" href={href} aria-label={label} title={label}><Icon name={icon} size={18} /></Link> : <span className="icon-btn boxed" aria-disabled="true"><Icon name={icon} size={18} /></span>;
   return (
     <div className="reader" ref={work} data-rail={rail ? "1" : "0"} data-pane={pane ? "1" : "0"}>
-      <div className="reader-title">{p.title}<div className="title-side">{step(p.prev, "back", "Previous topic")}{step(p.next, "chev", "Next topic")}<button type="button" className="icon-btn boxed hide-m" onClick={full} aria-label="Full screen" title="Full screen"><Icon name="expand" size={18} /></button></div></div>
-      <div className="reader-tools">{p.tabs}<div className="title-side">{p.bookmark}</div></div>
+      <div className="reader-title">{p.title}</div>
+      {/* Stays on screen while the pages scroll, so nothing here needs a trip back to the top. */}
+      <div className="reader-tools">{p.tabs}<div className="title-side">{step(p.prev, "back", "Previous topic")}{step(p.next, "chev", "Next topic")}<button type="button" className="icon-btn boxed hide-m" onClick={full} aria-label="Full screen" title="Full screen"><Icon name="expand" size={18} /></button>{p.bookmark}</div></div>
       <div className="reader-grid">
         <aside className="reader-rail" aria-label="Contents">
           <header><h2>Contents</h2><button type="button" className="icon-btn" aria-expanded={rail} aria-label={rail ? "Hide the contents" : "Show the contents"} onClick={() => setRail(!rail)}><Icon name={rail ? "back" : "list"} size={17} /></button></header>

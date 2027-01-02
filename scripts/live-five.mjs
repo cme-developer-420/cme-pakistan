@@ -1,5 +1,5 @@
 // Proof of the five jobs of 31 Dec 2026: Word formatting, the Student Review role, search to the topic, resume on every route,
-// hidden topics, and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|hidden|stale|preview|inside
+// hidden topics, and the superadmin's student preview.   node scripts/live-five.mjs word|role|search|resume|hidden|stale|preview|inside|find
 // TEST content and TEST accounts only, all removed again. Needs migration 0027. Pictures go to docs/five-2026-12-31.
 // "word" reads TEST-formatting.docx and word-1.png from WORD_DIR (a Word file made in Microsoft Word, and a picture of it).
 import { mkdirSync } from "node:fs";
@@ -342,6 +342,36 @@ const parts = {
     const keyAsStudent = await fetch(`${BASE}/preview/data?op=key&mcq=${q1}`, { headers: { cookie: B.hdr() }, redirect: "manual" }); ok("the preview data route refuses an admin who is not previewing", keyAsStudent.status === 404, keyAsStudent.status);
     const after = await trail(); ok("the account has no new session, attempt, position, progress, bookmark, card grade, note, highlight, plan or payment", JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ before, after }));
     ok("no script error in the browser", !b.errors.length, b.errors[0]);
+  },
+
+  // ---------------------------------------------------------------- search by the full name, and reader controls that stay on screen
+  async find() {
+    const au = await person("au", "author"), st = await person("st", "student", "monthly");
+    const id = await topic("TEST Quokka Transport Across Cell Membrane"), other = await topic("TEST Quokka membrane: cell transport across it"), n = await notes(id, "master", "TEST Quokka notes", au, "TEST quokka words");
+    const L = await enter(st), b = await screen(L);
+    const first = async (q) => { await b.open(`/search?q=${encodeURIComponent(q)}`); return b.js("document.querySelector('.topic-hits li b')?.innerText ?? 'Nothing'"); };
+    for (const q of ["TEST Quokka Transport Across Cell Membrane", "Quokka Transport Across Cell Membrane", "quokka transport across the cell membrane", "  Quokka   Transport Across  Cell Membrane ", "Quokka Transport-Across Cell Membrane"]) { const got = await first(q); ok(`search "${q}" puts the topic first`, got === "TEST Quokka Transport Across Cell Membrane", got); }
+    await first("Quokka Transport Across Cell Membrane"); await b.shot(join(OUT, "find-search.webp"));
+    ok("a name that is not there still finds nothing", (await first("Quokka mitochondria")) === "Nothing");
+    const where = "(() => { const e = document.querySelector('.reader-tools button[aria-label=\"Full screen\"]'); if (!e) return 'no button'; const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && e.contains(hit) ? 'ok' : `hidden at ${Math.round(r.top)}`; })()";
+    const ready = () => b.until("document.querySelectorAll('.pdf-page').length > 1 && document.querySelector('.textLayer span')", 60000).then(() => b.sleep(1500));
+    await b.open(`/read/note/${n}`); await ready();
+    await b.js("document.querySelectorAll('.pdf-page')[19].scrollIntoView({ block: 'start', behavior: 'instant' })"); await b.sleep(3000);
+    ok("page 20 of 40: the full screen button is on screen", (await b.js(where)) === "ok", await b.js(where)); await b.shot(join(OUT, "find-reader-middle.webp"));
+    ok("previous, next and bookmark are on screen too", await b.js("[...document.querySelectorAll('.reader-tools .title-side > *')].length >= 3 && [...document.querySelectorAll('.reader-tools .title-side > *')].every((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= 200; })"));
+    await b.open(`/read/note/${n}`); await ready(); await b.sleep(1500);
+    ok("reopened in the middle", await b.js("scrollY > 2000 && document.body.innerText.includes('You stopped here')"), await b.js("scrollY"));
+    ok("reopened in the middle: the full screen button is on screen", (await b.js(where)) === "ok", await b.js(where)); await b.shot(join(OUT, "find-reader-reopened.webp"));
+    const pageNow = () => b.js("Number(/(\\d+) of 40/.exec(document.querySelector('.read-place')?.innerText ?? '')?.[1] ?? 1)"), drawn = () => b.until("[...document.querySelectorAll('.pdf-page')].some((p) => { const r = p.getBoundingClientRect(); return r.bottom > 200 && r.top < innerHeight && p.querySelector('canvas'); })", 60000);
+    ok("the page in view is drawn", await drawn()); await b.shot(join(OUT, "find-reader-reopened.webp")); const before = await pageNow();
+    await b.click('.reader-tools button[aria-label="Full screen"]'); ok("one press from there opens full screen", await b.until("document.fullscreenElement", 5000));
+    await b.sleep(2500); ok(`full screen keeps the place (page ${before})`, Math.abs((await pageNow()) - before) <= 1, await pageNow()); await drawn(); await b.shot(join(OUT, "find-reader-full-in.webp"));
+    await b.sleep(2000); await b.js("document.fullscreenElement.scrollBy(0, 3000)"); await b.sleep(1500);
+    ok("in full screen, further down, the button is still there", (await b.js(where)) === "ok", await b.js(where)); await b.shot(join(OUT, "find-reader-full.webp"));
+    await b.click('.reader-tools button[aria-label="Full screen"]'); const inFull = await pageNow(); ok("and it leaves full screen", await b.until("!document.fullscreenElement", 5000)); await b.sleep(2500); ok(`leaving full screen keeps the place (page ${inFull})`, Math.abs((await pageNow()) - inFull) <= 1, await pageNow());
+    const Ph = await enter(st, { phone: true }), phone = await screen(Ph, true); await phone.open(`/read/note/${n}`); await phone.until("document.querySelector('.textLayer span')", 60000); await phone.sleep(3000);
+    ok("phone: reopened in the middle, the reader controls are under the header", await phone.js("scrollY > 1000 && (() => { const r = document.querySelector('.reader-tools').getBoundingClientRect(); return r.top >= 50 && r.bottom < 200 && r.right <= innerWidth; })()"), await phone.js("JSON.stringify([scrollY, document.querySelector('.reader-tools').getBoundingClientRect()])")); await phone.shot(join(OUT, "find-reader-phone.webp"));
+    ok("no script error in the browser", !b.errors.length && !phone.errors.length, b.errors[0] ?? phone.errors[0]);
   },
 };
 

@@ -463,3 +463,9 @@ The empty "general anatomy" seen in search was set to Shown again (activity log)
 - Every save still fails at the server: `proxy.ts` answers 403 to every write while the preview cookie is set. Nothing new is needed in the database.
 - Not in preview: mock exams, Quiz Builder start, AI Tutor / "Explain with AI" (hidden), bookmarks, highlights, own notes.
 - Proof: `live-five.mjs inside` (19 checks, pictures `docs/five-2026-12-31/inside-*.webp`).
+
+## 2 Jan 2027: search by the full name; reader controls stay on screen
+- **Search** finds a topic, block, module or subject by its words (`search/page.tsx`): extra spaces, dashes and "the / of / and / a / an" no longer give "Nothing found". The closest name is first. Note titles and note text are still matched as an exact phrase by the database.
+- **Notes reader:** previous, next, full screen and bookmark moved into the bar with the note tabs, and that bar stays on screen while scrolling (`Reader.tsx`, `student.css`). The reading line sits under it (`PdfViewer.tsx`).
+- **Full screen kept going back to page 1** when opened from the middle (the browser scrolls before it announces full screen, and that was saved as reading). Fixed.
+- Proof: `live-five.mjs find` (18 checks).
